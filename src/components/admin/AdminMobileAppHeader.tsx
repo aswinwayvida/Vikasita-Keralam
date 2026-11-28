@@ -14,6 +14,7 @@ import {
   ListTodo,
   Users2,
   Headphones,
+  HeartHandshake,
   User,
   HelpCircle,
   LogOut,
@@ -41,6 +42,7 @@ interface AdminMobileAppHeaderProps {
   onLoginClick?: () => void;
   onOpenAbout?: () => void;
   onOpenContact?: () => void;
+  onOpenBeneficiaries?: () => void;
   onMenuOpenChange?: (isOpen: boolean) => void;
 }
 
@@ -58,6 +60,7 @@ export function AdminMobileAppHeader({
   onLoginClick,
   onOpenAbout,
   onOpenContact,
+  onOpenBeneficiaries,
   onMenuOpenChange,
 }: AdminMobileAppHeaderProps = {}) {
   const { lang, setLang } = useLang();
@@ -571,6 +574,21 @@ export function AdminMobileAppHeader({
                   <span className="flex items-center gap-3">
                     <FileText className="h-4 w-4 text-[#243D95]" />{" "}
                     {lang === "ml" ? "അപേക്ഷകൾ" : "Applications"}
+                  </span>
+                  <ChevronRight className="h-4 w-4 text-slate-400" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    if (onOpenBeneficiaries) onOpenBeneficiaries();
+                  }}
+                  className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-slate-800 dark:text-slate-100 hover:bg-[#243D95]/10 dark:hover:bg-slate-800 font-bold transition-all cursor-pointer"
+                >
+                  <span className="flex items-center gap-3">
+                    <HeartHandshake className="h-4 w-4 text-[#243D95]" />{" "}
+                    {lang === "ml" ? "ഗുണഭോക്താക്കൾ" : "Beneficiaries"}
                   </span>
                   <ChevronRight className="h-4 w-4 text-slate-400" />
                 </button>

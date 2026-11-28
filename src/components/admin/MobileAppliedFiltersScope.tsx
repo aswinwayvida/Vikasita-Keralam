@@ -42,35 +42,20 @@ export function MobileAppliedFiltersScope({
   const overflowCount = appliedFilters.length - maxVisibleChips;
 
   return (
-    <div className="animate-in fade-in duration-200">
-      <div className="flex items-center justify-between mb-1.5">
-        <h3 className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-          {lang === "ml" ? "പ്രയോഗിച്ച ഫിൽട്ടറുകൾ" : "Applied Filters"}
-        </h3>
-        {onResetAllFilters && (
-          <button
-            type="button"
-            onClick={onResetAllFilters}
-            className="text-[10.5px] font-bold text-amber-700 dark:text-amber-400 hover:underline cursor-pointer"
-          >
-            {lang === "ml" ? "എല്ലാം ഒഴിവാക്കുക" : "Clear All"}
-          </button>
-        )}
-      </div>
-
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none snap-x">
+    <div className="flex min-w-0 items-center border-b border-slate-200/70 bg-[#FAF7F2]/90 dark:border-slate-800 dark:bg-slate-900/80 shrink-0 animate-in fade-in duration-200">
+      <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto px-2.5 py-1.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden whitespace-nowrap text-[10.5px]">
         {/* Scope Chip if Geography Scope is filtered */}
         {isScopeFiltered && (
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-orange-300 dark:border-orange-800/80 bg-orange-50/90 dark:bg-orange-950/50 px-3 py-1 text-[11px] font-extrabold text-orange-950 dark:text-orange-100 shadow-2xs shrink-0 snap-start">
-            <MapPin className="h-3 w-3 text-[#ff5500] shrink-0" />
+          <div className="inline-flex shrink-0 items-center gap-1 rounded-full border border-orange-200/90 bg-orange-50 px-2.5 py-0.5 font-semibold text-orange-800 dark:border-orange-800/60 dark:bg-orange-950/40 dark:text-orange-300 shadow-2xs">
+            <MapPin className="h-2.5 w-2.5 text-orange-500 shrink-0" />
             <span className="whitespace-nowrap">{currentScopeTitle}</span>
             <button
               type="button"
               onClick={onResetScope}
-              className="p-0.5 text-orange-400 hover:text-orange-800 dark:hover:text-white rounded-full transition-colors cursor-pointer"
+              className="ml-0.5 -mr-0.5 rounded-full p-0.5 text-orange-600 hover:text-orange-800 dark:text-orange-300 transition-colors cursor-pointer"
               title="Reset Scope"
             >
-              <X className="h-3 w-3 stroke-[2.5]" />
+              <X className="h-2.5 w-2.5 stroke-[2.5]" />
             </button>
           </div>
         )}
@@ -79,36 +64,51 @@ export function MobileAppliedFiltersScope({
         {visibleChips.map((chip) => (
           <div
             key={chip.id}
-            className="inline-flex items-center gap-1.5 rounded-full border border-amber-200/90 dark:border-slate-700 bg-[#fffdf7] dark:bg-slate-800/80 px-3 py-1 text-[11px] font-bold text-[#0a0f1d] dark:text-slate-200 shadow-2xs shrink-0 snap-start"
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 shadow-2xs"
           >
             <span className="whitespace-nowrap">{chip.label}</span>
             <button
               type="button"
               onClick={chip.onRemove}
-              className="p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-full transition-colors cursor-pointer"
+              className="ml-0.5 -mr-0.5 rounded-full p-0.5 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-white transition-colors cursor-pointer"
               title="Remove filter"
             >
-              <X className="h-3 w-3 stroke-[2.5]" />
+              <X className="h-2.5 w-2.5 stroke-[2.5]" />
             </button>
           </div>
         ))}
 
         {/* Overflow Chip if many filters */}
         {overflowCount > 0 && (
-          <div className="inline-flex items-center gap-1 rounded-full border border-amber-300 dark:border-amber-800 bg-amber-100/80 dark:bg-amber-900/60 px-2.5 py-1 text-[11px] font-extrabold text-amber-900 dark:text-amber-200 shadow-2xs shrink-0 snap-start">
+          <div className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 font-semibold text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300 shadow-2xs">
             <span className="whitespace-nowrap">+{overflowCount} more</span>
             {onResetAllFilters && (
               <button
                 type="button"
                 onClick={onResetAllFilters}
-                className="p-0.5 text-amber-600 hover:text-amber-900 dark:hover:text-amber-100 rounded-full cursor-pointer"
+                className="ml-0.5 -mr-0.5 rounded-full p-0.5 text-amber-600 hover:text-amber-900 dark:hover:text-amber-100 cursor-pointer"
               >
-                <X className="h-3 w-3 stroke-[2.5]" />
+                <X className="h-2.5 w-2.5 stroke-[2.5]" />
               </button>
             )}
           </div>
         )}
       </div>
+
+      {onResetAllFilters && (
+        <>
+          <div className="h-4 w-px bg-slate-200/80 dark:bg-slate-700 shrink-0" />
+          <div className="shrink-0 px-2.5 py-1.5 flex items-center">
+            <button
+              type="button"
+              onClick={onResetAllFilters}
+              className="text-[10.5px] font-bold text-orange-600 hover:text-orange-700 dark:text-orange-400 hover:underline transition-colors cursor-pointer whitespace-nowrap"
+            >
+              {lang === "ml" ? "എല്ലാം ഒഴിവാക്കുക" : "Clear All"}
+            </button>
+          </div>
+        </>
+      )}
     </div>
   );
 }

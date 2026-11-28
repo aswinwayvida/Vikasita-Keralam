@@ -85,6 +85,8 @@ export interface MobileReportApplicationRecord {
 
 export interface MobileReportsPageProps {
   applicationFilterInPhone?: boolean;
+  applicationView?: "scheme_wise" | "application_card";
+  onApplicationViewChange?: (view: "scheme_wise" | "application_card") => void;
   initialHomeLocation?: { level: "region" | "org_district" | "mandalam"; region?: string; district?: string; mandalam?: string } | null;
   initialKpiStatuses?: string[] | null;
   onBack: () => void;
@@ -133,7 +135,7 @@ type SchemeStatusBucket = "approved" | "in_review" | "pending" | "rejected" | "r
 type SchemeWorkView = "my_work" | "team";
 type SchemeLocationLevel = "state" | "region" | "org_district" | "mandalam" | "area" | "ward";
 type SchemeLocationField = "level" | "region" | "orgDistrict" | "mandalam" | "area" | "ward";
-type SchemeFilterField = SchemeLocationField | "category" | "scheme" | "sortBy";
+type SchemeFilterField = SchemeLocationField | "category" | "scheme" | "sortBy" | "viewMode";
 
 interface SchemeLocationOption {
   value: string;
@@ -161,6 +163,7 @@ interface SchemeFilterState {
   category?: string;
   department?: string;
   scheme?: string;
+  viewMode?: "schemewise" | "list";
   sortBy?: string;
   designation?: string;
   teamMember?: string;
@@ -182,6 +185,7 @@ const createDefaultSchemeFilter = (): SchemeFilterState => ({
   category: "all",
   department: "all",
   scheme: "all",
+  viewMode: "schemewise",
   sortBy: "benefits_high_low",
   designation: "all",
   teamMember: "all",
@@ -634,6 +638,39 @@ const KERALA_ORG_DISTRICTS: SchemeOrgDistrictOption[] = [
   { value: "thiruvananthapuram_south", en: "Thiruvananthapuram South", ml: "തിരുവനന്തപുരം സൗത്ത്", region: "south" },
 ];
 
+const KERALA_ORG_DISTRICT_ORDER: string[] = [
+  "Kasaragod",
+  "Kannur North",
+  "Kannur South",
+  "Wayanad",
+  "Kozhikode North",
+  "Kozhikode City",
+  "Kozhikode Rural",
+  "Malappuram East",
+  "Malappuram Central",
+  "Malappuram West",
+  "Palakkad East",
+  "Palakkad West",
+  "Thrissur North",
+  "Thrissur City",
+  "Thrissur South",
+  "Ernakulam North",
+  "Ernakulam City",
+  "Ernakulam East",
+  "Idukki North",
+  "Idukki South",
+  "Kottayam East",
+  "Kottayam West",
+  "Alappuzha North",
+  "Alappuzha South",
+  "Pathanamthitta",
+  "Kollam East",
+  "Kollam West",
+  "Thiruvananthapuram North",
+  "Thiruvananthapuram City",
+  "Thiruvananthapuram South",
+];
+
 const ORGANISATIONAL_DISTRICT_MANDALAMS: Record<string, string[]> = {
   // Northern Region
   "kasaragod": ["Manjeshwar", "Kasaragod", "Udma", "Kanhangad", "Trikaripur"],
@@ -877,18 +914,18 @@ const generateSchemeApplications = (
     existingApps.map((a) => (a.applicantNameEn || "").trim().toLowerCase())
   );
 
-  // Status progression pattern for generated applications (Approved, In Review, Pending [Received / Document Verified], Rejected)
+  // Status progression pattern for generated applications (Approved, In Review, Pending [Documents Verified], Rejected)
   const statusCycle: Array<{
     status: "approved" | "in_review" | "pending" | "rejected";
     workflowStatus: string;
   }> = [
-    { status: "pending", workflowStatus: "application_received" },
+    { status: "pending", workflowStatus: "document_verification_completed" },
     { status: "approved", workflowStatus: "beneficiary" },
     { status: "pending", workflowStatus: "document_verification_completed" },
     { status: "in_review", workflowStatus: "review" },
     { status: "approved", workflowStatus: "beneficiary" },
     { status: "rejected", workflowStatus: "rejected" },
-    { status: "pending", workflowStatus: "application_received" },
+    { status: "pending", workflowStatus: "document_verification_completed" },
   ];
 
   // Hash seed from scheme id
@@ -1078,6 +1115,11 @@ export function buildMobileApplicationRoster(
     for (const scheme of REPORT_SCHEMES) {
       const existing = map.get(scheme.id) || [];
       const completeList = isFilterActive ? existing : generateSchemeApplications(scheme, existing, applicationFilterInPhone ? 20 : 7);
+      for (const app of completeList) {
+        if (getApplicationBucket(app) === "pending") {
+          app.workflowStatus = "document_verification_completed";
+        }
+      }
       map.set(scheme.id, completeList);
     }
 
@@ -1086,6 +1128,8 @@ export function buildMobileApplicationRoster(
 
 export function MobileReportsPage({
   applicationFilterInPhone = false,
+  applicationView = "scheme_wise",
+  onApplicationViewChange,
   initialHomeLocation = null,
   initialKpiStatuses = null,
   onBack,
@@ -1176,6 +1220,7 @@ export function MobileReportsPage({
   const [groupMetric, setGroupMetric] = useState("total");
   const [groupOrder, setGroupOrder] = useState("desc");
   const [collapsedGroups, setCollapsedGroups] = useState<string[]>([]);
+  const [groupStatusFilters, setGroupStatusFilters] = useState<Record<string, "all" | "approved" | "rejected" | "in_review" | "pending">>({});
   const [draftSchemeCardSort, setDraftSchemeCardSort] = useState("total_desc");
 
   // Scheme Drilldown Search & Status Filter
@@ -1190,14 +1235,26 @@ export function MobileReportsPage({
   // Page-level Application Filter (work view + statuses + location)
   const [isFilterSheetOpen, setIsFilterSheetOpen] = useState(false);
   const [filterSheetBounds, setFilterSheetBounds] = useState<{ top: number; left: number; width: number; height: number } | null>(null);
-  const [openLocationField, setOpenLocationField] = useState<SchemeLocationField | null>(null);
-  const initialMobileFilter = (): SchemeFilterState => ({ ...createDefaultSchemeFilter(), statuses: (initialKpiStatuses || []) as SchemeStatusBucket[], ...(applicationFilterInPhone && initialHomeLocation ? { locationLevel: initialHomeLocation.level, location: { ...createEmptySchemeLocation(), region: initialHomeLocation.region || "", orgDistrict: initialHomeLocation.district || "", mandalam: initialHomeLocation.mandalam || "" } } : {}) });
+  const [openLocationField, setOpenLocationField] = useState<SchemeFilterField | null>(null);
+  const initialMobileFilter = (): SchemeFilterState => ({
+    ...createDefaultSchemeFilter(),
+    viewMode: applicationView === "application_card" ? "list" : "schemewise",
+    statuses: (initialKpiStatuses || []) as SchemeStatusBucket[],
+    ...(applicationFilterInPhone && initialHomeLocation ? { locationLevel: initialHomeLocation.level, location: { ...createEmptySchemeLocation(), region: initialHomeLocation.region || "", orgDistrict: initialHomeLocation.district || "", mandalam: initialHomeLocation.mandalam || "" } } : {})
+  });
   const [appliedSchemeFilter, setAppliedSchemeFilter] = useState<SchemeFilterState>(initialMobileFilter);
   useEffect(() => {
     setGroupBy("none");
     setCollapsedGroups([]);
+    setGroupStatusFilters({});
   }, [appliedSchemeFilter.locationLevel]);
   const [draftSchemeFilter, setDraftSchemeFilter] = useState<SchemeFilterState>(initialMobileFilter);
+
+  useEffect(() => {
+    const currentViewMode = applicationView === "application_card" ? "list" : "schemewise";
+    setAppliedSchemeFilter((prev) => ({ ...prev, viewMode: currentViewMode }));
+    setDraftSchemeFilter((prev) => ({ ...prev, viewMode: currentViewMode }));
+  }, [applicationView]);
 
   const mandalamOptionsByDistrict = useMemo(() => {
     const map = new Map<string, Map<string, SchemeLocationOption>>();
@@ -1559,10 +1616,10 @@ export function MobileReportsPage({
     const isWorker = userRole === "party_worker";
 
     return (
-      <div className="flex flex-col border-b border-slate-200/70 dark:border-slate-800 bg-[#FAF7F2]/90 dark:bg-slate-900/80 shrink-0">
+      <div className="flex min-w-0 items-center border-b border-slate-200/70 dark:border-slate-800 bg-[#FAF7F2]/90 dark:bg-slate-900/80 shrink-0">
         {/* Active Filter Chips & View */}
-        <div className="flex items-center gap-1.5 overflow-x-auto px-2.5 py-1.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden shrink-0 whitespace-nowrap">
-          {groupActive && <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"><button type="button" onClick={() => setGroupOrder((order) => order === "desc" ? "asc" : "desc")} aria-label="Reverse group sort order">{groupBy === "none" ? (lang === "ml" ? "ഗ്രൂപ്പില്ല" : "No grouping") : ({ region: "Region", org_district: "Organisational District", mandalam: "Assembly Mandalam", area: "Area", ward: "Ward" } as Record<string, string>)[groupBy]} · {SCHEME_SORT_METRICS.find((option) => option.value === groupMetric)?.[lang === "ml" ? "ml" : "en"]} {groupOrder === "desc" ? "↓" : "↑"}</button><button type="button" onClick={() => { setGroupBy("none"); setGroupMetric("total"); setGroupOrder("desc"); setCollapsedGroups([]); }} aria-label="Clear group and sort"><X className="h-3 w-3" /></button></span>}
+        <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto px-2.5 py-1.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden whitespace-nowrap">
+          {groupActive && <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"><button type="button" onClick={() => setGroupOrder((order) => order === "desc" ? "asc" : "desc")} aria-label="Reverse group sort order">{groupBy === "none" ? (lang === "ml" ? "ഗ്രൂപ്പില്ല" : "No grouping") : ({ region: "Region", org_district: "Organisational District", mandalam: "Assembly Mandalam", area: "Area", ward: "Ward" } as Record<string, string>)[groupBy]} · {SCHEME_SORT_METRICS.find((option) => option.value === groupMetric)?.[lang === "ml" ? "ml" : "en"]} {groupOrder === "desc" ? "↓" : "↑"}</button><button type="button" onClick={() => { setGroupBy("none"); setGroupMetric("total"); setGroupOrder("desc"); setCollapsedGroups([]); setGroupStatusFilters({}); }} aria-label="Clear group and sort"><X className="h-3 w-3" /></button></span>}
           {showSchemeSort && schemeCardSort !== "total_desc" && <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"><button type="button" onClick={() => setSchemeCardSort((current) => { const [metric, direction] = current.split("_"); return `${metric}_${direction === "asc" ? "desc" : "asc"}`; })} aria-label="Reverse sort order">{SCHEME_CARD_SORT_OPTIONS.find((option) => option.value === schemeCardSort)?.label}</button><button type="button" onClick={() => setSchemeCardSort("total_desc")} aria-label="Clear sort"><X className="h-3 w-3" /></button></span>}
           {hasTeamDesignation && <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[10.5px] font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"><span>{(DESIGNATION_OPTIONS_BY_LEVEL[appliedSchemeFilter.locationLevel] || DESIGNATION_OPTIONS_BY_LEVEL.state).find(option => option.id === appliedSchemeFilter.designation)?.[lang === "ml" ? "ml" : "en"] || appliedSchemeFilter.designation}</span><button type="button" aria-label={lang === "ml" ? "പദവി ഒഴിവാക്കുക" : "Remove designation"} onClick={() => setAppliedSchemeFilter(prev => ({ ...prev, designation: "all" }))}><X className="h-3 w-3" /></button></span>}
           {hasTeamMember && <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[10.5px] font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"><span>{getFilteredTeamMembers(appliedSchemeFilter.locationLevel).find(member => member.id === appliedSchemeFilter.teamMember)?.name || appliedSchemeFilter.teamMember}</span><button type="button" aria-label={lang === "ml" ? "ടീം അംഗത്തെ ഒഴിവാക്കുക" : "Remove team member"} onClick={() => setAppliedSchemeFilter(prev => ({ ...prev, teamMember: "all" }))}><X className="h-3 w-3" /></button></span>}
@@ -1701,17 +1758,24 @@ export function MobileReportsPage({
               </span>
             );
           })}
-
-          {/* Clear All action when any non-default filter is applied */}
-          {hasLocalFilters && (
-            <button
-              type="button"
-              onClick={clearLocalFilters}
-              className="shrink-0 text-[10.5px] font-bold text-orange-600 hover:text-orange-700 dark:text-orange-400 hover:underline px-1.5 py-0.5 transition-colors cursor-pointer"
-            >
-              {lang === "ml" ? "എല്ലാം ഒഴിവാക്കുക" : "Clear All"}
-            </button>
-          )}
+        </div>
+        <div className="h-4 w-px bg-slate-200/80 dark:bg-slate-700 shrink-0" />
+        <div className="shrink-0 px-2.5 py-1.5 flex items-center">
+          <button
+            type="button"
+            onClick={() => {
+              clearLocalFilters();
+              setSchemeCardSort("total_desc");
+              setGroupBy("none");
+              setGroupMetric("total");
+              setGroupOrder("desc");
+              setCollapsedGroups([]);
+              setGroupStatusFilters({});
+            }}
+            className="text-[10.5px] font-bold text-orange-600 hover:text-orange-700 dark:text-orange-400 hover:underline transition-colors cursor-pointer whitespace-nowrap"
+          >
+            {lang === "ml" ? "എല്ലാം ഒഴിവാക്കുക" : "Clear All"}
+          </button>
         </div>
       </div>
     );
@@ -2168,6 +2232,20 @@ export function MobileReportsPage({
               {userRole === "state_admin" && <div><label className="mb-1 block text-[10px] font-semibold text-slate-500 dark:text-slate-400">{lang === "ml" ? "വകുപ്പ്" : "Department"}</label><MobileFilterPicker label={lang === "ml" ? "വകുപ്പ്" : "Department"} value={draftSchemeFilter.department || "all"} options={[{ value: "all", label: lang === "ml" ? "എല്ലാ വകുപ്പുകളും" : "All Departments" }, ...MOBILE_SAMPLE_DEPARTMENTS.map((department) => ({ value: department.id, label: lang === "ml" ? department.ml : department.en }))]} onChange={(value) => setDraftSchemeFilter((prev) => ({ ...prev, department: value }))} /></div>}
               <div><label className="mb-1 block text-[10px] font-semibold text-slate-500 dark:text-slate-400">{lang === "ml" ? "പദ്ധതി വിഭാഗം" : "Scheme Category"}</label><MobileFilterPicker label={lang === "ml" ? "പദ്ധതി വിഭാഗം" : "Scheme Category"} value={draftSchemeFilter.category || "all"} options={[{ value: "all", label: lang === "ml" ? "എല്ലാ വിഭാഗങ്ങളും" : "All Categories" }, ...REPORT_CATEGORIES.map((cat) => ({ value: cat.id, label: lang === "ml" ? cat.nameMl : cat.nameEn }))]} onChange={(value) => setDraftSchemeFilter((prev) => ({ ...prev, category: value, scheme: "all" }))} searchLabel={lang === "ml" ? "തിരയുക..." : "Search..."} /></div>
               <div><label className="mb-1 block text-[10px] font-semibold text-slate-500 dark:text-slate-400">{lang === "ml" ? "പദ്ധതി തിരഞ്ഞെടുക്കൽ" : "Scheme Selection"}</label><MobileFilterPicker label={lang === "ml" ? "പദ്ധതി തിരഞ്ഞെടുക്കൽ" : "Scheme Selection"} value={draftSchemeFilter.scheme || "all"} options={[{ value: "all", label: lang === "ml" ? "എല്ലാ പദ്ധതികളും" : "All Schemes" }, ...REPORT_SCHEMES.filter((scheme) => !draftSchemeFilter.category || draftSchemeFilter.category === "all" || scheme.categoryId === draftSchemeFilter.category).map((scheme) => ({ value: scheme.id, label: lang === "ml" ? scheme.nameMl : scheme.nameEn }))]} onChange={(value) => setDraftSchemeFilter((prev) => ({ ...prev, scheme: value }))} searchLabel={lang === "ml" ? "തിരയുക..." : "Search..."} /></div>
+              <div>
+                <label className="mb-1 block text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                  {lang === "ml" ? "കാഴ്ച" : "View"}
+                </label>
+                <MobileFilterPicker
+                  label={lang === "ml" ? "കാഴ്ച" : "View"}
+                  value={draftSchemeFilter.viewMode || "schemewise"}
+                  options={[
+                    { value: "schemewise", label: lang === "ml" ? "പദ്ധതി തിരിച്ചുള്ള അപേക്ഷകൾ" : "Schemewise applications" },
+                    { value: "list", label: lang === "ml" ? "അപേക്ഷകളുടെ പട്ടിക" : "Applications list" },
+                  ]}
+                  onChange={(value) => setDraftSchemeFilter((prev) => ({ ...prev, viewMode: value as "schemewise" | "list" }))}
+                />
+              </div>
             </div>
           ) : (
             <>
@@ -2305,6 +2383,57 @@ export function MobileReportsPage({
               </div>
             )}
           </div>
+          {/* View Selection */}
+          <div className="space-y-1.5 mb-3">
+            <label className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 block">
+              {lang === "ml" ? "കാഴ്ച" : "View"}
+            </label>
+            <button
+              type="button"
+              onClick={() => setOpenLocationField((open) => (open === "viewMode" ? null : "viewMode"))}
+              aria-expanded={openLocationField === "viewMode"}
+              className="flex w-full h-9 items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-left cursor-pointer"
+            >
+              <span className="truncate text-[11px] font-bold text-slate-800 dark:text-slate-100">
+                {draftSchemeFilter.viewMode === "list"
+                  ? (lang === "ml" ? "അപേക്ഷകളുടെ പട്ടിക" : "Applications list")
+                  : (lang === "ml" ? "പദ്ധതി തിരിച്ചുള്ള അപേക്ഷകൾ" : "Schemewise applications")}
+              </span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform ${
+                  openLocationField === "viewMode" ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+            {openLocationField === "viewMode" && (
+              <div className="max-h-36 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-700 divide-y divide-slate-100 dark:divide-slate-800">
+                {[
+                  { id: "schemewise", en: "Schemewise applications", ml: "പദ്ധതി തിരിച്ചുള്ള അപേക്ഷകൾ" },
+                  { id: "list", en: "Applications list", ml: "അപേക്ഷകളുടെ പട്ടിക" },
+                ].map((opt) => {
+                  const isSelected = (draftSchemeFilter.viewMode || "schemewise") === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        setDraftSchemeFilter((prev) => ({ ...prev, viewMode: opt.id as "schemewise" | "list" }));
+                        setOpenLocationField(null);
+                      }}
+                      className={`flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-[11px] font-semibold text-left transition-colors cursor-pointer ${
+                        isSelected
+                          ? "bg-orange-50 dark:bg-orange-950/40 text-[#EA580C] dark:text-orange-400"
+                          : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/60"
+                      }`}
+                    >
+                      <span className="truncate">{lang === "ml" ? opt.ml : opt.en}</span>
+                      {isSelected && <Check className="h-3 w-3 shrink-0 stroke-[3]" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
             </>
           )}
 
@@ -2384,6 +2513,11 @@ export function MobileReportsPage({
                 });
                 setIsFilterSheetOpen(false);
                 setOpenLocationField(null);
+                if (draftSchemeFilter.viewMode === "list") {
+                  onApplicationViewChange?.("application_card");
+                } else if (draftSchemeFilter.viewMode === "schemewise") {
+                  onApplicationViewChange?.("scheme_wise");
+                }
               }}
               className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-[#ff5500] hover:bg-orange-600 text-white font-extrabold text-[11.5px] py-2.5 transition-all cursor-pointer active:scale-[0.98]"
             >
@@ -2464,12 +2598,17 @@ export function MobileReportsPage({
       };
     }
 
-    // 4. Documents Verified
+    // 4. Documents Verified (all pending / verified applications)
     if (
       wst === "document_verification_completed" ||
       wst === "document_verified" ||
       st === "document_verification_completed" ||
-      st === "document_verified"
+      st === "document_verified" ||
+      wst === "pending" ||
+      st === "pending" ||
+      wst === "application_received" ||
+      wst === "received" ||
+      st === "received"
     ) {
       return {
         label: lang === "ml" ? "രേഖകൾ പരിശോധിച്ചു" : "Documents Verified",
@@ -2520,6 +2659,7 @@ export function MobileReportsPage({
     inReviewSchemeApps,
     pendingSchemeApps,
     rejectedSchemeApps,
+    searchFilteredSchemeApplications,
     filteredSchemeApplications,
   } = useMemo(() => {
     let list = schemeApplications;
@@ -2533,6 +2673,7 @@ export function MobileReportsPage({
       });
     }
 
+    const searchFilteredList = list;
     const stats = getSchemeStats(applicationFilterInPhone && groupBy !== "none" ? list : schemeApplications);
     if (schemeStatusFilter === "approved") {
       list = list.filter((app) => getApplicationBucket(app) === "approved");
@@ -2549,6 +2690,7 @@ export function MobileReportsPage({
       inReviewSchemeApps: stats.inReview,
       pendingSchemeApps: stats.pending,
       rejectedSchemeApps: stats.rejected,
+      searchFilteredSchemeApplications: searchFilteredList,
       filteredSchemeApplications: list,
     };
   }, [schemeApplications, schemeStatusFilter, schemeAppSearchQuery, applicationFilterInPhone, groupBy]);
@@ -2569,22 +2711,63 @@ export function MobileReportsPage({
 
   const sampleGroups = useMemo(() => {
     if (!applicationFilterInPhone || groupBy === "none") return [];
-    const groups = new Map<string, MobileReportApplicationRecord[]>();
+    const allGroups = new Map<string, MobileReportApplicationRecord[]>();
+    if (groupBy === "org_district") {
+      for (const d of KERALA_ORG_DISTRICT_ORDER) {
+        allGroups.set(d, []);
+      }
+    }
+    for (const app of searchFilteredSchemeApplications) {
+      const locality = (app.locationEn || "").split(",")[0].trim();
+      const assignment = SAMPLE_ORGANISATION_ASSIGNMENTS[locality];
+      const district = assignment && KERALA_ORG_DISTRICTS.find((item) => item.value === assignment.district);
+      const name = groupBy === "region" ? KERALA_REGIONS.find((item) => item.value === district?.region)?.en : groupBy === "org_district" ? district?.en : groupBy === "mandalam" ? assignment?.mandalam : groupBy === "area" ? assignment?.area : assignment?.ward;
+      const label = name || "Unassigned";
+      if (!allGroups.has(label)) allGroups.set(label, []);
+      allGroups.get(label)!.push(app);
+    }
+    const filteredGroups = new Map<string, MobileReportApplicationRecord[]>();
+    if (groupBy === "org_district") {
+      for (const d of KERALA_ORG_DISTRICT_ORDER) {
+        filteredGroups.set(d, []);
+      }
+    }
     for (const app of sortedSchemeApplications) {
       const locality = (app.locationEn || "").split(",")[0].trim();
       const assignment = SAMPLE_ORGANISATION_ASSIGNMENTS[locality];
       const district = assignment && KERALA_ORG_DISTRICTS.find((item) => item.value === assignment.district);
       const name = groupBy === "region" ? KERALA_REGIONS.find((item) => item.value === district?.region)?.en : groupBy === "org_district" ? district?.en : groupBy === "mandalam" ? assignment?.mandalam : groupBy === "area" ? assignment?.area : assignment?.ward;
       const label = name || "Unassigned";
-      if (!groups.has(label)) groups.set(label, []);
-      groups.get(label)!.push(app);
+      if (!filteredGroups.has(label)) filteredGroups.set(label, []);
+      filteredGroups.get(label)!.push(app);
     }
-    return [...groups.entries()].map(([name, apps]) => ({ name, apps, stats: getSchemeStats(apps) })).sort((a, b) => {
-      const key = groupMetric === "review" ? "inReview" : groupMetric as "total" | "approved" | "pending" | "rejected";
-      const delta = a.stats[key] - b.stats[key];
-      return (groupOrder === "asc" ? delta : -delta) || a.name.localeCompare(b.name);
-    });
-  }, [applicationFilterInPhone, groupBy, groupMetric, groupOrder, sortedSchemeApplications]);
+    return [...allGroups.entries()]
+      .map(([name, allApps]) => ({
+        name,
+        allApps,
+        apps: filteredGroups.get(name) || [],
+        stats: getSchemeStats(allApps),
+      }))
+      .filter((g) => {
+        if (groupBy === "org_district") return KERALA_ORG_DISTRICT_ORDER.includes(g.name);
+        return schemeStatusFilter === "all" || g.apps.length > 0;
+      })
+      .sort((a, b) => {
+        const key = groupMetric === "review" ? "inReview" : groupMetric as "total" | "approved" | "pending" | "rejected";
+        const delta = a.stats[key] - b.stats[key];
+        if (delta !== 0) {
+          return groupOrder === "asc" ? delta : -delta;
+        }
+        if (groupBy === "org_district") {
+          const idxA = KERALA_ORG_DISTRICT_ORDER.indexOf(a.name);
+          const idxB = KERALA_ORG_DISTRICT_ORDER.indexOf(b.name);
+          if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+          if (idxA !== -1) return -1;
+          if (idxB !== -1) return 1;
+        }
+        return a.name.localeCompare(b.name);
+      });
+  }, [applicationFilterInPhone, groupBy, groupMetric, groupOrder, searchFilteredSchemeApplications, sortedSchemeApplications, schemeStatusFilter]);
 
   const selectSchemeStatusTab = (status: "all" | "approved" | "rejected" | "in_review" | "pending") => {
     const next = status !== "all" && schemeStatusFilter === status ? "all" : status;
@@ -3083,17 +3266,39 @@ export function MobileReportsPage({
             ) : applicationFilterInPhone && groupBy !== "none" ? (
               sampleGroups.map((group) => {
                 const expanded = collapsedGroups.includes(group.name);
-                const metricKey =
-                  groupMetric === "review"
-                    ? "inReview"
-                    : (groupMetric as "total" | "approved" | "pending" | "rejected");
+                const activeFilter = groupStatusFilters[group.name];
+                const sourceApps = group.allApps && group.allApps.length > 0 ? group.allApps : group.apps;
+                const groupAppsToRender = activeFilter === "all"
+                  ? sourceApps
+                  : activeFilter
+                  ? sourceApps.filter((app) => getApplicationBucket(app) === activeFilter)
+                  : group.apps;
+
+                const handleCircleClick = (
+                  e: React.MouseEvent,
+                  status: "all" | "approved" | "rejected" | "in_review" | "pending"
+                ) => {
+                  e.stopPropagation();
+                  setCollapsedGroups((current) =>
+                    current.includes(group.name) ? current : [...current, group.name]
+                  );
+                  setGroupStatusFilters((prev) => {
+                    const currentStatus = prev[group.name];
+                    if (currentStatus === status && status !== "all") {
+                      return { ...prev, [group.name]: "all" };
+                    }
+                    return { ...prev, [group.name]: status };
+                  });
+                };
+
                 return (
                   <div
                     key={`group-${group.name}`}
                     className="overflow-hidden rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs transition-all"
                   >
-                    <button
-                      type="button"
+                    <div
+                      role="button"
+                      tabIndex={0}
                       aria-expanded={expanded}
                       onClick={() =>
                         setCollapsedGroups((current) =>
@@ -3102,34 +3307,139 @@ export function MobileReportsPage({
                             : [...current, group.name]
                         )
                       }
-                      className={`flex w-full items-center justify-between px-3.5 py-2.5 text-left text-xs font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer ${
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setCollapsedGroups((current) =>
+                            expanded
+                              ? current.filter((name) => name !== group.name)
+                              : [...current, group.name]
+                          );
+                        }
+                      }}
+                      className={`flex w-full items-center justify-between px-3 py-2 text-left text-xs font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer select-none ${
                         expanded
                           ? "border-b border-slate-100 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-800/40"
                           : ""
                       }`}
                     >
-                      <span className="min-w-0 truncate text-[12px] font-bold text-slate-900 dark:text-white">
+                      <span className="min-w-0 flex-1 truncate text-[12px] font-bold text-slate-900 dark:text-white pr-1.5">
                         {group.name}
                       </span>
-                      <span className="flex shrink-0 items-center gap-1.5">
-                        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-orange-100 dark:bg-slate-800 px-1.5 text-[11px] font-extrabold text-orange-700 dark:text-slate-200">
-                          {group.stats[metricKey]}
-                        </span>
+                      <div className="flex shrink-0 items-center gap-1 sm:gap-1.5" onClick={(e) => e.stopPropagation()}>
+                        {/* 1. Applications: Dark blue */}
+                        <button
+                          type="button"
+                          onClick={(e) => handleCircleClick(e, "all")}
+                          title={lang === "ml" ? "എല്ലാ അപേക്ഷകളും" : "All Applications"}
+                          className={`flex h-5 min-w-5 items-center justify-center rounded-full bg-[#1b255a] px-1 text-[10px] font-extrabold text-white leading-none shadow-2xs cursor-pointer transition-transform hover:opacity-90 active:scale-95 ${
+                            activeFilter === "all" ? "ring-2 ring-offset-1 ring-[#1b255a] scale-110 z-10" : ""
+                          }`}
+                        >
+                          {group.stats.total}
+                        </button>
+
+                        {/* 2. Beneficiaries: Green */}
+                        <button
+                          type="button"
+                          onClick={(e) => handleCircleClick(e, "approved")}
+                          title={lang === "ml" ? "ഗുണഭോക്താക്കൾ മാത്രം കാണിക്കുക" : "Show Beneficiaries only"}
+                          className={`flex h-5 min-w-5 items-center justify-center rounded-full bg-[#00875A] px-1 text-[10px] font-extrabold text-white leading-none shadow-2xs cursor-pointer transition-transform hover:opacity-90 active:scale-95 ${
+                            activeFilter === "approved" ? "ring-2 ring-offset-1 ring-[#00875A] scale-110 z-10" : ""
+                          }`}
+                        >
+                          {group.stats.approved}
+                        </button>
+
+                        {/* 3. Rejected: Red */}
+                        <button
+                          type="button"
+                          onClick={(e) => handleCircleClick(e, "rejected")}
+                          title={lang === "ml" ? "നിരസിച്ചവ മാത്രം കാണിക്കുക" : "Show Rejected only"}
+                          className={`flex h-5 min-w-5 items-center justify-center rounded-full bg-[#DC2626] px-1 text-[10px] font-extrabold text-white leading-none shadow-2xs cursor-pointer transition-transform hover:opacity-90 active:scale-95 ${
+                            activeFilter === "rejected" ? "ring-2 ring-offset-1 ring-[#DC2626] scale-110 z-10" : ""
+                          }`}
+                        >
+                          {group.stats.rejected}
+                        </button>
+
+                        {/* 4. In Review: Blue */}
+                        <button
+                          type="button"
+                          onClick={(e) => handleCircleClick(e, "in_review")}
+                          title={lang === "ml" ? "പരിശോധനയിലുള്ളവ മാത്രം കാണിക്കുക" : "Show In Review only"}
+                          className={`flex h-5 min-w-5 items-center justify-center rounded-full bg-[#2563EB] px-1 text-[10px] font-extrabold text-white leading-none shadow-2xs cursor-pointer transition-transform hover:opacity-90 active:scale-95 ${
+                            activeFilter === "in_review" ? "ring-2 ring-offset-1 ring-[#2563EB] scale-110 z-10" : ""
+                          }`}
+                        >
+                          {group.stats.inReview}
+                        </button>
+
+                        {/* 5. Pending: Orange */}
+                        <button
+                          type="button"
+                          onClick={(e) => handleCircleClick(e, "pending")}
+                          title={lang === "ml" ? "പെൻഡിംഗ് മാത്രം കാണിക്കുക" : "Show Pending only"}
+                          className={`flex h-5 min-w-5 items-center justify-center rounded-full bg-[#EA580C] px-1 text-[10px] font-extrabold text-white leading-none shadow-2xs cursor-pointer transition-transform hover:opacity-90 active:scale-95 ${
+                            activeFilter === "pending" ? "ring-2 ring-offset-1 ring-[#EA580C] scale-110 z-10" : ""
+                          }`}
+                        >
+                          {group.stats.pending}
+                        </button>
+
                         <ChevronDown
-                          className={`h-4 w-4 text-slate-400 dark:text-slate-500 transition-transform duration-200 ${
+                          onClick={() =>
+                            setCollapsedGroups((current) =>
+                              expanded
+                                ? current.filter((name) => name !== group.name)
+                                : [...current, group.name]
+                            )
+                          }
+                          className={`ml-1 h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-slate-500 transition-transform duration-200 cursor-pointer ${
                             expanded ? "" : "-rotate-90"
                           }`}
                         />
-                      </span>
-                    </button>
+                      </div>
+                    </div>
                     {expanded && (
                       <div className="space-y-1.5 bg-slate-50/40 dark:bg-slate-950/40 p-2">
-                        {group.apps.length === 0 ? (
+                        {activeFilter && activeFilter !== "all" && (
+                          <div className="flex items-center justify-between px-2 py-1 text-[11px] font-medium text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 rounded-lg border border-slate-200/80 dark:border-slate-800 shadow-2xs">
+                            <span className="flex items-center gap-1.5">
+                              <span className="text-[10px] text-slate-400 dark:text-slate-500">{lang === "ml" ? "ഫിൽട്ടർ:" : "Filtered:"}</span>
+                              <span className="font-bold text-slate-800 dark:text-slate-200">
+                                {activeFilter === "approved"
+                                  ? (lang === "ml" ? "ഗുണഭോക്താക്കൾ" : "Beneficiaries")
+                                  : activeFilter === "rejected"
+                                  ? (lang === "ml" ? "നിരസിച്ചത്" : "Rejected")
+                                  : activeFilter === "in_review"
+                                  ? (lang === "ml" ? "പരിശോധനയിൽ" : "In Review")
+                                  : (lang === "ml" ? "പെൻഡിംഗ്" : "Pending")}
+                              </span>
+                              <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-1.5 py-0.2 text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                                {groupAppsToRender.length}
+                              </span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setGroupStatusFilters((prev) => ({ ...prev, [group.name]: "all" }));
+                              }}
+                              className="text-[10.5px] font-semibold text-orange-600 dark:text-orange-400 hover:underline cursor-pointer"
+                            >
+                              {lang === "ml" ? "എല്ലാം കാണിക്കുക" : "Show All"}
+                            </button>
+                          </div>
+                        )}
+                        {groupAppsToRender.length === 0 ? (
                           <div className="py-2.5 text-center text-[11px] font-medium text-slate-400 dark:text-slate-500">
-                            {lang === "ml" ? "അപേക്ഷകൾ ഒന്നും ഇല്ല" : "No applications"}
+                            {activeFilter && activeFilter !== "all"
+                              ? (lang === "ml" ? "ഈ സ്റ്റാറ്റസിൽ അപേക്ഷകൾ ഒന്നും ഇല്ല" : "No applications with this status")
+                              : (lang === "ml" ? "അപേക്ഷകൾ ഒന്നും ഇല്ല" : "No applications")}
                           </div>
                         ) : (
-                          group.apps.map((app, appIdx) =>
+                          groupAppsToRender.map((app, appIdx) =>
                             renderSchemeAppCard(app, appIdx, group.name)
                           )
                         )}
@@ -3156,7 +3466,7 @@ export function MobileReportsPage({
           const groupLabels: Record<string, string> = { region: "Region", org_district: "Organisational District", mandalam: "Assembly Mandalam", area: "Area", ward: "Ward", none: "No Grouping" };
           const defaults: Record<SchemeLocationLevel, string> = { state: "org_district", region: "org_district", org_district: "mandalam", mandalam: "area", area: "ward", ward: "none" };
           const choices = appliedSchemeFilter.locationLevel === "state" ? ["none", "org_district", "region"] : [...new Set(["none", defaults[appliedSchemeFilter.locationLevel]])];
-          return createPortal(<div className="absolute inset-0 z-[120] flex items-end bg-slate-950/60" onClick={() => setGroupSortOpen(false)}><div role="dialog" aria-modal="true" aria-label="Group and sort" onClick={(event) => event.stopPropagation()} className="flex max-h-[85%] w-full flex-col rounded-t-[24px] border-t border-slate-200 bg-white p-4 shadow-2xl dark:border-slate-800 dark:bg-slate-900"><div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-700" /><div className="mb-2 flex items-center justify-between border-b border-slate-100 pb-2 dark:border-slate-800"><h2 className="text-sm font-extrabold text-slate-900 dark:text-white">{lang === "ml" ? "ഗ്രൂപ്പും ക്രമവും" : "Group & Sort"}</h2><button type="button" onClick={() => setGroupSortOpen(false)} aria-label="Close" className="rounded-full bg-slate-100 p-1.5 dark:bg-slate-800"><X className="h-4 w-4" /></button></div><div className="min-h-0 space-y-3 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"><p className="text-[10px] text-slate-500 dark:text-slate-400">{lang === "ml" ? "മാതൃകാ സംഘടനാ വിവരങ്ങൾ" : "Sample organisation assignments"}</p><div className="space-y-1"><span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">Group By</span><MobileFilterPicker label="Group By" value={groupBy} options={choices.map((choice) => ({ value: choice, label: groupLabels[choice] }))} onChange={(value) => { setGroupBy(value); setCollapsedGroups([]); }} /></div><div className="space-y-1"><span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">Sort By</span><MobileFilterPicker label="Sort By" value={groupMetric} options={SCHEME_SORT_METRICS.filter((option) => option.value !== "name").map((option) => ({ value: option.value, label: lang === "ml" ? option.ml : option.en }))} onChange={setGroupMetric} /></div><div><p className="mb-1 text-[10px] font-bold text-slate-500 dark:text-slate-400">Sort Order</p><div className="flex rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-800">{[{ id: "desc", text: "↓ High to Low" }, { id: "asc", text: "↑ Low to High" }].map((option) => <button key={option.id} type="button" aria-pressed={groupOrder === option.id} onClick={() => setGroupOrder(option.id)} className={`flex-1 rounded-lg px-2 py-2 text-xs font-bold ${groupOrder === option.id ? "bg-white text-orange-700 shadow-sm dark:bg-slate-700 dark:text-orange-300" : "text-slate-500 dark:text-slate-400"}`}>{option.text}</button>)}</div></div></div><button type="button" onClick={() => { setSchemeStatusFilter(groupMetric === "total" ? "all" : groupMetric === "review" ? "in_review" : groupMetric as "approved" | "pending" | "rejected"); setGroupSortOpen(false); }} className="mt-3 rounded-lg bg-[#ff5500] py-2.5 text-xs font-extrabold text-white">{lang === "ml" ? "പ്രയോഗിക്കുക" : "Apply"}</button></div></div>, phone);
+          return createPortal(<div className="absolute inset-0 z-[120] flex items-end bg-slate-950/60" onClick={() => setGroupSortOpen(false)}><div role="dialog" aria-modal="true" aria-label="Group and sort" onClick={(event) => event.stopPropagation()} className="flex max-h-[85%] w-full flex-col rounded-t-[24px] border-t border-slate-200 bg-white p-4 shadow-2xl dark:border-slate-800 dark:bg-slate-900"><div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-700" /><div className="mb-2 flex items-center justify-between border-b border-slate-100 pb-2 dark:border-slate-800"><h2 className="text-sm font-extrabold text-slate-900 dark:text-white">{lang === "ml" ? "ഗ്രൂപ്പും ക്രമവും" : "Group & Sort"}</h2><button type="button" onClick={() => setGroupSortOpen(false)} aria-label="Close" className="rounded-full bg-slate-100 p-1.5 dark:bg-slate-800"><X className="h-4 w-4" /></button></div><div className="min-h-0 space-y-3 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"><p className="text-[10px] text-slate-500 dark:text-slate-400">{lang === "ml" ? "മാതൃകാ സംഘടനാ വിവരങ്ങൾ" : "Sample organisation assignments"}</p><div className="space-y-1"><span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">Group By</span><MobileFilterPicker label="Group By" value={groupBy} options={choices.map((choice) => ({ value: choice, label: groupLabels[choice] }))} onChange={(value) => { setGroupBy(value); setCollapsedGroups([]); setGroupStatusFilters({}); }} /></div><div className="space-y-1"><span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">Sort By</span><MobileFilterPicker label="Sort By" value={groupMetric} options={SCHEME_SORT_METRICS.filter((option) => option.value !== "name").map((option) => ({ value: option.value, label: lang === "ml" ? option.ml : option.en }))} onChange={setGroupMetric} /></div><div><p className="mb-1 text-[10px] font-bold text-slate-500 dark:text-slate-400">Sort Order</p><div className="flex rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-800">{[{ id: "desc", text: "↓ High to Low" }, { id: "asc", text: "↑ Low to High" }].map((option) => <button key={option.id} type="button" aria-pressed={groupOrder === option.id} onClick={() => setGroupOrder(option.id)} className={`flex-1 rounded-lg px-2 py-2 text-xs font-bold ${groupOrder === option.id ? "bg-white text-orange-700 shadow-sm dark:bg-slate-700 dark:text-orange-300" : "text-slate-500 dark:text-slate-400"}`}>{option.text}</button>)}</div></div></div><button type="button" onClick={() => { setSchemeStatusFilter(groupMetric === "total" ? "all" : groupMetric === "review" ? "in_review" : groupMetric as "approved" | "pending" | "rejected"); setGroupSortOpen(false); }} className="mt-3 rounded-lg bg-[#ff5500] py-2.5 text-xs font-extrabold text-white">{lang === "ml" ? "പ്രയോഗിക്കുക" : "Apply"}</button></div></div>, phone);
         })()}
         {renderApplicationFilterSheet()}
       </div>

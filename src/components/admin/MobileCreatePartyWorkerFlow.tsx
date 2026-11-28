@@ -5856,12 +5856,39 @@ export function MobileCreatePartyWorkerFlow({
         )}
       </div>
 
-      {phase === "list" && appliedWorkerFilterCount > 0 && <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-slate-200/70 bg-[#FAF7F2]/90 px-2.5 py-1.5 whitespace-nowrap dark:border-slate-800 dark:bg-slate-900/80 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{(Object.keys(defaultWorkerListFilters) as (keyof WorkerListFilters)[]).filter(key => appliedWorkerFilters[key] !== defaultWorkerListFilters[key] && appliedWorkerFilters[key]).map(key => {
-        const value = String(appliedWorkerFilters[key]);
-        const location = ["regionId", "districtId", "constituencyId", "localBodyType", "localBodyId", "wardId", "boothId", "orgUnitId"].includes(key);
-        const label = key === "level" ? assignmentLevels.find(item => item.id === value)?.[lang] : key === "designationId" ? allDesignationChoices.find(item => item.id === value)?.[lang] : key === "regionId" ? regions.find(item => item.id === value)?.[lang] : key === "districtId" ? (districts.find(item => item.id === value) || organisationalDistricts.find(item => item.id === value))?.[lang] : key === "constituencyId" ? constituencies.find(item => item.id === value)?.[lang] : key === "localBodyType" ? localBodyTypeOptions.find(item => item.id === value)?.[lang] : key === "localBodyId" ? panchayats.find(item => item.id === value)?.[lang] : key === "appRole" ? rolePresets.find(item => item.id === value)?.[lang] : key === "appStatus" ? getWorkerAppStatusLabel(value, lang) : key === "schemeId" ? getWorkerSchemeLabel(value, lang) : undefined;
-        return <span key={key} className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10.5px] font-semibold shadow-2xs ${location ? "border-orange-200/90 bg-orange-50 text-orange-800 dark:border-orange-800/60 dark:bg-orange-950/40 dark:text-orange-300" : "border-slate-200 bg-slate-100 text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"}`}>{location && <MapPin className="h-2.5 w-2.5 text-orange-500" />}<span>{label || value.replace(/[_-]/g, " ")}</span><button type="button" aria-label={`Remove ${key}`} onClick={() => setAppliedWorkerFilters(prev => ({ ...prev, [key]: defaultWorkerListFilters[key] }))} className="ml-0.5 -mr-0.5 rounded-full p-0.5"><X className="h-2.5 w-2.5 stroke-[2.5]" /></button></span>;
-      })}<button type="button" onClick={() => { setAppliedWorkerFilters({ ...defaultWorkerListFilters }); setDraftWorkerFilters({ ...defaultWorkerListFilters }); }} className="shrink-0 text-[10px] font-bold text-orange-600">{tr("Clear All", "എല്ലാം ഒഴിവാക്കുക")}</button></div>}
+      {phase === "list" && appliedWorkerFilterCount > 0 && (
+        <div className="flex min-w-0 items-center border-b border-slate-200/70 bg-[#FAF7F2]/90 dark:border-slate-800 dark:bg-slate-900/80 shrink-0">
+          <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto px-2.5 py-1.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden whitespace-nowrap">
+            {(Object.keys(defaultWorkerListFilters) as (keyof WorkerListFilters)[]).filter(key => appliedWorkerFilters[key] !== defaultWorkerListFilters[key] && appliedWorkerFilters[key]).map(key => {
+              const value = String(appliedWorkerFilters[key]);
+              const location = ["regionId", "districtId", "constituencyId", "localBodyType", "localBodyId", "wardId", "boothId", "orgUnitId"].includes(key);
+              const label = key === "level" ? assignmentLevels.find(item => item.id === value)?.[lang] : key === "designationId" ? allDesignationChoices.find(item => item.id === value)?.[lang] : key === "regionId" ? regions.find(item => item.id === value)?.[lang] : key === "districtId" ? (districts.find(item => item.id === value) || organisationalDistricts.find(item => item.id === value))?.[lang] : key === "constituencyId" ? constituencies.find(item => item.id === value)?.[lang] : key === "localBodyType" ? localBodyTypeOptions.find(item => item.id === value)?.[lang] : key === "localBodyId" ? panchayats.find(item => item.id === value)?.[lang] : key === "appRole" ? rolePresets.find(item => item.id === value)?.[lang] : key === "appStatus" ? getWorkerAppStatusLabel(value, lang) : key === "schemeId" ? getWorkerSchemeLabel(value, lang) : undefined;
+              return (
+                <span key={key} className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10.5px] font-semibold shadow-2xs ${location ? "border-orange-200/90 bg-orange-50 text-orange-800 dark:border-orange-800/60 dark:bg-orange-950/40 dark:text-orange-300" : "border-slate-200 bg-slate-100 text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"}`}>
+                  {location && <MapPin className="h-2.5 w-2.5 text-orange-500" />}
+                  <span>{label || value.replace(/[_-]/g, " ")}</span>
+                  <button type="button" aria-label={`Remove ${key}`} onClick={() => setAppliedWorkerFilters(prev => ({ ...prev, [key]: defaultWorkerListFilters[key] }))} className="ml-0.5 -mr-0.5 rounded-full p-0.5">
+                    <X className="h-2.5 w-2.5 stroke-[2.5]" />
+                  </button>
+                </span>
+              );
+            })}
+          </div>
+          <div className="h-4 w-px bg-slate-200/80 dark:bg-slate-700 shrink-0" />
+          <div className="shrink-0 px-2.5 py-1.5 flex items-center">
+            <button
+              type="button"
+              onClick={() => {
+                setAppliedWorkerFilters({ ...defaultWorkerListFilters });
+                setDraftWorkerFilters({ ...defaultWorkerListFilters });
+              }}
+              className="text-[10.5px] font-bold text-orange-600 hover:text-orange-700 dark:text-orange-400 hover:underline transition-colors cursor-pointer whitespace-nowrap"
+            >
+              {tr("Clear All", "എല്ലാം ഒഴിവാക്കുക")}
+            </button>
+          </div>
+        </div>
+      )}
       <div
         ref={bodyRef}
         className={`flex-1 overflow-y-auto px-3.5 py-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden ${
