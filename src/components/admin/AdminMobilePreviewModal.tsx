@@ -4168,7 +4168,11 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
 
                   {/* 3. Beneficiaries */}
                   <div
-                    onClick={() => openApplicationListWithStatus("beneficiary")}
+                    onClick={() => {
+                      setActiveTab("overview");
+                      setMobileSubPage("beneficiaries");
+                      setBeneficiarySearchQuery("");
+                    }}
                     className="rounded-lg border border-border bg-card py-1 px-2 flex flex-col justify-between shadow-2xs hover:border-emerald-500/70 transition-all cursor-pointer"
                   >
                     <div className="flex items-center justify-between gap-1">
@@ -8762,9 +8766,190 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                 })),
               ];
 
+              const renderMobileUploadedDocIcon = (
+                kind?: MobileDocumentKind,
+                fileName?: string,
+              ) => {
+                const isPdf = kind === "pdf" || fileName?.toLowerCase().endsWith(".pdf");
+                const isPng = kind === "png" || fileName?.toLowerCase().endsWith(".png");
+                const isJpg =
+                  kind === "jpg"
+                  || fileName?.toLowerCase().endsWith(".jpg")
+                  || fileName?.toLowerCase().endsWith(".jpeg");
+                const isWord =
+                  kind === "word"
+                  || fileName?.toLowerCase().endsWith(".doc")
+                  || fileName?.toLowerCase().endsWith(".docx");
+
+                if (isPng || isJpg) {
+                  const badgeText = isPng ? "PNG" : "IMG";
+                  return (
+                    <div className="relative shrink-0 select-none" title={badgeText} aria-label={badgeText}>
+                      <svg
+                        width="26"
+                        height="32"
+                        viewBox="0 0 26 32"
+                        fill="none"
+                        xmlns="http://www.w3.org/2000/svg"
+                        className="shrink-0 drop-shadow-[0_1px_2px_rgba(255,105,0,0.22)]"
+                      >
+                        {/* Orange Backing Sheet */}
+                        <rect x="0.5" y="2.5" width="21" height="27" rx="3.5" fill="#FF6900" />
+                        {/* White Front Sheet */}
+                        <path
+                          d="M3.5 2C3.5 1.17157 4.17157 0.5 5 0.5H18L24.5 7V28.5C24.5 29.3284 23.8284 30 23 30H5C4.17157 30 3.5 29.3284 3.5 28.5V2Z"
+                          fill="#FFFFFF"
+                          stroke="#FDBA74"
+                          strokeWidth="0.8"
+                        />
+                        {/* Folded Corner */}
+                        <path
+                          d="M18 0.5V5.5C18 6.32843 18.6716 7 19.5 7H24.5"
+                          fill="#FFEDD5"
+                          stroke="#FDBA74"
+                          strokeWidth="0.8"
+                        />
+                        {/* Image Preview Box */}
+                        <rect
+                          x="6.5"
+                          y="6.8"
+                          width="14"
+                          height="11.5"
+                          rx="1.5"
+                          fill="#E0F2FE"
+                          stroke="#BAE6FD"
+                          strokeWidth="0.6"
+                        />
+                        {/* Sun */}
+                        <circle cx="16.5" cy="9.8" r="1.5" fill="#FBBF24" />
+                        {/* Mountains */}
+                        <path d="M7 17.5L10.5 12.5L13.5 16L16.5 12L20 17.5H7Z" fill="#16A34A" />
+                        {/* Orange Badge */}
+                        <rect x="3.5" y="20.5" width="20" height="8.5" rx="2.5" fill="#FF6900" />
+                        <text
+                          x="13.5"
+                          y="27"
+                          fill="#FFFFFF"
+                          fontSize="6.5"
+                          fontWeight="900"
+                          textAnchor="middle"
+                          letterSpacing="0.4"
+                          fontFamily="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+                        >
+                          {badgeText}
+                        </text>
+                      </svg>
+                    </div>
+                  );
+                }
+
+                if (isWord) {
+                  return (
+                    <div className="relative shrink-0 select-none" title="DOC" aria-label="DOC">
+                      <svg
+                        width="26"
+                        height="32"
+                        viewBox="0 0 26 32"
+                        fill="none"
+                        xmlns="http://www.w3.org/2000/svg"
+                        className="shrink-0 drop-shadow-[0_1px_2px_rgba(37,99,235,0.22)]"
+                      >
+                        <rect x="0.5" y="2.5" width="21" height="27" rx="3.5" fill="#2563EB" />
+                        <path
+                          d="M3.5 2C3.5 1.17157 4.17157 0.5 5 0.5H18L24.5 7V28.5C24.5 29.3284 23.8284 30 23 30H5C4.17157 30 3.5 29.3284 3.5 28.5V2Z"
+                          fill="#FFFFFF"
+                          stroke="#93C5FD"
+                          strokeWidth="0.8"
+                        />
+                        <path
+                          d="M18 0.5V5.5C18 6.32843 18.6716 7 19.5 7H24.5"
+                          fill="#DBEAFE"
+                          stroke="#93C5FD"
+                          strokeWidth="0.8"
+                        />
+                        <rect x="6.5" y="6.5" width="4.5" height="4.5" rx="1" fill="#2563EB" />
+                        <rect x="12.5" y="7" width="8" height="1.6" rx="0.8" fill="#475569" />
+                        <rect x="12.5" y="9.5" width="6" height="1.6" rx="0.8" fill="#475569" />
+                        <rect x="6.5" y="13" width="14" height="1.6" rx="0.8" fill="#64748B" />
+                        <rect x="6.5" y="15.8" width="14" height="1.6" rx="0.8" fill="#64748B" />
+                        <rect x="6.5" y="18.6" width="9" height="1.6" rx="0.8" fill="#94A3B8" />
+                        <rect x="3.5" y="20.5" width="20" height="8.5" rx="2.5" fill="#2563EB" />
+                        <text
+                          x="13.5"
+                          y="27"
+                          fill="#FFFFFF"
+                          fontSize="6.5"
+                          fontWeight="900"
+                          textAnchor="middle"
+                          letterSpacing="0.4"
+                          fontFamily="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+                        >
+                          DOC
+                        </text>
+                      </svg>
+                    </div>
+                  );
+                }
+
+                // Default: PDF
+                return (
+                  <div className="relative shrink-0 select-none" title="PDF" aria-label="PDF">
+                    <svg
+                      width="26"
+                      height="32"
+                      viewBox="0 0 26 32"
+                      fill="none"
+                      xmlns="http://www.w3.org/2000/svg"
+                      className="shrink-0 drop-shadow-[0_1px_2px_rgba(220,38,38,0.22)]"
+                    >
+                      {/* Red Backing Sheet */}
+                      <rect x="0.5" y="2.5" width="21" height="27" rx="3.5" fill="#EF4444" />
+                      {/* White Front Sheet */}
+                      <path
+                        d="M3.5 2C3.5 1.17157 4.17157 0.5 5 0.5H18L24.5 7V28.5C24.5 29.3284 23.8284 30 23 30H5C4.17157 30 3.5 29.3284 3.5 28.5V2Z"
+                        fill="#FFFFFF"
+                        stroke="#FCA5A5"
+                        strokeWidth="0.8"
+                      />
+                      {/* Folded Corner */}
+                      <path
+                        d="M18 0.5V5.5C18 6.32843 18.6716 7 19.5 7H24.5"
+                        fill="#FEE2E2"
+                        stroke="#FCA5A5"
+                        strokeWidth="0.8"
+                      />
+                      {/* Mini Red Document Thumbnail Header */}
+                      <rect x="6.5" y="6.5" width="4.5" height="4.5" rx="1" fill="#EF4444" />
+                      {/* Document Text Lines */}
+                      <rect x="12.5" y="7" width="8" height="1.6" rx="0.8" fill="#475569" />
+                      <rect x="12.5" y="9.5" width="6" height="1.6" rx="0.8" fill="#475569" />
+                      <rect x="6.5" y="13" width="14" height="1.6" rx="0.8" fill="#64748B" />
+                      <rect x="6.5" y="15.8" width="14" height="1.6" rx="0.8" fill="#64748B" />
+                      <rect x="6.5" y="18.6" width="9" height="1.6" rx="0.8" fill="#94A3B8" />
+                      {/* Red PDF Badge */}
+                      <rect x="3.5" y="20.5" width="20" height="8.5" rx="2.5" fill="#DC2626" />
+                      <text
+                        x="13.5"
+                        y="27"
+                        fill="#FFFFFF"
+                        fontSize="6.5"
+                        fontWeight="900"
+                        textAnchor="middle"
+                        letterSpacing="0.4"
+                        fontFamily="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+                      >
+                        PDF
+                      </text>
+                    </svg>
+                  </div>
+                );
+              };
+
               const collectedFileRows =
                 collectedFileRowsByRecord[record.ref] ?? defaultCollectedFiles();
-              const uploadedFileCount = collectedFileRows.filter((file) => file.uploaded).length;
+              const pendingFiles = collectedFileRows.filter((file) => !file.uploaded);
+              const uploadedFiles = collectedFileRows.filter((file) => file.uploaded);
+              const uploadedFileCount = uploadedFiles.length;
               const totalFileCount = collectedFileRows.length;
               const filledDetailCount = dataCollectionRows.filter((row) => {
                 const value = (row.value ?? "").trim();
@@ -8915,14 +9100,14 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
 
                   {/* Details Tab - Styled identically to Applicant Information */}
                   {collectedSubTab === "details" && (
-                    <div className="rounded-2xl border border-slate-200/80 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900 overflow-hidden animate-in fade-in duration-150">
+                    <div className="rounded-xl border border-slate-200/80 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900 overflow-hidden animate-in fade-in duration-150">
                       <div className="divide-y divide-slate-100 dark:divide-slate-800/70">
                         {dataCollectionRows.map((row) => {
                           const RowIcon = row.icon;
                           return (
                             <div key={row.label} className="flex items-center justify-between gap-2.5 px-3.5 py-2">
                               <div className="flex min-w-0 items-center gap-2.5 text-slate-500 dark:text-slate-400">
-                                <RowIcon className="h-[15px] w-[15px] shrink-0 text-orange-500 stroke-[2.2]" />
+                                <RowIcon className="h-[15px] w-[15px] shrink-0 text-[#FF6900] stroke-[2.2]" />
                                 <span className="truncate text-[12px] font-medium">{row.label}</span>
                               </div>
                               <div className="flex min-w-0 max-w-[62%] shrink-0 items-center justify-end gap-1">
@@ -8952,7 +9137,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
 
                   {/* Files tab - upload, change and delete support */}
                   {collectedSubTab === "files" && (
-                    <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs divide-y divide-slate-100 dark:border-slate-800 dark:bg-slate-900 animate-in fade-in duration-150">
+                    <div className="space-y-3 animate-in fade-in duration-150">
                       <input
                         ref={collectedFileInputRef}
                         type="file"
@@ -8963,131 +9148,174 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                           event.currentTarget.value = "";
                         }}
                       />
-                      {collectedFileRows.map((file) => {
-                        return (
-                          <div key={file.id} className="relative flex items-center gap-2.5 px-3.5 py-2.5">
-                            <div className="min-w-0 flex-1">
-                              <p className="truncate text-[10.5px] font-semibold leading-tight text-slate-800 dark:text-slate-100">
-                                {lang === "ml" ? file.titleMl || file.titleEn : file.titleEn}
-                              </p>
-                              {file.uploaded ? (
-                                <>
-                                  <p className="mt-0.5 truncate text-[10.5px] font-normal leading-tight text-slate-500 dark:text-slate-400">
-                                    {file.fileName}
+
+                      {/* Heading 1: Pending Documents */}
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between px-0.5 pt-0.5">
+                          <h4 className="text-[11.5px] font-bold text-slate-700 dark:text-slate-200">
+                            {lang === "ml"
+                              ? `തീർപ്പുകൽപ്പിക്കാത്ത രേഖകൾ (${pendingFiles.length})`
+                              : `Pending Documents (${pendingFiles.length})`}
+                          </h4>
+                        </div>
+
+                        {pendingFiles.length > 0 ? (
+                          <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-xs divide-y divide-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:divide-slate-800/70">
+                            {pendingFiles.map((file) => (
+                              <div key={file.id} className="relative flex items-center justify-between gap-3 px-3.5 py-2.5 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-colors">
+                                <div className="min-w-0 flex-1">
+                                  <p className="truncate text-[11px] font-semibold leading-tight text-slate-800 dark:text-slate-100">
+                                    {lang === "ml" ? file.titleMl || file.titleEn : file.titleEn}
                                   </p>
-                                  <div className="mt-1 flex items-center gap-1.5">
-                                    <span className="text-[10.5px] font-medium text-slate-400 dark:text-slate-500">
-                                      {file.size}
-                                    </span>
-                                    <span
-                                      className="flex h-2 w-2 items-center justify-center rounded-full bg-emerald-500 text-white shadow-[0_1px_1px_rgba(16,185,129,0.3)]"
-                                      title={lang === "ml" ? "അപ്‌ലോഡ് ചെയ്തു" : "Uploaded"}
-                                      aria-label={lang === "ml" ? "അപ്‌ലോഡ് ചെയ്തു" : "Uploaded"}
-                                    >
-                                      <Check className="h-1 w-1 stroke-[3.6]" />
-                                    </span>
+                                  <div className="mt-1 flex items-center gap-1.5 text-[10px] font-medium text-amber-600 dark:text-amber-400">
+                                    <FileX className="h-3 w-3 shrink-0 stroke-[2.2]" />
+                                    <span>{lang === "ml" ? "അപ്‌ലോഡ് ചെയ്തിട്ടില്ല" : "Not uploaded"}</span>
                                   </div>
-                                </>
-                              ) : (
-                                <div className="mt-1 flex items-center justify-between gap-2">
-                                  <span className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-400 dark:text-slate-500">
-                                    <FileX className="h-3 w-3" strokeWidth={2} />
-                                    {lang === "ml" ? "അപ്‌ലോഡ് ചെയ്തിട്ടില്ല" : "Not uploaded"}
-                                  </span>
+                                </div>
+                                <div className="shrink-0">
                                   <button
                                     type="button"
                                     onClick={() => openCollectedFilePicker(file.id)}
-                                    className="inline-flex shrink-0 items-center gap-1 rounded-md border border-orange-300 bg-white px-2 py-1 text-[9.5px] font-extrabold text-orange-700 transition-colors hover:bg-orange-100 cursor-pointer dark:border-orange-900/60 dark:bg-transparent dark:text-orange-300"
+                                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-orange-500/30 bg-orange-50/80 px-2.5 py-1 text-[10px] font-bold text-[#FF6900] shadow-2xs transition-colors hover:bg-orange-100 dark:border-orange-500/40 dark:bg-orange-950/40 dark:text-orange-300 dark:hover:bg-orange-900/50 cursor-pointer"
                                   >
                                     <Upload className="h-2.5 w-2.5 stroke-[2.4]" />
-                                    {lang === "ml" ? "അപ്‌ലോഡ്" : "Upload"}
+                                    <span>{lang === "ml" ? "അപ്‌ലോഡ്" : "Upload"}</span>
                                   </button>
                                 </div>
-                              )}
-                            </div>
-
-                            {file.uploaded && (
-                              <div className="relative shrink-0">
-                                <button
-                                  type="button"
-                                  onClick={() => setOpenDocMenu(openDocMenu === file.id ? null : file.id)}
-                                  className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer"
-                                  aria-label={lang === "ml" ? "കൂടുതൽ പ്രവർത്തനങ്ങൾ" : "More actions"}
-                                  title={lang === "ml" ? "കൂടുതൽ പ്രവർത്തനങ്ങൾ" : "More actions"}
-                                >
-                                  <MoreVertical className="h-4 w-4" />
-                                </button>
-                                {openDocMenu === file.id && (
-                                  <>
-                                    <div
-                                      className="fixed inset-0 z-30"
-                                      onClick={() => setOpenDocMenu(null)}
-                                    />
-                                    <div className="absolute right-0 top-9 z-40 w-40 overflow-hidden rounded-xl border border-slate-200/90 bg-white py-1 shadow-lg animate-in fade-in zoom-in-95 duration-150 dark:border-slate-800 dark:bg-slate-900">
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setOpenDocMenu(null);
-                                          handleViewDocument(file.fileName);
-                                        }}
-                                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-[12px] font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800/80 cursor-pointer"
-                                      >
-                                        <Eye className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
-                                        <span>{lang === "ml" ? "കാണുക" : "View"}</span>
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setOpenDocMenu(null);
-                                          handleShareDocument(file.titleEn || file.fileName);
-                                        }}
-                                        className="flex w-full items-center gap-2 border-t border-slate-100 px-3 py-2 text-left text-[12px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-200 dark:hover:bg-slate-800/80 cursor-pointer"
-                                      >
-                                        <Share2 className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
-                                        <span>{lang === "ml" ? "പങ്കിടുക" : "Share"}</span>
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setOpenDocMenu(null);
-                                          handleDownloadDocument(file.fileName);
-                                        }}
-                                        className="flex w-full items-center gap-2 border-t border-slate-100 px-3 py-2 text-left text-[12px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-200 dark:hover:bg-slate-800/80 cursor-pointer"
-                                      >
-                                        <Download className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
-                                        <span>{lang === "ml" ? "ഡൗൺലോഡ്" : "Download"}</span>
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setOpenDocMenu(null);
-                                          openCollectedFilePicker(file.id);
-                                        }}
-                                        className="flex w-full items-center gap-2 border-t border-slate-100 px-3 py-2 text-left text-[12px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-200 dark:hover:bg-slate-800/80 cursor-pointer"
-                                      >
-                                        <RefreshCw className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
-                                        <span>{lang === "ml" ? "ഫയൽ മാറ്റുക" : "Change File"}</span>
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setOpenDocMenu(null);
-                                          handleDeleteCollectedFile(file);
-                                          toast.success(lang === "ml" ? "ഫയൽ നീക്കം ചെയ്തു" : "File removed");
-                                        }}
-                                        className="flex w-full items-center gap-2 border-t border-slate-100 px-3 py-2 text-left text-[12px] font-semibold text-rose-600 hover:bg-rose-50 dark:border-slate-800 dark:text-rose-400 dark:hover:bg-rose-950/40 cursor-pointer"
-                                      >
-                                        <Trash2 className="h-3.5 w-3.5" />
-                                        <span>{lang === "ml" ? "ഫയൽ നീക്കുക" : "Delete File"}</span>
-                                      </button>
-                                    </div>
-                                  </>
-                                )}
                               </div>
-                            )}
+                            ))}
                           </div>
-                        );
-                      })}
+                        ) : (
+                          <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/40 py-2.5 px-3 text-center">
+                            <p className="text-[10.5px] font-medium text-slate-400 dark:text-slate-500">
+                              {lang === "ml" ? "തീർപ്പുകൽപ്പിക്കാത്ത രേഖകളൊന്നുമില്ല" : "No pending documents"}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Heading 2: Uploaded Documents */}
+                      <div className="space-y-1.5 pt-1">
+                        <div className="flex items-center justify-between px-0.5 pt-0.5">
+                          <h4 className="text-[11.5px] font-bold text-slate-700 dark:text-slate-200">
+                            {lang === "ml"
+                              ? `അപ്‌ലോഡ് ചെയ്ത രേഖകൾ (${uploadedFiles.length})`
+                              : `Uploaded Documents (${uploadedFiles.length})`}
+                          </h4>
+                        </div>
+
+                        {uploadedFiles.length > 0 ? (
+                          <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-xs divide-y divide-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:divide-slate-800/70">
+                            {uploadedFiles.map((file) => (
+                              <div key={file.id} className="relative flex items-center justify-between gap-2.5 px-3 py-2.5 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-colors">
+                                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                  {renderMobileUploadedDocIcon(file.kind, file.fileName)}
+                                  <div className="min-w-0 flex-1">
+                                    <p className="truncate text-[11px] font-semibold leading-tight text-slate-800 dark:text-slate-100">
+                                      {lang === "ml" ? file.titleMl || file.titleEn : file.titleEn}
+                                    </p>
+                                    <div className="mt-0.5 flex items-center gap-1.5 min-w-0 text-[10px] text-slate-500 dark:text-slate-400">
+                                      <span className="truncate">{file.fileName}</span>
+                                      {file.size && (
+                                        <>
+                                          <span className="shrink-0 text-slate-300 dark:text-slate-600">•</span>
+                                          <span className="shrink-0 font-medium text-slate-400 dark:text-slate-500">
+                                            {file.size}
+                                          </span>
+                                        </>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <div className="relative shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => setOpenDocMenu(openDocMenu === file.id ? null : file.id)}
+                                    className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                                    aria-label={lang === "ml" ? "കൂടുതൽ പ്രവർത്തനങ്ങൾ" : "More actions"}
+                                    title={lang === "ml" ? "കൂടുതൽ പ്രവർത്തനങ്ങൾ" : "More actions"}
+                                  >
+                                    <MoreVertical className="h-4 w-4" />
+                                  </button>
+                                  {openDocMenu === file.id && (
+                                    <>
+                                      <div
+                                        className="fixed inset-0 z-30"
+                                        onClick={() => setOpenDocMenu(null)}
+                                      />
+                                      <div className="absolute right-0 top-8 z-40 w-40 overflow-hidden rounded-xl border border-slate-200/90 bg-white py-1 shadow-lg animate-in fade-in zoom-in-95 duration-150 dark:border-slate-800 dark:bg-slate-900">
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setOpenDocMenu(null);
+                                            handleViewDocument(file.fileName);
+                                          }}
+                                          className="flex w-full items-center gap-2 px-3 py-2 text-left text-[12px] font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800/80 cursor-pointer"
+                                        >
+                                          <Eye className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
+                                          <span>{lang === "ml" ? "കാണുക" : "View"}</span>
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setOpenDocMenu(null);
+                                            handleShareDocument(file.titleEn || file.fileName);
+                                          }}
+                                          className="flex w-full items-center gap-2 border-t border-slate-100 px-3 py-2 text-left text-[12px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-200 dark:hover:bg-slate-800/80 cursor-pointer"
+                                        >
+                                          <Share2 className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
+                                          <span>{lang === "ml" ? "പങ്കിടുക" : "Share"}</span>
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setOpenDocMenu(null);
+                                            handleDownloadDocument(file.fileName);
+                                          }}
+                                          className="flex w-full items-center gap-2 border-t border-slate-100 px-3 py-2 text-left text-[12px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-200 dark:hover:bg-slate-800/80 cursor-pointer"
+                                        >
+                                          <Download className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
+                                          <span>{lang === "ml" ? "ഡൗൺലോഡ്" : "Download"}</span>
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setOpenDocMenu(null);
+                                            openCollectedFilePicker(file.id);
+                                          }}
+                                          className="flex w-full items-center gap-2 border-t border-slate-100 px-3 py-2 text-left text-[12px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-200 dark:hover:bg-slate-800/80 cursor-pointer"
+                                        >
+                                          <RefreshCw className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
+                                          <span>{lang === "ml" ? "ഫയൽ മാറ്റുക" : "Change File"}</span>
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setOpenDocMenu(null);
+                                            handleDeleteCollectedFile(file);
+                                            toast.success(lang === "ml" ? "ഫയൽ നീക്കം ചെയ്തു" : "File removed");
+                                          }}
+                                          className="flex w-full items-center gap-2 border-t border-slate-100 px-3 py-2 text-left text-[12px] font-semibold text-rose-600 hover:bg-rose-50 dark:border-slate-800 dark:text-rose-400 dark:hover:bg-rose-950/40 cursor-pointer"
+                                        >
+                                          <Trash2 className="h-3.5 w-3.5" />
+                                          <span>{lang === "ml" ? "ഫയൽ നീക്കുക" : "Delete File"}</span>
+                                        </button>
+                                      </div>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/40 py-2.5 px-3 text-center">
+                            <p className="text-[10.5px] font-medium text-slate-400 dark:text-slate-500">
+                              {lang === "ml" ? "അപ്‌ലോഡ് ചെയ്ത രേഖകളൊന്നുമില്ല" : "No uploaded documents yet"}
+                            </p>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -14017,7 +14245,11 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
 
                       {/* 3. Beneficiaries */}
                       <div
-                        onClick={() => openApplicationListWithStatus("beneficiary")}
+                        onClick={() => {
+                          setActiveTab("overview");
+                          setMobileSubPage("beneficiaries");
+                          setBeneficiarySearchQuery("");
+                        }}
                         className="rounded-lg border border-border bg-card py-1 px-2 flex flex-col justify-between shadow-2xs hover:border-emerald-500/70 transition-all cursor-pointer"
                       >
                         <div className="flex items-center justify-between gap-1">
@@ -16943,7 +17175,9 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                                 </button>
 
                                 <h3 className="absolute inset-x-0 text-center text-[13.5px] font-extrabold text-[#0f172a] dark:text-slate-100 pointer-events-none px-16 truncate">
-                                  {lang === "ml" ? "ഗുണഭോക്താക്കൾ" : "Beneficiaries"}
+                                  {lang === "ml"
+                                    ? `ഗുണഭോക്താക്കൾ (${filteredBeneficiariesList.length.toLocaleString()})`
+                                    : `Beneficiaries (${filteredBeneficiariesList.length.toLocaleString()})`}
                                 </h3>
                                 <span className="z-10 h-7 w-7 shrink-0" aria-hidden="true" />
                               </>

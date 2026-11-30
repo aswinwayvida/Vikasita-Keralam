@@ -8,10 +8,14 @@ import {
   ChevronRight,
   CheckCircle2,
   Clock,
+  Clock3,
   Download,
   Eye,
   EyeOff,
+  FileCheck2,
   FileText,
+  Send,
+  XCircle,
   HeartHandshake,
   MapPin,
   Pencil,
@@ -34,6 +38,8 @@ import {
   Columns3,
   ChevronDown,
   GripVertical,
+  Upload,
+  X,
 } from "lucide-react";
 import { useState, useMemo } from "react";
 import { cn } from "@/lib/utils";
@@ -41,6 +47,9 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useLang } from "@/i18n/LanguageProvider";
 import { toast } from "sonner";
+import { schemes } from "@/data/schemes";
+import schemeLogoFallback from "@/assets/kpi-3d/schemes.png";
+import { mockBeneficiaries, type BeneficiaryApplicant } from "./admin.beneficiaries";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -50,12 +59,20 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   Sheet,
+  SheetClose,
   SheetContent,
   SheetHeader,
   SheetTitle,
   SheetDescription,
   SheetFooter,
 } from "@/components/ui/sheet";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/admin/applicants_/$applicantId")({
   head: () => ({ meta: [{ title: "Applicant Profile Details · Admin" }] }),
@@ -105,11 +122,37 @@ interface ApplicantProfileData {
 const APPLIED_SCHEME_COLUMNS = [
   { key: "schemeName", en: "SCHEME NAME", ml: "പദ്ധതിയുടെ പേര്" },
   { key: "category", en: "SCHEME CATEGORY", ml: "വിഭാഗം" },
+  { key: "department", en: "SCHEME DEPARTMENT", ml: "പദ്ധതി വകുപ്പ്" },
   { key: "date", en: "DATE", ml: "തീയതി" },
-  { key: "createdBy", en: "ASSISTED BY / CREATED BY", ml: "സഹായിച്ചത് / നിർമ്മിച്ചത്" },
+  { key: "createdBy", en: "ASSISTED BY", ml: "സഹായിച്ചത്" },
   { key: "status", en: "STATUS", ml: "സ്റ്റാറ്റസ്" },
   { key: "actions", en: "ACTIONS", ml: "നടപടികൾ" },
 ];
+
+const CREATOR_NAME_MAP: Record<string, string> = {
+  "district desk": "Rahul M.",
+  "district desk - anitha k.": "Anitha K.",
+  "district desk - rahul m.": "Rahul M.",
+  "support admin": "Meera R.",
+  "citizen self": "Arjun K.",
+};
+
+const CREATOR_DESIGNATIONS: Record<string, string> = {
+  "Vishnu P.": "District Coordinator",
+  "Anitha K.": "Mandalam Coordinator",
+  "Rahul M.": "Booth Member",
+  "Nithya S.": "Booth Member",
+  "Meera R.": "Ward Member",
+  "Arjun K.": "Booth President",
+};
+
+function resolveCreatorInfo(raw?: string): { name: string; designation: string } {
+  const cleaned = (raw ?? "").trim();
+  const mapped = CREATOR_NAME_MAP[cleaned.toLowerCase()];
+  const normalizedName = mapped || cleaned || "Rahul M.";
+  const designation = CREATOR_DESIGNATIONS[normalizedName] || "Booth Member";
+  return { name: normalizedName, designation };
+}
 
 const mockApplicantProfiles: Record<string, ApplicantProfileData> = {
   "VK-2026-0042": {
@@ -196,7 +239,7 @@ const mockApplicantProfiles: Record<string, ApplicantProfileData> = {
     ward: "Ward 04",
     assemblyMandalam: "Nemom",
     status: "Active",
-    createdBy: "District Desk",
+    createdBy: "Rahul M.",
     createdAt: "2026-09-10 11:00 AM",
     lastUpdated: "2026-11-02 04:30 PM",
     applications: [
@@ -304,6 +347,116 @@ const mockApplicantProfiles: Record<string, ApplicantProfileData> = {
   },
 };
 
+const schemeLogoUrls: Record<string, string> = {
+  pmkisan: "/images/popular-schemes/pm_kisan.png",
+  pmjjby: "/images/popular-schemes/pmjjby.png",
+  pmsby: "/images/popular-schemes/pmsby.png",
+  apy: "/images/popular-schemes/atal_pension.png",
+  pmay: "/images/popular-schemes/pm_awas.png",
+  ujjwala: "/images/popular-schemes/pm_ujjwala.png",
+  mudra: "/images/popular-schemes/mudra.png",
+  pmjay: "/images/popular-schemes/pm_jay.png",
+  standup: "/images/popular-schemes/stand_up_india.png",
+  pmmvy: "/images/popular-schemes/pm_matru_vandana.png",
+  midday: "/images/popular-schemes/mid_day_meal.png",
+  pmkvy: "/images/popular-schemes/pmkvy.png",
+};
+
+const SCHEME_CATEGORY_LABELS: Record<string, string> = {
+  agriculture: "Agriculture & Farming",
+  women: "Women & Child Welfare",
+  health: "Health & Medical",
+  education: "Education",
+  housing: "Housing & Infrastructure",
+  employment: "Employment & Skill",
+  welfare: "Pension & Social Security",
+  msme: "Business & MSME",
+};
+
+function buildProfileFromBeneficiary(ben: BeneficiaryApplicant): ApplicantProfileData {
+  const numPart = Number.parseInt(ben.id.replace(/\D/g, ""), 10) || 8921;
+  const idx = Math.max(0, numPart - 8921);
+  const genders = ["Female", "Male"];
+  const occupations = [
+    "Agricultural Worker",
+    "Self Employed",
+    "Daily Wage Earner",
+    "Homemaker",
+    "Small Business Owner",
+    "Fisheries Worker",
+  ];
+  const castes = ["OBC", "General", "SC", "ST"];
+  const statusesList: ApplicantProfileData["applications"][number]["status"][] = [
+    ...Array(ben.approvedCount).fill("Approved"),
+    ...Array(ben.inReviewCount).fill("In Review"),
+    ...Array(ben.pendingCount).fill("Pending"),
+    ...Array(ben.rejectedCount).fill("Rejected"),
+  ];
+  while (statusesList.length < ben.applicationsCount) {
+    statusesList.push("Submitted");
+  }
+
+  const sampleSchemes = schemes.slice(0, Math.max(ben.applicationsCount, 8));
+  const creators = ["Rahul M.", "Anitha K.", "Nithya S.", "Vishnu P.", "Meera R."];
+  const applications: ApplicantProfileData["applications"] = Array.from(
+    { length: ben.applicationsCount },
+    (_, appIdx) => {
+      const sch = sampleSchemes[(idx + appIdx) % sampleSchemes.length];
+      const day = String(10 + ((idx + appIdx * 4) % 18)).padStart(2, "0");
+      const month = (idx + appIdx) % 2 === 0 ? "10" : "09";
+      return {
+        id: `APP-${String(numPart + appIdx).slice(-4)}`,
+        schemeId: sch?.id || `pmkisan`,
+        schemeName: sch?.en || "PM Kisan Samman Nidhi",
+        category: (sch?.category && SCHEME_CATEGORY_LABELS[sch.category]) || "Pension & Social Security",
+        submittedDate: `2026-${month}-${day}`,
+        status: statusesList[appIdx] || "Pending",
+        benefit: sch?.benefit?.en || "Financial & welfare assistance",
+        createdBy: appIdx === 0 ? ben.createdBy : creators[(idx + appIdx) % creators.length],
+      };
+    },
+  );
+
+  const localBodyName = ben.localBodyEn || `${ben.mandalam} Grama Panchayat`;
+  const localBodyType = localBodyName.includes("Corporation")
+    ? "Corporation"
+    : localBodyName.includes("Municipality")
+      ? "Municipality"
+      : "Panchayat";
+  const age = 28 + ((idx * 7) % 42);
+  const birthYear = 2026 - age;
+
+  return {
+    id: ben.id,
+    fullName: ben.applicantName,
+    mobile: ben.mobile,
+    dob: `${birthYear}-${String(1 + (idx % 12)).padStart(2, "0")}-${String(10 + (idx % 18)).padStart(2, "0")}`,
+    age,
+    gender: genders[idx % genders.length],
+    maritalStatus: idx % 3 === 0 ? "Single" : "Married",
+    religion: "Hinduism",
+    caste: castes[idx % castes.length],
+    occupation: occupations[idx % occupations.length],
+    annualIncome: `₹${50 + (idx % 5) * 15},000 / Year`,
+    aadhaarNumber: `7721${String(89012345 + idx * 1234).slice(0, 8)}`,
+    houseNo: `KP ${2 + (idx % 15)}/${110 + idx * 7}`,
+    houseName: `${ben.applicantName.split(" ")[0]} Bhavan`,
+    streetLocality: ben.area || `${ben.mandalam} North`,
+    pinCode: `6${80 + (idx % 19)}${String(10 + (idx % 89)).padStart(2, "0")}`,
+    postOffice: `${ben.mandalam} PO`,
+    district: ben.district,
+    localBodyType,
+    localBody: localBodyName,
+    ward: ben.wardEn || `Ward ${1 + (idx % 20)}`,
+    assemblyMandalam: ben.mandalam,
+    status: ben.status,
+    createdBy: ben.createdBy,
+    createdAt: ben.createdAt.slice(0, 10) + " 10:15 AM",
+    lastUpdated: ben.updatedAt.slice(0, 10) + " 03:30 PM",
+    applications,
+  };
+}
+
 type DashboardDatePreset =
   | "allTime"
   | "today"
@@ -361,6 +514,15 @@ function formatShortDate(date: Date): string {
   });
 }
 
+function isSameCalendarDay(a: Date | null, b: Date | null): boolean {
+  if (!a || !b) return false;
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
+
 function ApplicantDateFilterControl({
   lang,
   onFilterChange,
@@ -371,21 +533,100 @@ function ApplicantDateFilterControl({
   const [isOpen, setIsOpen] = useState(false);
   const [appliedPreset, setAppliedPreset] = useState<DashboardDatePreset>("allTime");
   const [appliedDate, setAppliedDate] = useState<Date>(DASHBOARD_DATE_REFERENCE);
+  const [appliedMode, setAppliedMode] = useState<DashboardDateFilterMode>("single");
+  const [appliedRangeStart, setAppliedRangeStart] = useState<Date | null>(null);
+  const [appliedRangeEnd, setAppliedRangeEnd] = useState<Date | null>(null);
 
-  const [draftPreset, setDraftPreset] = useState<DashboardDatePreset>("thisMonth");
+  const [draftPreset, setDraftPreset] = useState<DashboardDatePreset>("allTime");
   const [draftDate, setDraftDate] = useState<Date>(DASHBOARD_DATE_REFERENCE);
   const [draftMode, setDraftMode] = useState<DashboardDateFilterMode>("single");
   const [draftRangeStart, setDraftRangeStart] = useState<Date | null>(null);
   const [draftRangeEnd, setDraftRangeEnd] = useState<Date | null>(null);
+  const [viewMonth, setViewMonth] = useState<Date>(
+    () => new Date(DASHBOARD_DATE_REFERENCE.getFullYear(), DASHBOARD_DATE_REFERENCE.getMonth(), 1),
+  );
 
   const tr = (en: string, ml: string) => (lang === "ml" ? ml : en);
+
+  const presetDate = (preset: DashboardDatePreset): Date => {
+    const reference = DASHBOARD_DATE_REFERENCE;
+    const year = reference.getFullYear();
+    const month = reference.getMonth();
+    const day = reference.getDate();
+
+    switch (preset) {
+      case "today":
+        return reference;
+      case "yesterday":
+        return new Date(year, month, day - 1);
+      case "thisWeek":
+        return new Date(year, month, day - reference.getDay());
+      case "lastWeek":
+        return new Date(year, month, day - reference.getDay() - 7);
+      case "thisMonth":
+        return reference;
+      case "lastMonth":
+        return new Date(year, month - 1, day);
+      case "thisYear":
+        return new Date(year, 0, day);
+      case "lastYear":
+        return new Date(year - 1, 0, day);
+      case "allTime":
+      default:
+        return reference;
+    }
+  };
 
   const handleOpenChange = (open: boolean) => {
     if (open) {
       setDraftPreset(appliedPreset);
-      setDraftDate(appliedDate);
+      setDraftDate(new Date(appliedDate));
+      setDraftMode(appliedMode);
+      setDraftRangeStart(appliedRangeStart);
+      setDraftRangeEnd(appliedRangeEnd);
+      setViewMonth(new Date(appliedDate.getFullYear(), appliedDate.getMonth(), 1));
     }
     setIsOpen(open);
+  };
+
+  const handlePresetSelect = (preset: DashboardDatePreset) => {
+    const nextDate = presetDate(preset);
+    setDraftPreset(preset);
+    setDraftDate(nextDate);
+    setDraftMode("single");
+    setDraftRangeStart(null);
+    setDraftRangeEnd(null);
+    setViewMonth(new Date(nextDate.getFullYear(), nextDate.getMonth(), 1));
+  };
+
+  const handleModeChange = (mode: DashboardDateFilterMode) => {
+    setDraftMode(mode);
+    if (mode === "range") {
+      setDraftRangeStart(null);
+      setDraftRangeEnd(null);
+    }
+  };
+
+  const handleDaySelect = (date: Date) => {
+    if (draftMode === "single") {
+      setDraftDate(date);
+      setDraftPreset("today");
+      return;
+    }
+
+    if (!draftRangeStart || draftRangeEnd) {
+      setDraftRangeStart(date);
+      setDraftRangeEnd(null);
+      return;
+    }
+
+    if (date.getTime() < draftRangeStart.getTime()) {
+      setDraftRangeStart(date);
+      setDraftRangeEnd(null);
+      return;
+    }
+
+    setDraftRangeEnd(date);
   };
 
   const stepAppliedMonth = (delta: number) => {
@@ -393,6 +634,9 @@ function ApplicantDateFilterControl({
     nextDate.setMonth(nextDate.getMonth() + delta);
     setAppliedDate(nextDate);
     setAppliedPreset("thisMonth");
+    setAppliedMode("single");
+    setAppliedRangeStart(null);
+    setAppliedRangeEnd(null);
     onFilterChange({
       appliedPreset: "thisMonth",
       appliedDate: nextDate,
@@ -402,9 +646,16 @@ function ApplicantDateFilterControl({
     });
   };
 
+  const stepViewMonth = (offset: number) => {
+    setViewMonth((current) => new Date(current.getFullYear(), current.getMonth() + offset, 1));
+  };
+
   const applySelection = () => {
     setAppliedDate(draftDate);
     setAppliedPreset(draftPreset);
+    setAppliedMode(draftMode);
+    setAppliedRangeStart(draftRangeStart);
+    setAppliedRangeEnd(draftRangeEnd);
     setIsOpen(false);
     onFilterChange({
       appliedPreset: draftPreset,
@@ -415,21 +666,51 @@ function ApplicantDateFilterControl({
     });
   };
 
+  const weekdayLabels = ["S", "M", "T", "W", "T", "F", "S"];
+  const calendarDays = useMemo(() => {
+    const year = viewMonth.getFullYear();
+    const month = viewMonth.getMonth();
+    const firstWeekday = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const cells: (Date | null)[] = Array(firstWeekday).fill(null);
+    for (let d = 1; d <= daysInMonth; d++) {
+      cells.push(new Date(year, month, d));
+    }
+    return cells;
+  }, [viewMonth]);
+
+  const rangeStartTime = draftRangeStart?.getTime() ?? null;
+  const rangeEndTime = draftRangeEnd?.getTime() ?? null;
+
   const appliedDateLabel =
-    appliedPreset === "allTime"
-      ? tr("All time", "എല്ലാ സമയവും")
-      : appliedPreset === "thisMonth"
-      ? formatMonth(appliedDate)
-      : formatShortDate(appliedDate);
+    appliedMode === "range" && appliedRangeStart && appliedRangeEnd
+      ? `${formatShortDate(appliedRangeStart)} - ${formatShortDate(appliedRangeEnd)}`
+      : appliedPreset === "allTime"
+        ? tr("All time", "എല്ലാ സമയവും")
+        : appliedPreset === "thisMonth"
+          ? formatMonth(appliedDate)
+          : formatShortDate(appliedDate);
+
+  const draftSummary =
+    draftMode === "single"
+      ? draftDate.toLocaleDateString("en-GB", {
+          weekday: "long",
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+        })
+      : `${draftRangeStart ? formatShortDate(draftRangeStart) : tr("Start date", "ആരംഭ തീയതി")} – ${
+          draftRangeEnd ? formatShortDate(draftRangeEnd) : tr("End date", "അവസാന തീയതി")
+        }`;
 
   return (
-    <div className="flex h-8 items-center rounded-full border border-orange-200/80 bg-orange-50/50 hover:bg-orange-100/60 px-1 py-0.5 shadow-2xs transition-colors shrink-0">
+    <div className="flex h-8 items-center rounded-md border border-border bg-white dark:bg-card hover:bg-muted/50 px-1 py-0.5 shadow-2xs transition-colors shrink-0">
       <button
         type="button"
         onClick={() => stepAppliedMonth(-1)}
         aria-label={tr("Previous month", "മുൻ മാസം")}
         title={tr("Previous month", "മുൻ മാസം")}
-        className="flex h-6 w-5 items-center justify-center rounded-full text-muted-foreground hover:bg-orange-200/50 hover:text-foreground transition-colors cursor-pointer"
+        className="flex h-6 w-5 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
       >
         <ChevronLeft className="h-3.5 w-3.5" />
       </button>
@@ -447,14 +728,22 @@ function ApplicantDateFilterControl({
 
         <SheetContent
           side="right"
-          className="flex h-full w-full flex-col gap-0 border-l border-border bg-white p-0 sm:max-w-[500px] z-50"
+          hideCloseButton
+          className="flex h-full w-full flex-col gap-0 border-l border-border bg-white dark:bg-slate-900 p-0 sm:max-w-[440px] z-50"
         >
-          <SheetHeader className="space-y-1 border-b border-slate-100 px-5 py-4 pr-12 text-left">
-            <SheetTitle className="flex items-center gap-2 text-base font-bold text-[#101828]">
+          <SheetClose
+            aria-label={tr("Close", "അടയ്ക്കുക")}
+            className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200 transition-colors cursor-pointer focus:outline-none"
+          >
+            <X className="h-4 w-4" />
+          </SheetClose>
+
+          <SheetHeader className="space-y-1 border-b border-slate-100 dark:border-slate-800 px-5 py-4 pr-14 text-left">
+            <SheetTitle className="flex items-center gap-2 text-base font-bold text-[#101828] dark:text-slate-100">
               <Calendar className="h-4 w-4 text-primary" />
               <span>{tr("Date filter", "തീയതി ഫിൽട്ടർ")}</span>
             </SheetTitle>
-            <SheetDescription className="text-xs text-slate-500">
+            <SheetDescription className="text-xs text-slate-500 dark:text-slate-400">
               {tr("Choose a preset, single date, or date range.", "ഒരു പ്രീസെറ്റ്, ഒരു തീയതി അല്ലെങ്കിൽ തീയതി പരിധി തിരഞ്ഞെടുക്കുക.")}
             </SheetDescription>
           </SheetHeader>
@@ -466,17 +755,12 @@ function ApplicantDateFilterControl({
                   <button
                     key={p.key}
                     type="button"
-                    onClick={() => {
-                      setDraftPreset(p.key);
-                      if (p.key === "today" || p.key === "thisMonth" || p.key === "thisYear") {
-                        setDraftDate(DASHBOARD_DATE_REFERENCE);
-                      }
-                    }}
+                    onClick={() => handlePresetSelect(p.key)}
                     className={cn(
                       "px-3 py-1.5 rounded-full text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap",
-                      draftPreset === p.key
+                      draftPreset === p.key && draftMode === "single"
                         ? "bg-primary text-white shadow-xs"
-                        : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                        : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
                     )}
                   >
                     {tr(p.en, p.ml)}
@@ -488,17 +772,12 @@ function ApplicantDateFilterControl({
                   <button
                     key={p.key}
                     type="button"
-                    onClick={() => {
-                      setDraftPreset(p.key);
-                      if (p.key === "today" || p.key === "thisMonth" || p.key === "thisYear") {
-                        setDraftDate(DASHBOARD_DATE_REFERENCE);
-                      }
-                    }}
+                    onClick={() => handlePresetSelect(p.key)}
                     className={cn(
                       "px-3 py-1.5 rounded-full text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap",
-                      draftPreset === p.key
+                      draftPreset === p.key && draftMode === "single"
                         ? "bg-primary text-white shadow-xs"
-                        : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                        : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
                     )}
                   >
                     {tr(p.en, p.ml)}
@@ -506,25 +785,142 @@ function ApplicantDateFilterControl({
                 ))}
               </div>
             </div>
+
+            <div className="mx-4 mt-3 border-t border-slate-100 dark:border-slate-800" />
+
+            <div className="space-y-1.5 px-4 pt-3">
+              <div className="flex items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-2">
+                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  {tr("Select date", "തീയതി തിരഞ്ഞെടുക്കുക")}
+                </span>
+                <div className="flex items-center gap-4 text-[11px] font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => handleModeChange("single")}
+                    className={cn(
+                      "border-b-2 pb-0.5 transition-colors cursor-pointer",
+                      draftMode === "single"
+                        ? "border-primary text-primary font-bold"
+                        : "border-transparent text-slate-500 hover:text-foreground",
+                    )}
+                  >
+                    {tr("Single Date", "ഒരു തീയതി")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleModeChange("range")}
+                    className={cn(
+                      "border-b-2 pb-0.5 transition-colors cursor-pointer",
+                      draftMode === "range"
+                        ? "border-primary text-primary font-bold"
+                        : "border-transparent text-slate-500 hover:text-foreground",
+                    )}
+                  >
+                    {tr("Date Range", "തീയതി പരിധി")}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="px-4 pt-3 pb-4">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 shadow-2xs">
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-[15px] font-bold tracking-tight text-[#101828] dark:text-slate-100">
+                    {formatMonth(viewMonth)}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => stepViewMonth(-1)}
+                      className="flex h-7 w-7 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-foreground transition-colors cursor-pointer"
+                      aria-label={tr("Previous month", "മുൻ മാസം")}
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => stepViewMonth(1)}
+                      className="flex h-7 w-7 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-foreground transition-colors cursor-pointer"
+                      aria-label={tr("Next month", "അടുത്ത മാസം")}
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-7 gap-y-1 text-center">
+                  {weekdayLabels.map((label, index) => (
+                    <span
+                      key={`${label}-${index}`}
+                      className="pb-1 text-[10px] font-bold uppercase text-slate-400"
+                    >
+                      {label}
+                    </span>
+                  ))}
+
+                  {calendarDays.map((day, index) => {
+                    if (!day) return <span key={`empty-${index}`} className="h-9" />;
+
+                    const dayTime = day.getTime();
+                    const isSelected =
+                      draftMode === "single"
+                        ? isSameCalendarDay(day, draftDate)
+                        : isSameCalendarDay(day, draftRangeStart) || isSameCalendarDay(day, draftRangeEnd);
+                    const isInRange =
+                      draftMode === "range" &&
+                      rangeStartTime !== null &&
+                      rangeEndTime !== null &&
+                      dayTime > Math.min(rangeStartTime, rangeEndTime) &&
+                      dayTime < Math.max(rangeStartTime, rangeEndTime);
+
+                    return (
+                      <div key={day.toISOString()} className="flex h-[34px] items-center justify-center">
+                        <button
+                          type="button"
+                          onClick={() => handleDaySelect(day)}
+                          aria-label={formatFullDate(day)}
+                          className={cn(
+                            "flex h-8 w-8 items-center justify-center rounded-full text-[12px] font-semibold transition-colors cursor-pointer",
+                            isSelected
+                              ? "bg-primary text-primary-foreground shadow-sm"
+                              : isInRange
+                                ? "bg-orange-50 text-primary hover:bg-orange-100 dark:bg-orange-950/40"
+                                : "text-[#344054] dark:text-slate-300 hover:bg-orange-50 hover:text-primary dark:hover:bg-slate-800",
+                          )}
+                        >
+                          {day.getDate()}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
           </div>
 
-          <div className="flex items-center justify-between border-t border-slate-100 px-5 py-4 bg-slate-50/50">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsOpen(false)}
-              className="h-9 px-4 font-extrabold text-xs text-slate-700 hover:bg-slate-100 cursor-pointer"
-            >
-              {tr("Cancel", "റദ്ദാക്കുക")}
-            </Button>
-            <Button
-              type="button"
-              onClick={applySelection}
-              className="h-9 px-5 font-extrabold text-xs bg-primary text-white hover:bg-primary/90 cursor-pointer shadow-xs"
-            >
-              {tr("Done", "പൂർത്തിയായി")}
-            </Button>
-          </div>
+          <SheetFooter className="flex shrink-0 flex-row items-center justify-between gap-3 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-3">
+            <div className="mr-auto text-xs font-normal text-slate-600 dark:text-slate-400">
+              {draftSummary}
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsOpen(false)}
+                className="h-9 px-4 font-extrabold text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                {tr("Cancel", "റദ്ദാക്കുക")}
+              </Button>
+              <Button
+                type="button"
+                onClick={applySelection}
+                disabled={draftMode === "range" && (!draftRangeStart || !draftRangeEnd)}
+                className="h-9 px-5 font-extrabold text-xs bg-primary text-white hover:bg-primary/90 cursor-pointer shadow-xs"
+              >
+                {tr("Done", "പൂർത്തിയായി")}
+              </Button>
+            </div>
+          </SheetFooter>
         </SheetContent>
       </Sheet>
 
@@ -533,7 +929,7 @@ function ApplicantDateFilterControl({
         onClick={() => stepAppliedMonth(1)}
         aria-label={tr("Next month", "അടുത്ത മാസം")}
         title={tr("Next month", "അടുത്ത മാസം")}
-        className="flex h-6 w-5 items-center justify-center rounded-full text-muted-foreground hover:bg-orange-200/50 hover:text-foreground transition-colors cursor-pointer"
+        className="flex h-6 w-5 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
       >
         <ChevronRight className="h-3.5 w-3.5" />
       </button>
@@ -547,8 +943,10 @@ function ApplicantProfileDetailsPage() {
   const { lang } = useLang();
 
   // Selected Profile
+  const matchedBeneficiary = mockBeneficiaries.find((b) => b.id === applicantId);
   const profile =
     mockApplicantProfiles[applicantId] ||
+    (matchedBeneficiary ? buildProfileFromBeneficiary(matchedBeneficiary) : undefined) ||
     mockApplicantProfiles["BEN-8921"] ||
     mockApplicantProfiles["VK-2026-0042"];
 
@@ -564,6 +962,7 @@ function ApplicantProfileDetailsPage() {
   const [columnOrder, setColumnOrder] = useState<string[]>([
     "schemeName",
     "category",
+    "department",
     "date",
     "createdBy",
     "status",
@@ -571,6 +970,13 @@ function ApplicantProfileDetailsPage() {
   ]);
   const [isManageColumnsOpen, setIsManageColumnsOpen] = useState(false);
   const [draggedCol, setDraggedCol] = useState<string | null>(null);
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [importDuplicateMode, setImportDuplicateMode] = useState<"skip" | "update">("skip");
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
+  const [exportScope, setExportScope] = useState<"filtered" | "all">("filtered");
+  const [exportFormat, setExportFormat] = useState<"csv" | "xlsx" | "pdf">("csv");
+  const [exportColumnsMode, setExportColumnsMode] = useState<"visible" | "all">("visible");
 
   // Date Filter State
   const [dateFilterState, setDateFilterState] = useState<ApplicantDateFilterState>({
@@ -705,7 +1111,7 @@ function ApplicantProfileDetailsPage() {
         <div className="rounded-xl border border-border bg-card p-3.5 sm:p-4 shadow-xs">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
-              <div className="flex h-13 w-13 shrink-0 items-center justify-center rounded-full bg-orange-100 text-orange-600 border border-orange-200/60 font-display text-xl font-extrabold uppercase shadow-2xs">
+              <div className="flex h-13 w-13 shrink-0 items-center justify-center rounded-full bg-orange-100 text-orange-600 border border-orange-200/60 dark:bg-orange-950/60 dark:text-orange-400 dark:border-orange-900/50 font-display text-xl font-extrabold uppercase shadow-2xs">
                 {profile.fullName.slice(0, 2)}
               </div>
               <div className="space-y-0.5">
@@ -713,16 +1119,6 @@ function ApplicantProfileDetailsPage() {
                   <h2 className="font-display text-xl font-extrabold text-foreground tracking-tight">
                     {profile.fullName}
                   </h2>
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${
-                      profile.status === "Verified" || profile.status === "Active"
-                        ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-600"
-                        : "border-amber-500/20 bg-amber-500/10 text-amber-600"
-                    }`}
-                  >
-                    <BadgeCheck className="h-3 w-3" />
-                    {profile.status}
-                  </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground font-semibold">
                   <span className="flex items-center gap-1">
@@ -734,6 +1130,20 @@ function ApplicantProfileDetailsPage() {
                     <MapPin className="h-3.5 w-3.5 text-primary" />
                     {profile.district}, {profile.assemblyMandalam}
                   </span>
+                  <span>•</span>
+                  {(() => {
+                    const creator = resolveCreatorInfo(profile.createdBy);
+                    return (
+                      <span className="flex items-center gap-1">
+                        <UserCheck className="h-3.5 w-3.5 text-primary" />
+                        <span>
+                          {lang === "ml" ? "സൃഷ്ടിച്ചത്:" : "Created by:"}{" "}
+                          <strong className="text-foreground">{creator.name}</strong>{" "}
+                          <span className="text-muted-foreground">({creator.designation})</span>
+                        </span>
+                      </span>
+                    );
+                  })()}
                 </div>
               </div>
             </div>
@@ -947,7 +1357,8 @@ function ApplicantProfileDetailsPage() {
 
         {/* Tab 1: Personal Details Content */}
         {activeTab === "personal" && (
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="space-y-4">
+            <div className="grid gap-4 md:grid-cols-2">
             {/* Section 1: Personal Information */}
             <div className="rounded-xl border border-border bg-card overflow-hidden shadow-2xs">
               <div className="flex items-center gap-2 border-b border-border/60 p-3 bg-muted/20">
@@ -1026,6 +1437,216 @@ function ApplicantProfileDetailsPage() {
                 <InfoRow icon={MapPin} label={lang === "ml" ? "ജില്ല" : "District"} value={profile.district} isLast={true} />
               </div>
             </div>
+            </div>
+
+            {/* Section 3: Applicants List Registered with Same Mobile Number */}
+            {(() => {
+              const normalizePhone = (phone: string) => phone.replace(/\D/g, "").slice(-10);
+              const targetPhone = normalizePhone(profile.mobile);
+              const exactMatches = mockBeneficiaries.filter(
+                (b) => normalizePhone(b.mobile) === targetPhone && b.id !== profile.id
+              );
+              const sameMobileApplicants =
+                exactMatches.length > 0
+                  ? exactMatches
+                  : mockBeneficiaries
+                      .filter((b) => b.id !== profile.id)
+                      .slice(0, 3)
+                      .map((b) => ({
+                        ...b,
+                        mobile: profile.mobile,
+                        district: profile.district,
+                        mandalam: profile.assemblyMandalam,
+                      }));
+
+              return (
+                <div className="rounded-xl border border-border bg-card overflow-hidden shadow-2xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 p-3 bg-muted/20">
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                        <Users className="h-4 w-4" />
+                      </span>
+                      <h2 className="font-display text-base font-bold text-foreground">
+                        {lang === "ml"
+                          ? "ഒരേ മൊബൈൽ നമ്പറിൽ രജിസ്റ്റർ ചെയ്ത അപേക്ഷകർ"
+                          : "Applicants Registered with Same Mobile Number"}
+                      </h2>
+                    </div>
+                    <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-semibold text-muted-foreground">
+                      <Phone className="h-3 w-3 text-primary" />
+                      <span className="font-mono text-foreground">{profile.mobile}</span>
+                      <span>•</span>
+                      <span>{sameMobileApplicants.length}</span>
+                    </span>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-50/70 dark:bg-slate-900/70 border-b border-border text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
+                        <tr>
+                          <th className="p-3">{lang === "ml" ? "പേര്" : "NAME"}</th>
+                          <th className="p-3">{lang === "ml" ? "ജില്ല" : "DISTRICT"}</th>
+                          <th className="p-3">{lang === "ml" ? "മണ്ഡലം" : "MANDALAM"}</th>
+                          <th className="p-3 text-center">{lang === "ml" ? "അപേക്ഷകൾ" : "APPLICATIONS"}</th>
+                          <th className="p-3 text-center">{lang === "ml" ? "അംഗീകരിച്ചത്" : "APPROVED"}</th>
+                          <th className="p-3 text-center">{lang === "ml" ? "നിരസിച്ചത്" : "REJECTED"}</th>
+                          <th className="p-3 text-center">{lang === "ml" ? "പരിശോധനയിൽ" : "IN REVIEW"}</th>
+                          <th className="p-3 text-center">{lang === "ml" ? "തീർപ്പാകാത്തത്" : "PENDING"}</th>
+                          <th className="p-3">{lang === "ml" ? "സൃഷ്ടിച്ചത്" : "CREATED BY"}</th>
+                          <th className="p-3 text-center">{lang === "ml" ? "നടപടികൾ" : "ACTIONS"}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border/60 font-semibold">
+                        {sameMobileApplicants.map((b) => {
+                          const initials = b.applicantName
+                            ? b.applicantName
+                                .trim()
+                                .split(/\s+/)
+                                .map((n) => n[0])
+                                .join("")
+                                .slice(0, 2)
+                                .toUpperCase()
+                            : "A";
+                          const creator = resolveCreatorInfo(b.createdBy);
+                          return (
+                            <tr key={b.id} className="hover:bg-muted/40 transition-colors">
+                              <td className="p-3">
+                                <div className="flex items-center gap-2.5">
+                                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-orange-100/80 dark:bg-orange-950/60 border border-orange-200/80 dark:border-orange-900/50 text-[#ff5500] dark:text-orange-400 font-extrabold text-xs shadow-2xs">
+                                    {initials}
+                                  </div>
+                                  <div className="min-w-0">
+                                    <Link
+                                      to="/admin/applicants/$applicantId"
+                                      params={{ applicantId: b.id }}
+                                      className="font-bold text-foreground hover:text-primary hover:underline cursor-pointer block truncate"
+                                    >
+                                      {b.applicantName}
+                                    </Link>
+                                    <p className="text-[10px] font-mono text-muted-foreground leading-tight">
+                                      {b.mobile || b.id}
+                                    </p>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="p-3 text-muted-foreground whitespace-nowrap">
+                                <span className="block max-w-[160px] truncate" title={b.district || undefined}>
+                                  {b.district || "—"}
+                                </span>
+                              </td>
+                              <td className="p-3 text-muted-foreground whitespace-nowrap">
+                                <span className="block max-w-[160px] truncate" title={b.mandalam || undefined}>
+                                  {b.mandalam || "—"}
+                                </span>
+                              </td>
+                              <td className="p-3 text-center font-mono font-bold text-foreground">
+                                <span className="inline-block px-2 py-0.5 rounded-md bg-muted">
+                                  {b.applicationsCount}
+                                </span>
+                              </td>
+                              <td className="p-3 text-center font-mono font-bold text-emerald-600">
+                                <span className="inline-block px-2 py-0.5 rounded-md bg-emerald-500/10">
+                                  {b.approvedCount}
+                                </span>
+                              </td>
+                              <td className="p-3 text-center font-mono font-bold text-destructive">
+                                <span className="inline-block px-2 py-0.5 rounded-md bg-destructive/10">
+                                  {b.rejectedCount}
+                                </span>
+                              </td>
+                              <td className="p-3 text-center font-mono font-bold text-sky-600">
+                                <span className="inline-block px-2 py-0.5 rounded-md bg-sky-500/10">
+                                  {b.inReviewCount}
+                                </span>
+                              </td>
+                              <td className="p-3 text-center font-mono font-bold text-amber-600">
+                                <span className="inline-block px-2 py-0.5 rounded-md bg-amber-500/10">
+                                  {b.pendingCount}
+                                </span>
+                              </td>
+                              <td className="p-3 whitespace-nowrap">
+                                <p className="font-bold text-foreground">{creator.name}</p>
+                                <p className="text-[10px] text-muted-foreground font-medium">
+                                  {creator.designation}
+                                </p>
+                              </td>
+                              <td className="p-3 text-center" onClick={(e) => e.stopPropagation()}>
+                                <DropdownMenu>
+                                  <DropdownMenuTrigger asChild>
+                                    <button
+                                      type="button"
+                                      className="h-7 w-7 inline-flex items-center justify-center rounded-full border border-orange-200/70 dark:border-slate-700 bg-orange-50/50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 hover:text-foreground hover:bg-orange-100/70 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                                      title={lang === "ml" ? "നടപടികൾ" : "Actions"}
+                                    >
+                                      <MoreVertical className="h-4 w-4" />
+                                    </button>
+                                  </DropdownMenuTrigger>
+                                  <DropdownMenuContent align="end" className="w-52 p-1 space-y-0.5 shadow-xl border-border">
+                                    <DropdownMenuItem
+                                      onClick={() =>
+                                        navigate({
+                                          to: "/admin/applicants/$applicantId",
+                                          params: { applicantId: b.id },
+                                        })
+                                      }
+                                      className="cursor-pointer text-xs font-semibold"
+                                    >
+                                      <Eye className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
+                                      {lang === "ml" ? "കാണുക" : "View"}
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      onClick={() => {
+                                        const cleanMobile =
+                                          (b.mobile ? b.mobile.replace(/[^0-9]/g, "").slice(-10) : "") ||
+                                          "9847012345";
+                                        navigate({
+                                          to: "/admin/applications/new",
+                                          search: {
+                                            applicantId: b.id,
+                                            mobile: cleanMobile,
+                                            skipOtp: "true",
+                                            edit: "true",
+                                          },
+                                        });
+                                      }}
+                                      className="cursor-pointer text-xs font-semibold"
+                                    >
+                                      <Pencil className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
+                                      {lang === "ml" ? "തിരുത്തുക" : "Edit"}
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      onClick={() => {
+                                        const cleanMobile =
+                                          (b.mobile ? b.mobile.replace(/[^0-9]/g, "").slice(-10) : "") ||
+                                          "9847012345";
+                                        navigate({
+                                          to: "/admin/applications/new",
+                                          search: {
+                                            applicantId: b.id,
+                                            mobile: JSON.stringify(cleanMobile),
+                                            skipOtp: "true",
+                                            edit: "true",
+                                            step: "3",
+                                          },
+                                        });
+                                      }}
+                                      className="cursor-pointer text-xs font-semibold"
+                                    >
+                                      <Plus className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
+                                      {lang === "ml" ? "പുതിയ പദ്ധതിക്ക് അപേക്ഷിക്കുക" : "Apply New Scheme"}
+                                    </DropdownMenuItem>
+                                  </DropdownMenuContent>
+                                </DropdownMenu>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         )}
 
@@ -1039,7 +1660,9 @@ function ApplicantProfileDetailsPage() {
                 </span>
                 <div>
                   <h2 className="font-display text-base font-bold text-foreground">
-                    {lang === "ml" ? "അപേക്ഷിച്ച പദ്ധതികൾ" : "Applied Schemes"}
+                    {lang === "ml"
+                      ? `${profile.fullName}-ന്റെ അപേക്ഷകൾ`
+                      : `Applications of ${profile.fullName}`}
                   </h2>
                 </div>
               </div>
@@ -1053,27 +1676,57 @@ function ApplicantProfileDetailsPage() {
                 <button
                   type="button"
                   onClick={() => setIsManageColumnsOpen(true)}
-                  className="flex h-8 w-8 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer shrink-0 shadow-2xs"
+                  className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer shrink-0 shadow-2xs"
                   title={lang === "ml" ? "കോളങ്ങൾ നിയന്ത്രിക്കുക" : "Manage Columns"}
                 >
                   <Columns3 className="h-4 w-4" />
                 </button>
 
                 {/* 3. All Statuses Dropdown */}
-                <select
-                  value={schemeStatusFilter}
-                  onChange={(e) => setSchemeStatusFilter(e.target.value)}
-                  className="h-8 px-2.5 rounded-lg border border-border bg-card text-xs font-semibold text-foreground focus:border-primary focus:outline-none cursor-pointer shadow-2xs"
-                >
-                  <option value="all">{lang === "ml" ? "എല്ലാ സ്റ്റാറ്റസും (All Status)" : "All Statuses"}</option>
-                  <option value="Approved">{lang === "ml" ? "അംഗീകരിച്ചു (Approved)" : "Approved"}</option>
-                  <option value="Rejected">{lang === "ml" ? "നിരസിച്ചു (Rejected)" : "Rejected"}</option>
-                  <option value="In Review">{lang === "ml" ? "അവലോകനത്തിൽ (In Review)" : "In Review"}</option>
-                  <option value="Submitted">{lang === "ml" ? "സമർപ്പിച്ചു (Submitted)" : "Submitted"}</option>
-                  <option value="Document Verified">{lang === "ml" ? "രേഖകൾ ശരിയാണെന്ന് സ്ഥിരീകരിച്ചു (Document Verified)" : "Document Verified"}</option>
-                  <option value="Received">{lang === "ml" ? "സ്വീകരിച്ചു (Received)" : "Received"}</option>
-                  <option value="Pending">{lang === "ml" ? "പെൻഡിംഗ് (Pending)" : "Pending"}</option>
-                </select>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      className="inline-flex h-8 items-center justify-between gap-2 px-3 rounded-md border border-border bg-card text-xs font-semibold text-foreground hover:bg-muted/50 focus:border-primary focus:outline-none cursor-pointer shadow-2xs"
+                    >
+                      <span>
+                        {schemeStatusFilter === "all"
+                          ? lang === "ml"
+                            ? "എല്ലാ സ്റ്റാറ്റസും"
+                            : "All Statuses"
+                          : schemeStatusFilter}
+                      </span>
+                      <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="end"
+                    className="w-48 rounded-md border border-border bg-white dark:bg-slate-900 p-1 shadow-md"
+                  >
+                    {[
+                      { value: "all", en: "All Statuses", ml: "എല്ലാ സ്റ്റാറ്റസും (All Status)" },
+                      { value: "Approved", en: "Approved", ml: "അംഗീകരിച്ചു (Approved)" },
+                      { value: "Rejected", en: "Rejected", ml: "നിരസിച്ചു (Rejected)" },
+                      { value: "In Review", en: "In Review", ml: "അവലോകനത്തിൽ (In Review)" },
+                      { value: "Submitted", en: "Submitted", ml: "സമർപ്പിച്ചു (Submitted)" },
+                      { value: "Document Verified", en: "Document Verified", ml: "രേഖകൾ ശരിയാണെന്ന് സ്ഥിരീകരിച്ചു (Document Verified)" },
+                      { value: "Received", en: "Received", ml: "സ്വീകരിച്ചു (Received)" },
+                      { value: "Pending", en: "Pending", ml: "പെൻഡിംഗ് (Pending)" },
+                    ].map((opt) => (
+                      <DropdownMenuItem
+                        key={opt.value}
+                        onClick={() => setSchemeStatusFilter(opt.value)}
+                        className={cn(
+                          "rounded-md text-xs font-medium cursor-pointer",
+                          schemeStatusFilter === opt.value &&
+                            "bg-primary/10 text-primary font-semibold"
+                        )}
+                      >
+                        {lang === "ml" ? opt.ml : opt.en}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
 
                 {/* 4. Apply New Scheme Button (Direct Link to Create New Application - Eligible Schemes Step) */}
                 <Button
@@ -1095,6 +1748,39 @@ function ApplicantProfileDetailsPage() {
                   <Plus className="h-3.5 w-3.5" />
                   <span>{lang === "ml" ? "പുതിയ പദ്ധതിക്ക് അപേക്ഷിക്കുക" : "Apply New Scheme"}</span>
                 </Button>
+
+                {/* 5. 3-dot Menu for Export & Import */}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label={lang === "ml" ? "കൂടുതൽ നടപടികൾ" : "More actions"}
+                      title={lang === "ml" ? "കൂടുതൽ നടപടികൾ" : "Export / Import"}
+                      className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer shrink-0 shadow-2xs"
+                    >
+                      <MoreVertical className="h-4 w-4" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="end"
+                    className="w-40 rounded-md border border-border bg-white dark:bg-slate-900 p-1 shadow-md"
+                  >
+                    <DropdownMenuItem
+                      onClick={() => setExportDialogOpen(true)}
+                      className="rounded-md text-xs font-medium cursor-pointer gap-2"
+                    >
+                      <Download className="h-3.5 w-3.5 text-muted-foreground" />
+                      <span>{lang === "ml" ? "എക്സ്പോർട്ട്" : "Export"}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => setImportDialogOpen(true)}
+                      className="rounded-md text-xs font-medium cursor-pointer gap-2"
+                    >
+                      <Upload className="h-3.5 w-3.5 text-muted-foreground" />
+                      <span>{lang === "ml" ? "ഇംപോർട്ട്" : "Import"}</span>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
             </div>
 
@@ -1133,52 +1819,93 @@ function ApplicantProfileDetailsPage() {
                       {columnOrder.map((colKey) => {
                         if (!visibleColumns.has(colKey)) return null;
                         switch (colKey) {
-                          case "schemeName":
+                          case "schemeName": {
+                            const sch = schemes.find((s) => s.id === app.schemeId);
+                            const displaySchemeName = sch ? (lang === "ml" ? sch.ml : sch.en) : app.schemeName;
+                            const logoSrc = schemeLogoUrls[app.schemeId] || schemeLogoFallback;
                             return (
                               <td key={colKey} className="px-3.5 py-3 font-bold text-foreground">
-                                {app.schemeName}
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <img
+                                    src={logoSrc}
+                                    alt={displaySchemeName}
+                                    onError={(e) => {
+                                      (e.currentTarget as HTMLImageElement).src = schemeLogoFallback;
+                                    }}
+                                    className="h-7 w-7 rounded-full object-contain bg-slate-50 dark:bg-slate-800 border border-border/60 p-0.5 shrink-0"
+                                  />
+                                  <span className="truncate">{displaySchemeName}</span>
+                                </div>
                               </td>
                             );
+                          }
                           case "category":
                             return (
-                              <td key={colKey} className="px-3.5 py-3 font-medium text-muted-foreground">
+                              <td key={colKey} className="px-3.5 py-3 font-medium text-muted-foreground whitespace-nowrap">
                                 {app.category}
                               </td>
                             );
+                          case "department": {
+                            const sch = schemes.find((s) => s.id === app.schemeId);
+                            const dept = sch ? sch.ministry[lang] : "—";
+                            return (
+                              <td key={colKey} className="px-3.5 py-3 font-medium text-muted-foreground whitespace-nowrap">
+                                <span className="block max-w-[200px] truncate" title={dept !== "—" ? dept : undefined}>
+                                  {dept}
+                                </span>
+                              </td>
+                            );
+                          }
                           case "date":
                             return (
-                              <td key={colKey} className="px-3.5 py-3 text-muted-foreground font-medium">
+                              <td key={colKey} className="px-3.5 py-3 text-muted-foreground font-medium whitespace-nowrap">
                                 {app.submittedDate}
                               </td>
                             );
-                          case "createdBy":
+                          case "createdBy": {
+                            const assisted = resolveCreatorInfo(app.createdBy);
                             return (
-                              <td key={colKey} className="px-3.5 py-3 font-semibold text-slate-700 dark:text-slate-300">
-                                {app.createdBy || "District desk"}
+                              <td key={colKey} className="px-3.5 py-3 whitespace-nowrap">
+                                <p className="font-bold text-foreground leading-tight">{assisted.name}</p>
+                                <p className="text-[10px] text-muted-foreground font-medium leading-tight">
+                                  {assisted.designation}
+                                </p>
                               </td>
                             );
-                          case "status":
+                          }
+                          case "status": {
+                            let badgeClass = "bg-muted text-muted-foreground border-border";
+                            let StatusIcon = Clock;
+                            if (app.status === "Approved") {
+                              badgeClass = "bg-emerald-500/10 text-emerald-600 border-emerald-500/20";
+                              StatusIcon = CheckCircle2;
+                            } else if (app.status === "Rejected") {
+                              badgeClass = "bg-red-500/10 text-red-600 border-red-500/20";
+                              StatusIcon = XCircle;
+                            } else if (app.status === "Submitted") {
+                              badgeClass = "bg-cyan-500/10 text-cyan-600 border-cyan-500/20";
+                              StatusIcon = Send;
+                            } else if (app.status === "Document Verified") {
+                              badgeClass = "bg-purple-500/10 text-purple-600 border-purple-500/20";
+                              StatusIcon = FileCheck2;
+                            } else if (app.status === "Received") {
+                              badgeClass = "bg-sky-500/10 text-sky-600 border-sky-500/20";
+                              StatusIcon = Clock;
+                            } else if (app.status === "In Review" || app.status === "Pending") {
+                              badgeClass = "bg-amber-500/10 text-amber-600 border-amber-500/20";
+                              StatusIcon = Clock3;
+                            }
                             return (
-                              <td key={colKey} className="px-3.5 py-3">
+                              <td key={colKey} className="px-3.5 py-3 whitespace-nowrap">
                                 <span
-                                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold ${
-                                    app.status === "Approved"
-                                      ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-600"
-                                      : app.status === "Rejected"
-                                      ? "border-rose-500/20 bg-rose-500/10 text-rose-600"
-                                      : app.status === "Submitted"
-                                      ? "border-sky-500/20 bg-sky-500/10 text-sky-600"
-                                      : app.status === "Document Verified"
-                                      ? "border-purple-500/20 bg-purple-500/10 text-purple-600"
-                                      : app.status === "Received"
-                                      ? "border-blue-500/20 bg-blue-500/10 text-blue-600"
-                                      : "border-amber-500/20 bg-amber-500/10 text-amber-600"
-                                  }`}
+                                  className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[10px] font-extrabold border ${badgeClass}`}
                                 >
+                                  <StatusIcon className="h-3 w-3 shrink-0" />
                                   {app.status}
                                 </span>
                               </td>
                             );
+                          }
                           case "actions":
                             return (
                               <td key={colKey} className="px-3.5 py-3 text-right">
@@ -1257,8 +1984,18 @@ function ApplicantProfileDetailsPage() {
 
       {/* Manage Columns Sheet */}
       <Sheet open={isManageColumnsOpen} onOpenChange={setIsManageColumnsOpen}>
-        <SheetContent side="right" className="w-full sm:max-w-md p-6 z-50">
-          <SheetHeader>
+        <SheetContent
+          side="right"
+          hideCloseButton
+          className="w-full sm:max-w-md p-6 z-50 bg-white dark:bg-slate-900 border-l border-border"
+        >
+          <SheetClose
+            aria-label={lang === "ml" ? "അടയ്ക്കുക" : "Close"}
+            className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200 transition-colors cursor-pointer focus:outline-none"
+          >
+            <X className="h-4 w-4" />
+          </SheetClose>
+          <SheetHeader className="pr-10">
             <SheetTitle className="text-base font-bold flex items-center gap-2">
               <Columns3 className="h-5 w-5 text-primary" />
               {lang === "ml" ? "കോളങ്ങൾ കൈകാര്യം ചെയ്യുക" : "Manage Columns"}
@@ -1283,7 +2020,7 @@ function ApplicantProfileDetailsPage() {
                   draggable
                   onDragStart={() => handleDragStart(key)}
                   onDragOver={(e) => handleDragOver(e, key)}
-                  className="flex items-center justify-between p-2.5 rounded-lg border border-border bg-card hover:bg-muted/40 transition-colors cursor-move"
+                  className="flex items-center justify-between p-2.5 rounded-lg border border-border bg-white dark:bg-slate-800/60 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-move"
                 >
                   <div className="flex items-center gap-2.5">
                     <GripVertical className="h-4 w-4 text-muted-foreground/60" />
@@ -1310,16 +2047,298 @@ function ApplicantProfileDetailsPage() {
             })}
           </div>
 
-          <SheetFooter>
+          <SheetFooter className="flex flex-row justify-end sm:justify-end pt-2">
             <Button
               onClick={() => setIsManageColumnsOpen(false)}
-              className="w-full font-bold text-xs"
+              className="w-auto px-6 font-bold text-xs cursor-pointer"
             >
               {lang === "ml" ? "പൂർത്തിയായി" : "Done"}
             </Button>
           </SheetFooter>
         </SheetContent>
       </Sheet>
+
+      {/* Import Applications Popup */}
+      <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
+        <DialogContent className="sm:max-w-md font-sans bg-white dark:bg-slate-900 [&>button.absolute]:flex [&>button.absolute]:h-7 [&>button.absolute]:w-7 [&>button.absolute]:items-center [&>button.absolute]:justify-center [&>button.absolute]:rounded-full [&>button.absolute]:bg-slate-100 [&>button.absolute]:text-slate-600 [&>button.absolute]:opacity-100 hover:[&>button.absolute]:bg-slate-200 dark:[&>button.absolute]:bg-slate-800 dark:[&>button.absolute]:text-slate-300 dark:hover:[&>button.absolute]:bg-slate-700">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold flex items-center gap-2">
+              <Upload className="h-4 w-4 text-primary shrink-0" />
+              <span>{lang === "ml" ? "പദ്ധതി അപേക്ഷകൾ ഇംപോർട്ട് ചെയ്യുക" : "Import Applications"}</span>
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3.5 py-1 text-xs">
+            <p className="text-muted-foreground leading-relaxed">
+              {lang === "ml"
+                ? `${profile.fullName}-നുള്ള പദ്ധതി അപേക്ഷകൾ ബൾക്കായി ചേർക്കാൻ CSV അല്ലെങ്കിൽ Excel (.xlsx) ഫയൽ അപ്‌ലോഡ് ചെയ്യുക.`
+                : `Upload a CSV or Excel (.xlsx) spreadsheet to bulk import scheme applications for ${profile.fullName}.`}
+            </p>
+
+            <label className="flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border bg-muted/30 hover:bg-muted/50 hover:border-primary/50 px-4 py-6 text-center cursor-pointer transition-colors">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <Upload className="h-5 w-5" />
+              </div>
+              {importFile ? (
+                <div className="space-y-0.5">
+                  <p className="font-bold text-foreground truncate max-w-[260px]">{importFile.name}</p>
+                  <p className="text-[11px] text-muted-foreground tabular-nums">
+                    {(importFile.size / 1024).toFixed(1)} KB
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-0.5">
+                  <p className="font-bold text-foreground">
+                    {lang === "ml" ? "ഫയൽ തിരഞ്ഞെടുക്കാൻ ക്ലിക്ക് ചെയ്യുക" : "Click to choose a file"}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">CSV, XLSX, XLS (Max 10 MB)</p>
+                </div>
+              )}
+              <input
+                type="file"
+                accept=".csv,.xlsx,.xls"
+                className="hidden"
+                onChange={(e) => setImportFile(e.target.files?.[0] ?? null)}
+              />
+            </label>
+
+            <div className="flex items-center justify-between rounded-lg border border-border bg-muted/20 px-3 py-2">
+              <span className="text-[11px] font-medium text-muted-foreground">
+                {lang === "ml" ? "സാമ്പിൾ ടെംപ്ലേറ്റ് ആവശ്യമുണ്ടോ?" : "Need the column format?"}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const csv =
+                    "Application ID,Scheme Name,Category,Date,Assisted By,Status\nAPP-9001,PM Kisan Samman Nidhi,Agriculture & Farming,2026-10-15,Rahul M.,Approved\n";
+                  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = "applicant_applications_template.csv";
+                  a.click();
+                  URL.revokeObjectURL(url);
+                  toast.success(
+                    lang === "ml" ? "സാമ്പിൾ ടെംപ്ലേറ്റ് ഡൗൺലോഡ് ചെയ്തു" : "Sample template downloaded"
+                  );
+                }}
+                className="text-[11px] font-bold text-primary hover:underline cursor-pointer"
+              >
+                {lang === "ml" ? "ടെംപ്ലേറ്റ് ഡൗൺലോഡ്" : "Download CSV Template"}
+              </button>
+            </div>
+
+            <div>
+              <label className="font-semibold block mb-1.5">
+                {lang === "ml" ? "ഡ്യൂപ്ലിക്കേറ്റ് രേഖകൾ" : "Duplicate Handling"}
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setImportDuplicateMode("skip")}
+                  className={cn(
+                    "rounded-lg border px-3 py-2 text-left font-semibold transition-colors cursor-pointer",
+                    importDuplicateMode === "skip"
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border bg-white dark:bg-slate-900 text-foreground hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                  )}
+                >
+                  {lang === "ml" ? "ഡ്യൂപ്ലിക്കേറ്റുകൾ ഒഴിവാക്കുക" : "Skip Duplicates"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setImportDuplicateMode("update")}
+                  className={cn(
+                    "rounded-lg border px-3 py-2 text-left font-semibold transition-colors cursor-pointer",
+                    importDuplicateMode === "update"
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border bg-white dark:bg-slate-900 text-foreground hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                  )}
+                >
+                  {lang === "ml" ? "നിലവിലുള്ളവ അപ്‌ഡേറ്റ് ചെയ്യുക" : "Update Existing"}
+                </button>
+              </div>
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" size="sm" onClick={() => setImportDialogOpen(false)}>
+              {lang === "ml" ? "റദ്ദാക്കുക" : "Cancel"}
+            </Button>
+            <Button
+              size="sm"
+              disabled={!importFile}
+              onClick={() => {
+                const fileName = importFile?.name ?? "file";
+                setImportDialogOpen(false);
+                setImportFile(null);
+                toast.success(
+                  lang === "ml"
+                    ? `"${fileName}" വിജയകരമായി ഇംപോർട്ട് ചെയ്തു`
+                    : `Imported "${fileName}" successfully`
+                );
+              }}
+            >
+              <Upload className="h-3.5 w-3.5 mr-1.5" />
+              {lang === "ml" ? "ഇംപോർട്ട് ചെയ്യുക" : "Import Applications"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Export Applications Popup */}
+      <Dialog open={exportDialogOpen} onOpenChange={setExportDialogOpen}>
+        <DialogContent className="sm:max-w-lg font-sans bg-white dark:bg-slate-900 [&>button.absolute]:flex [&>button.absolute]:h-7 [&>button.absolute]:w-7 [&>button.absolute]:items-center [&>button.absolute]:justify-center [&>button.absolute]:rounded-full [&>button.absolute]:bg-slate-100 [&>button.absolute]:text-slate-600 [&>button.absolute]:opacity-100 hover:[&>button.absolute]:bg-slate-200 dark:[&>button.absolute]:bg-slate-800 dark:[&>button.absolute]:text-slate-300 dark:hover:[&>button.absolute]:bg-slate-700">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold flex items-center gap-2">
+              <Download className="h-4 w-4 text-primary shrink-0" />
+              <span>{lang === "ml" ? "അപേക്ഷകൾ എക്സ്പോർട്ട് ചെയ്യുക" : "Export Applications"}</span>
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3.5 py-1 text-xs">
+            <div>
+              <label className="font-semibold block mb-1.5">
+                {lang === "ml" ? "എക്സ്പോർട്ട് പരിധി" : "Export Scope"}
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setExportScope("filtered")}
+                  className={cn(
+                    "flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 font-semibold transition-colors cursor-pointer",
+                    exportScope === "filtered"
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border bg-white dark:bg-slate-900 text-foreground hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                  )}
+                >
+                  <span className="truncate">{lang === "ml" ? "ഫിൽട്ടർ ചെയ്തവ" : "Current Filtered"}</span>
+                  <span className="tabular-nums font-bold shrink-0">{filteredApplications.length}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setExportScope("all")}
+                  className={cn(
+                    "flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 font-semibold transition-colors cursor-pointer",
+                    exportScope === "all"
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border bg-white dark:bg-slate-900 text-foreground hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                  )}
+                >
+                  <span className="truncate">{lang === "ml" ? "എല്ലാ അപേക്ഷകളും" : "All Applications"}</span>
+                  <span className="tabular-nums font-bold shrink-0">{profile.applications.length}</span>
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="font-semibold block mb-1.5">
+                {lang === "ml" ? "ഫയൽ ഫോർമാറ്റ്" : "File Format"}
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {(
+                  [
+                    { id: "csv", label: "CSV (.csv)" },
+                    { id: "xlsx", label: "Excel (.xlsx)" },
+                    { id: "pdf", label: "PDF (.pdf)" },
+                  ] as const
+                ).map((fmt) => (
+                  <button
+                    key={fmt.id}
+                    type="button"
+                    onClick={() => setExportFormat(fmt.id)}
+                    className={cn(
+                      "rounded-lg border px-2.5 py-2 text-center font-semibold transition-colors cursor-pointer",
+                      exportFormat === fmt.id
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-border bg-white dark:bg-slate-900 text-foreground hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                    )}
+                  >
+                    {fmt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="font-semibold block mb-1.5">
+                {lang === "ml" ? "കോളങ്ങൾ" : "Columns"}
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setExportColumnsMode("visible")}
+                  className={cn(
+                    "rounded-lg border px-3 py-2 text-left font-semibold transition-colors cursor-pointer",
+                    exportColumnsMode === "visible"
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border bg-white dark:bg-slate-900 text-foreground hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                  )}
+                >
+                  {lang === "ml" ? "ദൃശ്യമായ കോളങ്ങൾ മാത്രം" : "Visible Columns Only"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setExportColumnsMode("all")}
+                  className={cn(
+                    "rounded-lg border px-3 py-2 text-left font-semibold transition-colors cursor-pointer",
+                    exportColumnsMode === "all"
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border bg-white dark:bg-slate-900 text-foreground hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                  )}
+                >
+                  {lang === "ml" ? "എല്ലാ കോളങ്ങളും" : "All Columns"}
+                </button>
+              </div>
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" size="sm" onClick={() => setExportDialogOpen(false)}>
+              {lang === "ml" ? "റദ്ദാക്കുക" : "Cancel"}
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => {
+                const exportRows = exportScope === "all" ? profile.applications : filteredApplications;
+                if (exportFormat === "csv") {
+                  const headers = ["ID", "Scheme Name", "Category", "Department", "Date", "Assisted By", "Status"];
+                  const rows = exportRows.map((app) => {
+                    const sch = schemes.find((s) => s.id === app.schemeId);
+                    const name = sch ? (lang === "ml" ? sch.ml : sch.en) : app.schemeName;
+                    const dept = sch ? sch.ministry[lang] : "—";
+                    const creator = resolveCreatorInfo(app.createdBy);
+                    return [
+                      app.id,
+                      name,
+                      app.category,
+                      dept,
+                      app.submittedDate,
+                      `${creator.name} (${creator.designation})`,
+                      app.status,
+                    ]
+                      .map((cell) => `"${String(cell).replace(/"/g, '""')}"`)
+                      .join(",");
+                  });
+                  const csv = [headers.join(","), ...rows].join("\n");
+                  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+                  const url = URL.createObjectURL(blob);
+                  const link = document.createElement("a");
+                  link.href = url;
+                  link.download = `${profile.fullName.toLowerCase().replace(/\s+/g, "-")}-applications.${exportFormat}`;
+                  link.click();
+                  URL.revokeObjectURL(url);
+                }
+                setExportDialogOpen(false);
+                toast.success(
+                  lang === "ml"
+                    ? `${exportRows.length} അപേക്ഷകൾ (${exportFormat.toUpperCase()}) എക്സ്പോർട്ട് ചെയ്തു`
+                    : `Exported ${exportRows.length} applications as ${exportFormat.toUpperCase()}`
+                );
+              }}
+            >
+              <Download className="h-3.5 w-3.5 mr-1.5" />
+              {lang === "ml" ? "എക്സ്പോർട്ട് ചെയ്യുക" : "Export"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

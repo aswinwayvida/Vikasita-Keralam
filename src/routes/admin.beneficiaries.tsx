@@ -3,7 +3,7 @@ import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useLang } from "@/i18n/LanguageProvider";
 import { useAdminTopSearch } from "@/lib/admin-search-store";
 import { cn } from "@/lib/utils";
-import { districts } from "@/data/geo";
+import { districts, getWardsForLocalBody, panchayats } from "@/data/geo";
 import {
   HeartHandshake,
   Clock3,
@@ -31,6 +31,9 @@ import {
   Calendar,
   Check,
   X,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -66,7 +69,8 @@ export type BeneficiaryColumnKey =
   | "applicantName"
   | "district"
   | "mandalam"
-  | "areaWard"
+  | "area"
+  | "localBodyWard"
   | "applications"
   | "approved"
   | "rejected"
@@ -79,7 +83,8 @@ const BENEFICIARY_COLUMNS: { key: BeneficiaryColumnKey; en: string; ml: string }
   { key: "applicantName", en: "Name", ml: "പേര്" },
   { key: "district", en: "District", ml: "ജില്ല" },
   { key: "mandalam", en: "Mandalam", ml: "മണ്ഡലം" },
-  { key: "areaWard", en: "Area & Ward", ml: "ഏരിയ & വാർഡ്" },
+  { key: "area", en: "Area", ml: "ഏരിയ" },
+  { key: "localBodyWard", en: "Local Body & Ward", ml: "തദ്ദേശ സ്ഥാപനവും വാർഡും" },
   { key: "applications", en: "Applications", ml: "അപേക്ഷകൾ" },
   { key: "approved", en: "Approved", ml: "അംഗീകരിച്ചവ" },
   { key: "rejected", en: "Rejected", ml: "നിരസിച്ചവ" },
@@ -88,6 +93,14 @@ const BENEFICIARY_COLUMNS: { key: BeneficiaryColumnKey; en: string; ml: string }
   { key: "createdBy", en: "Created By", ml: "സൃഷ്ടിച്ചത്" },
   { key: "actions", en: "Actions", ml: "നടപടികൾ" },
 ];
+
+const DEFAULT_COLUMN_ORDER: BeneficiaryColumnKey[] = BENEFICIARY_COLUMNS.map((c) => c.key);
+const DEFAULT_HIDDEN_COLUMNS = new Set<BeneficiaryColumnKey>(["area", "localBodyWard"]);
+const DEFAULT_VISIBLE_COLUMNS: BeneficiaryColumnKey[] = DEFAULT_COLUMN_ORDER.filter(
+  (k) => !DEFAULT_HIDDEN_COLUMNS.has(k)
+);
+const STORAGE_BEN_VISIBLE_COLUMNS_KEY = "vk_admin_beneficiaries_visible_columns_v2";
+const STORAGE_BEN_COLUMN_ORDER_KEY = "vk_admin_beneficiaries_column_order_v2";
 
 export const Route = createFileRoute("/admin/beneficiaries")({
   head: () => ({ meta: [{ title: "Applicants List · Admin" }] }),
@@ -99,7 +112,15 @@ export interface BeneficiaryApplicant {
   applicantName: string;
   district: string;
   mandalam?: string;
+  area?: string;
+  localBodyEn?: string;
+  localBodyMl?: string;
+  wardEn?: string;
+  wardMl?: string;
+  wardNumber?: number | null;
   areaWard?: string;
+  createdAt?: string;
+  updatedAt?: string;
   applicationsCount: number;
   approvedCount: number;
   rejectedCount: number;
@@ -109,6 +130,168 @@ export interface BeneficiaryApplicant {
   status: "Active" | "Verified" | "Pending" | "In Review";
   mobile?: string;
 }
+
+type BeneficiarySortByKey =
+  | "applicantName"
+  | "district"
+  | "mandalam"
+  | "localBody"
+  | "wardNumber"
+  | "applicationsCount"
+  | "approvedCount"
+  | "rejectedCount"
+  | "inReviewCount"
+  | "pendingCount"
+  | "createdBy"
+  | "createdDate"
+  | "lastUpdated";
+
+type BeneficiarySortOrder = "asc" | "desc";
+
+const BENEFICIARY_SORT_OPTIONS: {
+  key: BeneficiarySortByKey;
+  en: string;
+  ml: string;
+  defaultOrder: BeneficiarySortOrder;
+  ascEn: string;
+  ascMl: string;
+  descEn: string;
+  descMl: string;
+}[] = [
+  {
+    key: "applicantName",
+    en: "Applicant Name",
+    ml: "അപേക്ഷകന്റെ പേര്",
+    defaultOrder: "asc",
+    ascEn: "A to Z",
+    ascMl: "A മുതൽ Z വരെ",
+    descEn: "Z to A",
+    descMl: "Z മുതൽ A വരെ",
+  },
+  {
+    key: "district",
+    en: "District",
+    ml: "ജില്ല",
+    defaultOrder: "asc",
+    ascEn: "A to Z",
+    ascMl: "A മുതൽ Z വരെ",
+    descEn: "Z to A",
+    descMl: "Z മുതൽ A വരെ",
+  },
+  {
+    key: "mandalam",
+    en: "Mandalam",
+    ml: "മണ്ഡലം",
+    defaultOrder: "asc",
+    ascEn: "A to Z",
+    ascMl: "A മുതൽ Z വരെ",
+    descEn: "Z to A",
+    descMl: "Z മുതൽ A വരെ",
+  },
+  {
+    key: "localBody",
+    en: "Local Body",
+    ml: "തദ്ദേശ സ്വയംഭരണ സ്ഥാപനം",
+    defaultOrder: "asc",
+    ascEn: "A to Z",
+    ascMl: "A മുതൽ Z വരെ",
+    descEn: "Z to A",
+    descMl: "Z മുതൽ A വരെ",
+  },
+  {
+    key: "wardNumber",
+    en: "Ward Number",
+    ml: "വാർഡ് നമ്പർ",
+    defaultOrder: "asc",
+    ascEn: "Low to High",
+    ascMl: "കുറഞ്ഞതിൽ നിന്ന് കൂടിയതിലേക്ക്",
+    descEn: "High to Low",
+    descMl: "കൂടിയതിൽ നിന്ന് കുറഞ്ഞതിലേക്ക്",
+  },
+  {
+    key: "applicationsCount",
+    en: "Total Applications",
+    ml: "ആകെ അപേക്ഷകൾ",
+    defaultOrder: "desc",
+    descEn: "High to Low",
+    descMl: "കൂടിയതിൽ നിന്ന് കുറഞ്ഞതിലേക്ക്",
+    ascEn: "Low to High",
+    ascMl: "കുറഞ്ഞതിൽ നിന്ന് കൂടിയതിലേക്ക്",
+  },
+  {
+    key: "approvedCount",
+    en: "Approved Applications",
+    ml: "അംഗീകരിച്ച അപേക്ഷകൾ",
+    defaultOrder: "desc",
+    descEn: "High to Low",
+    descMl: "കൂടിയതിൽ നിന്ന് കുറഞ്ഞതിലേക്ക്",
+    ascEn: "Low to High",
+    ascMl: "കുറഞ്ഞതിൽ നിന്ന് കൂടിയതിലേക്ക്",
+  },
+  {
+    key: "rejectedCount",
+    en: "Rejected Applications",
+    ml: "നിരസിച്ച അപേക്ഷകൾ",
+    defaultOrder: "desc",
+    descEn: "High to Low",
+    descMl: "കൂടിയതിൽ നിന്ന് കുറഞ്ഞതിലേക്ക്",
+    ascEn: "Low to High",
+    ascMl: "കുറഞ്ഞതിൽ നിന്ന് കൂടിയതിലേക്ക്",
+  },
+  {
+    key: "inReviewCount",
+    en: "In Review Applications",
+    ml: "പരിശോധനയിലുള്ള അപേക്ഷകൾ",
+    defaultOrder: "desc",
+    descEn: "High to Low",
+    descMl: "കൂടിയതിൽ നിന്ന് കുറഞ്ഞതിലേക്ക്",
+    ascEn: "Low to High",
+    ascMl: "കുറഞ്ഞതിൽ നിന്ന് കൂടിയതിലേക്ക്",
+  },
+  {
+    key: "pendingCount",
+    en: "Pending Applications",
+    ml: "തീർപ്പുകൽപ്പിക്കാത്ത അപേക്ഷകൾ",
+    defaultOrder: "desc",
+    descEn: "High to Low",
+    descMl: "കൂടിയതിൽ നിന്ന് കുറഞ്ഞതിലേക്ക്",
+    ascEn: "Low to High",
+    ascMl: "കുറഞ്ഞതിൽ നിന്ന് കൂടിയതിലേക്ക്",
+  },
+  {
+    key: "createdBy",
+    en: "Created By",
+    ml: "സൃഷ്ടിച്ചത്",
+    defaultOrder: "asc",
+    ascEn: "A to Z",
+    ascMl: "A മുതൽ Z വരെ",
+    descEn: "Z to A",
+    descMl: "Z മുതൽ A വരെ",
+  },
+  {
+    key: "createdDate",
+    en: "Created Date",
+    ml: "സൃഷ്ടിച്ച തീയതി",
+    defaultOrder: "desc",
+    descEn: "Newest First",
+    descMl: "പുതിയത് ആദ്യം",
+    ascEn: "Oldest First",
+    ascMl: "പഴയത് ആദ്യം",
+  },
+  {
+    key: "lastUpdated",
+    en: "Last Updated",
+    ml: "അവസാനം പുതുക്കിയത്",
+    defaultOrder: "desc",
+    descEn: "Recently Updated",
+    descMl: "അടുത്തിടെ പുതുക്കിയത്",
+    ascEn: "Oldest Updated",
+    ascMl: "ഏറ്റവും പഴയത്",
+  },
+];
+
+const DEFAULT_BEN_SORT_BY: BeneficiarySortByKey = "createdDate";
+const DEFAULT_BEN_SORT_ORDER: BeneficiarySortOrder = "desc";
 
 const baseApplicantNames = [
   { name: "Soman P", district: "Thiruvananthapuram", mandalam: "Nemom" },
@@ -128,13 +311,46 @@ const baseApplicantNames = [
 export const mockBeneficiaries: BeneficiaryApplicant[] = Array.from({ length: 36 }, (_, i) => {
   const base = baseApplicantNames[i % baseApplicantNames.length];
   const statuses: BeneficiaryApplicant["status"][] = ["Active", "Verified", "In Review", "Pending"];
-  const reviewers = ["District desk", "Anitha K.", "Rahul M.", "Nithya S.", "Support Admin", "Citizen Self"];
+  const reviewers = ["Vishnu P.", "Anitha K.", "Rahul M.", "Nithya S.", "Meera R.", "Arjun K."];
+  const distObj = districts.find((d) => d.en.toLowerCase() === base.district.toLowerCase());
+  const distPanchayats = distObj ? panchayats.filter((p) => p.districtId === distObj.id) : [];
+  const lbObj = distPanchayats.length > 0 ? distPanchayats[i % distPanchayats.length] : undefined;
+  const localBodyEn = lbObj
+    ? lbObj.type === "corporation"
+      ? lbObj.en
+      : lbObj.type === "municipality"
+        ? `${lbObj.en} Municipality`
+        : `${lbObj.en} Grama Panchayat`
+    : undefined;
+  const localBodyMl = lbObj
+    ? lbObj.type === "corporation"
+      ? lbObj.ml
+      : lbObj.type === "municipality"
+        ? `${lbObj.ml} മുനിസിപ്പാലിറ്റി`
+        : `${lbObj.ml} ഗ്രാമപഞ്ചായത്ത്`
+    : undefined;
+  const lbWards = lbObj ? getWardsForLocalBody(lbObj.id) : [];
+  const wardObj = lbWards.length > 0 ? lbWards[i % lbWards.length] : undefined;
+  const wardEn = wardObj ? `Ward ${wardObj.number} — ${wardObj.nameEn}` : undefined;
+  const wardMl = wardObj ? `വാർഡ് ${wardObj.number} — ${wardObj.nameMl}` : undefined;
+  const createdTime = Date.UTC(2026, 10, 30 - i, 10, 0, 0);
+  const createdAt = new Date(createdTime).toISOString();
+  const updatedAt = new Date(createdTime + ((i * 5) % 48) * 3600000).toISOString();
+
   return {
     id: `BEN-${8921 + i}`,
     applicantName: `${base.name}${i >= 12 ? ` (${Math.floor(i / 12) + 1})` : ""}`,
     district: base.district,
     mandalam: base.mandalam,
-    areaWard: `${base.mandalam} North, Ward ${12 + (i % 30)}`,
+    area: `${base.mandalam} North`,
+    localBodyEn,
+    localBodyMl,
+    wardEn,
+    wardMl,
+    wardNumber: wardObj ? wardObj.number : null,
+    areaWard: wardEn ? `${base.mandalam} North, ${wardEn}` : `${base.mandalam} North`,
+    createdAt,
+    updatedAt,
     applicationsCount: 2 + (i % 6),
     approvedCount: 1 + (i % 4),
     rejectedCount: i % 2,
@@ -147,13 +363,22 @@ export const mockBeneficiaries: BeneficiaryApplicant[] = Array.from({ length: 36
 });
 
 const availableReviewers = [
-  "District desk",
+  "Vishnu P.",
   "Anitha K.",
   "Rahul M.",
   "Nithya S.",
-  "Support Admin",
-  "Citizen Self",
+  "Meera R.",
+  "Arjun K.",
 ];
+
+const beneficiaryCreatorDesignations: Record<string, string> = {
+  "Vishnu P.": "District Coordinator",
+  "Anitha K.": "Mandalam Coordinator",
+  "Rahul M.": "Area Member",
+  "Nithya S.": "Booth Member",
+  "Meera R.": "Ward Member",
+  "Arjun K.": "Booth President",
+};
 
 const availableStatuses: BeneficiaryApplicant["status"][] = [
   "Active",
@@ -548,7 +773,7 @@ function ApplicantsDateFilterControl({ lang }: { lang: "en" | "ml" }) {
         }`;
 
   return (
-    <div className="flex h-8 items-center rounded-xl sm:rounded-lg border border-border bg-background md:bg-white dark:md:bg-slate-800 p-0.5 shadow-2xs shrink-0">
+    <div className="flex h-8 items-center rounded-md border border-border bg-background md:bg-white dark:md:bg-slate-800 p-0.5 shadow-2xs shrink-0">
       <button
         type="button"
         onClick={() => stepAppliedMonth(-1)}
@@ -805,12 +1030,81 @@ function BeneficiariesPage() {
     }
     return "cards";
   });
-  const [visibleColumns, setVisibleColumns] = useState<Set<BeneficiaryColumnKey>>(
-    () => new Set(BENEFICIARY_COLUMNS.filter((c) => c.key !== "areaWard").map((c) => c.key)),
-  );
-  const [columnOrder, setColumnOrder] = useState<BeneficiaryColumnKey[]>(() =>
-    BENEFICIARY_COLUMNS.map((c) => c.key),
-  );
+  const [visibleColumns, setVisibleColumns] = useState<Set<BeneficiaryColumnKey>>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const saved = window.localStorage.getItem(STORAGE_BEN_VISIBLE_COLUMNS_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved) as unknown;
+          if (Array.isArray(parsed)) {
+            const validKeys = new Set(DEFAULT_COLUMN_ORDER);
+            const filteredKeys = parsed.filter(
+              (k): k is BeneficiaryColumnKey => typeof k === "string" && validKeys.has(k as BeneficiaryColumnKey)
+            );
+            if (filteredKeys.length > 0) {
+              return new Set(filteredKeys);
+            }
+          }
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    return new Set(DEFAULT_VISIBLE_COLUMNS);
+  });
+  const [columnOrder, setColumnOrder] = useState<BeneficiaryColumnKey[]>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const saved = window.localStorage.getItem(STORAGE_BEN_COLUMN_ORDER_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved) as unknown;
+          if (Array.isArray(parsed)) {
+            const validKeys = new Set(DEFAULT_COLUMN_ORDER);
+            const deduped: BeneficiaryColumnKey[] = [];
+            for (const item of parsed) {
+              if (
+                typeof item === "string" &&
+                validKeys.has(item as BeneficiaryColumnKey) &&
+                !deduped.includes(item as BeneficiaryColumnKey)
+              ) {
+                deduped.push(item as BeneficiaryColumnKey);
+              }
+            }
+            for (const defKey of DEFAULT_COLUMN_ORDER) {
+              if (!deduped.includes(defKey)) deduped.push(defKey);
+            }
+            return deduped;
+          }
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    return [...DEFAULT_COLUMN_ORDER];
+  });
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(
+          STORAGE_BEN_VISIBLE_COLUMNS_KEY,
+          JSON.stringify(Array.from(visibleColumns))
+        );
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  }, [visibleColumns]);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(STORAGE_BEN_COLUMN_ORDER_KEY, JSON.stringify(columnOrder));
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  }, [columnOrder]);
   const [draggedColumnIndex, setDraggedColumnIndex] = useState<number | null>(null);
   const [isManageColumnsOpen, setIsManageColumnsOpen] = useState(false);
 
@@ -973,9 +1267,13 @@ function BeneficiariesPage() {
       const searchMatch =
         !q ||
         b.applicantName.toLowerCase().includes(q) ||
+        (b.mobile && b.mobile.toLowerCase().includes(q)) ||
         b.id.toLowerCase().includes(q) ||
         b.district.toLowerCase().includes(q) ||
         (b.mandalam && b.mandalam.toLowerCase().includes(q)) ||
+        (b.area && b.area.toLowerCase().includes(q)) ||
+        (b.localBodyEn && b.localBodyEn.toLowerCase().includes(q)) ||
+        (b.wardEn && b.wardEn.toLowerCase().includes(q)) ||
         b.createdBy.toLowerCase().includes(q);
 
       const statusMatch =
@@ -1004,6 +1302,100 @@ function BeneficiariesPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 12;
 
+  const [sortBy, setSortBy] = useState<BeneficiarySortByKey>(DEFAULT_BEN_SORT_BY);
+  const [sortOrder, setSortOrder] = useState<BeneficiarySortOrder>(DEFAULT_BEN_SORT_ORDER);
+  const [isSortPopoverOpen, setIsSortPopoverOpen] = useState(false);
+  const [draftSortBy, setDraftSortBy] = useState<BeneficiarySortByKey>(DEFAULT_BEN_SORT_BY);
+  const [draftSortOrder, setDraftSortOrder] = useState<BeneficiarySortOrder>(DEFAULT_BEN_SORT_ORDER);
+  const isNonDefaultSort = sortBy !== DEFAULT_BEN_SORT_BY || sortOrder !== DEFAULT_BEN_SORT_ORDER;
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [importDuplicateMode, setImportDuplicateMode] = useState<"skip" | "update">("skip");
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
+  const [exportScope, setExportScope] = useState<"filtered" | "all" | "selected">("filtered");
+  const [exportFormat, setExportFormat] = useState<"csv" | "xlsx" | "pdf">("csv");
+  const [exportColumnsMode, setExportColumnsMode] = useState<"visible" | "all">("visible");
+
+  const sortedBeneficiaries = useMemo(() => {
+    const collator = new Intl.Collator(lang === "ml" ? "ml-IN" : "en", {
+      sensitivity: "base",
+      numeric: true,
+    });
+
+    const isMissingStr = (val?: string | null) => {
+      const s = (val ?? "").trim();
+      return !s || s === "—";
+    };
+
+    const compareStrings = (aRaw?: string | null, bRaw?: string | null) => {
+      const aMiss = isMissingStr(aRaw);
+      const bMiss = isMissingStr(bRaw);
+      if (aMiss && bMiss) return 0;
+      if (aMiss) return 1;
+      if (bMiss) return -1;
+      const cmp = collator.compare(aRaw!.trim(), bRaw!.trim());
+      return sortOrder === "asc" ? cmp : -cmp;
+    };
+
+    const compareNumbers = (aNum?: number | null, bNum?: number | null) => {
+      const aMiss = aNum === null || aNum === undefined || Number.isNaN(aNum);
+      const bMiss = bNum === null || bNum === undefined || Number.isNaN(bNum);
+      if (aMiss && bMiss) return 0;
+      if (aMiss) return 1;
+      if (bMiss) return -1;
+      const cmp = aNum! - bNum!;
+      return sortOrder === "asc" ? cmp : -cmp;
+    };
+
+    const compareDates = (aDate?: string | null, bDate?: string | null) => {
+      const aTime = aDate ? new Date(aDate).getTime() : NaN;
+      const bTime = bDate ? new Date(bDate).getTime() : NaN;
+      const aMiss = Number.isNaN(aTime);
+      const bMiss = Number.isNaN(bTime);
+      if (aMiss && bMiss) return 0;
+      if (aMiss) return 1;
+      if (bMiss) return -1;
+      const cmp = aTime - bTime;
+      return sortOrder === "asc" ? cmp : -cmp;
+    };
+
+    return [...filteredBeneficiaries].sort((a, b) => {
+      switch (sortBy) {
+        case "applicantName":
+          return compareStrings(a.applicantName, b.applicantName);
+        case "district":
+          return compareStrings(a.district, b.district);
+        case "mandalam":
+          return compareStrings(a.mandalam, b.mandalam);
+        case "localBody":
+          return compareStrings(
+            lang === "ml" ? a.localBodyMl : a.localBodyEn,
+            lang === "ml" ? b.localBodyMl : b.localBodyEn
+          );
+        case "wardNumber":
+          return compareNumbers(a.wardNumber, b.wardNumber);
+        case "applicationsCount":
+          return compareNumbers(a.applicationsCount, b.applicationsCount);
+        case "approvedCount":
+          return compareNumbers(a.approvedCount, b.approvedCount);
+        case "rejectedCount":
+          return compareNumbers(a.rejectedCount, b.rejectedCount);
+        case "inReviewCount":
+          return compareNumbers(a.inReviewCount, b.inReviewCount);
+        case "pendingCount":
+          return compareNumbers(a.pendingCount, b.pendingCount);
+        case "createdBy":
+          return compareStrings(a.createdBy, b.createdBy);
+        case "createdDate":
+          return compareDates(a.createdAt, b.createdAt);
+        case "lastUpdated":
+          return compareDates(a.updatedAt || a.createdAt, b.updatedAt || b.createdAt);
+        default:
+          return 0;
+      }
+    });
+  }, [filteredBeneficiaries, sortBy, sortOrder, lang]);
+
   useEffect(() => {
     setCurrentPage(1);
   }, [
@@ -1012,9 +1404,11 @@ function BeneficiariesPage() {
     selectedMandalams,
     selectedCreatedBys,
     selectedStatuses,
+    sortBy,
+    sortOrder,
   ]);
 
-  const totalPages = useMemo(() => Math.ceil(filteredBeneficiaries.length / pageSize) || 1, [filteredBeneficiaries.length, pageSize]);
+  const totalPages = useMemo(() => Math.ceil(sortedBeneficiaries.length / pageSize) || 1, [sortedBeneficiaries.length, pageSize]);
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -1024,8 +1418,8 @@ function BeneficiariesPage() {
 
   const visibleBeneficiaries = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
-    return filteredBeneficiaries.slice(start, start + pageSize);
-  }, [filteredBeneficiaries, currentPage, pageSize]);
+    return sortedBeneficiaries.slice(start, start + pageSize);
+  }, [sortedBeneficiaries, currentPage, pageSize]);
 
   function toggleSelectAll() {
     if (selectedIds.size === filteredBeneficiaries.length) {
@@ -1121,26 +1515,158 @@ function BeneficiariesPage() {
               type="button"
               onClick={() => setIsManageColumnsOpen(true)}
               title={lang === "ml" ? "കോളങ്ങൾ ക്രമീകരിക്കുക" : "Manage columns"}
-              className="hidden md:flex h-8 w-8 items-center justify-center rounded-xl border border-border bg-background md:bg-white dark:md:bg-slate-800 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer shrink-0"
+              className="hidden md:flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background md:bg-white dark:md:bg-slate-800 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer shrink-0"
             >
               <Columns3 className="h-4 w-4" />
             </button>
+
+            {/* Sort Button & Popover (Between Manage Columns and Filter) */}
+            <Popover
+              open={isSortPopoverOpen}
+              onOpenChange={(open) => {
+                if (open) {
+                  setDraftSortBy(sortBy);
+                  setDraftSortOrder(sortOrder);
+                }
+                setIsSortPopoverOpen(open);
+              }}
+            >
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  title={tr("Sort applicants", "അപേക്ഷകരെ ക്രമീകരിക്കുക")}
+                  className={cn(
+                    "inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-semibold transition-colors cursor-pointer shrink-0 md:bg-white dark:md:bg-slate-800",
+                    isNonDefaultSort
+                      ? "border-primary bg-primary/10 text-primary font-bold"
+                      : "border-border bg-background text-foreground hover:bg-muted"
+                  )}
+                >
+                  <ArrowUpDown className={cn("h-3.5 w-3.5", isNonDefaultSort ? "text-primary" : "text-muted-foreground")} />
+                  <span>{tr("Sort", "ക്രമീകരിക്കുക")}</span>
+                  {isNonDefaultSort && (
+                    <span className="h-1.5 w-1.5 rounded-full bg-primary shrink-0" />
+                  )}
+                </button>
+              </PopoverTrigger>
+              <PopoverContent
+                align="end"
+                sideOffset={6}
+                className="w-72 rounded-xl border border-border bg-white dark:bg-slate-900 p-4 shadow-xl z-50 space-y-3.5 font-sans"
+              >
+                <div className="flex items-center justify-between border-b border-border/60 pb-2.5">
+                  <div className="flex items-center gap-2">
+                    <ArrowUpDown className="h-4 w-4 text-primary" />
+                    <span className="text-xs font-bold text-foreground">
+                      {tr("Sort Applicants", "അപേക്ഷകരെ ക്രമീകരിക്കുക")}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsSortPopoverOpen(false)}
+                    className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-300 cursor-pointer"
+                    aria-label="Close sort popup"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                <div className="space-y-3 text-xs">
+                  <div>
+                    <label className="block font-semibold text-foreground mb-1">
+                      {tr("Sort By", "ക്രമീകരിക്കേണ്ട ഫീൽഡ്")}
+                    </label>
+                    <select
+                      value={draftSortBy}
+                      onChange={(e) => {
+                        const nextKey = e.target.value as BeneficiarySortByKey;
+                        const opt = BENEFICIARY_SORT_OPTIONS.find((o) => o.key === nextKey);
+                        setDraftSortBy(nextKey);
+                        setDraftSortOrder(opt ? opt.defaultOrder : "asc");
+                      }}
+                      className="w-full h-8.5 px-2.5 rounded-lg border border-border bg-white dark:bg-slate-800 font-semibold text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary cursor-pointer"
+                    >
+                      {BENEFICIARY_SORT_OPTIONS.map((opt) => (
+                        <option key={opt.key} value={opt.key}>
+                          {lang === "ml" ? opt.ml : opt.en}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-foreground mb-1">
+                      {tr("Sort Order", "ക്രമം")}
+                    </label>
+                    {(() => {
+                      const activeOpt =
+                        BENEFICIARY_SORT_OPTIONS.find((o) => o.key === draftSortBy) ??
+                        BENEFICIARY_SORT_OPTIONS[0];
+                      return (
+                        <select
+                          value={draftSortOrder}
+                          onChange={(e) => setDraftSortOrder(e.target.value as BeneficiarySortOrder)}
+                          className="w-full h-8.5 px-2.5 rounded-lg border border-border bg-white dark:bg-slate-800 font-semibold text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary cursor-pointer"
+                        >
+                          <option value="desc">
+                            {lang === "ml" ? activeOpt.descMl : activeOpt.descEn}
+                          </option>
+                          <option value="asc">
+                            {lang === "ml" ? activeOpt.ascMl : activeOpt.ascEn}
+                          </option>
+                        </select>
+                      );
+                    })()}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/60">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setDraftSortBy(DEFAULT_BEN_SORT_BY);
+                      setDraftSortOrder(DEFAULT_BEN_SORT_ORDER);
+                      setSortBy(DEFAULT_BEN_SORT_BY);
+                      setSortOrder(DEFAULT_BEN_SORT_ORDER);
+                      setIsSortPopoverOpen(false);
+                    }}
+                    className="h-8 px-3 text-xs font-semibold cursor-pointer bg-white dark:bg-slate-900"
+                  >
+                    {tr("Reset", "റീസെറ്റ്")}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      setSortBy(draftSortBy);
+                      setSortOrder(draftSortOrder);
+                      setIsSortPopoverOpen(false);
+                    }}
+                    className="h-8 px-4 text-xs font-bold bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer"
+                  >
+                    {tr("Apply Sorting", "പ്രയോഗിക്കുക")}
+                  </Button>
+                </div>
+              </PopoverContent>
+            </Popover>
 
             {/* Filter Right-Sided Sheet Popup */}
             <button
               type="button"
               onClick={() => setIsFilterSheetOpen(true)}
               className={cn(
-                "flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors shrink-0 cursor-pointer md:bg-white dark:md:bg-slate-800",
+                "flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors shrink-0 cursor-pointer md:bg-white dark:md:bg-slate-800",
                 activeFilterCount > 0
-                  ? "border-amber-400 bg-[#FFF8F0] text-amber-950 font-bold"
+                  ? "border-primary bg-primary/10 text-primary font-bold"
                   : "border-border bg-background text-foreground hover:bg-muted"
               )}
             >
-              <Filter className="h-3.5 w-3.5 text-muted-foreground" />
+              <Filter className={cn("h-3.5 w-3.5", activeFilterCount > 0 ? "text-primary" : "text-muted-foreground")} />
               <span>{lang === "ml" ? "ഫിൽട്ടറുകൾ" : "Filter"}</span>
               {activeFilterCount > 0 && (
-                <span className="ml-1 rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold text-white leading-none">
+                <span className="ml-1 rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground leading-none">
                   {activeFilterCount}
                 </span>
               )}
@@ -1241,7 +1767,7 @@ function BeneficiariesPage() {
             <Button
               type="button"
               onClick={() => navigate({ to: "/admin/applications/new" })}
-              className="h-8 rounded-xl px-3 text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer shrink-0"
+              className="h-8 rounded-md px-3 text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer shrink-0 bg-[#FF6900] hover:bg-[#FF6900]/90 text-white"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>{lang === "ml" ? "പുതിയ അപേക്ഷകൻ" : "Create New Applicant"}</span>
@@ -1260,14 +1786,20 @@ function BeneficiariesPage() {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-40 p-1 space-y-0.5 shadow-xl border-border">
                 <DropdownMenuItem
-                  onClick={() => toast.info(lang === "ml" ? "ഡാറ്റ എക്സ്പോർട്ട് ചെയ്യുന്നു..." : "Exporting data...")}
+                  onClick={() => {
+                    setExportScope(selectedIds.size > 0 ? "selected" : "filtered");
+                    setExportDialogOpen(true);
+                  }}
                   className="cursor-pointer text-xs font-semibold"
                 >
                   <Download className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
                   {lang === "ml" ? "എക്സ്പോർട്ട്" : "Export"}
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                  onClick={() => toast.info(lang === "ml" ? "ഡാറ്റ ഇമ്പോർട്ട് ചെയ്യുന്നു..." : "Importing data...")}
+                  onClick={() => {
+                    setImportFile(null);
+                    setImportDialogOpen(true);
+                  }}
                   className="cursor-pointer text-xs font-semibold"
                 >
                   <Upload className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
@@ -1278,9 +1810,10 @@ function BeneficiariesPage() {
           </div>
         </div>
 
-        {/* Data Table View */}
-        <div className="overflow-x-auto desktop-hide-scrollbar md:rounded-2xl md:border md:border-border md:bg-card md:shadow-[0_4px_14px_rgba(15,23,42,0.1)] dark:md:shadow-[0_4px_16px_rgba(0,0,0,0.25)]">
-          <table className="w-full text-left text-xs">
+        {/* Data Table View (Merged with Pagination) */}
+        <div className="rounded-xl border border-border bg-card overflow-hidden md:rounded-2xl md:shadow-[0_4px_14px_rgba(15,23,42,0.1)] dark:md:shadow-[0_4px_16px_rgba(0,0,0,0.25)]">
+          <div className="overflow-x-auto desktop-hide-scrollbar">
+            <table className="w-full text-left text-xs">
             <thead className="bg-slate-50/70 dark:bg-slate-900/70 md:bg-slate-100 dark:md:bg-[#1c2b43] font-bold text-muted-foreground md:text-slate-700 dark:md:text-slate-300 border-b border-border">
               <tr>
                 <th className="py-3.5 pl-4 sm:pl-5 pr-2 w-10 text-center">
@@ -1294,12 +1827,70 @@ function BeneficiariesPage() {
                   if (!visibleColumns.has(colKey)) return null;
                   const meta = BENEFICIARY_COLUMNS.find((c) => c.key === colKey);
                   if (!meta) return null;
+                  const colSortMap: Partial<Record<BeneficiaryColumnKey, BeneficiarySortByKey>> = {
+                    applicantName: "applicantName",
+                    district: "district",
+                    mandalam: "mandalam",
+                    localBodyWard: "localBody",
+                    applications: "applicationsCount",
+                    approved: "approvedCount",
+                    rejected: "rejectedCount",
+                    inReview: "inReviewCount",
+                    pending: "pendingCount",
+                    createdBy: "createdBy",
+                  };
+                  const mappedSortKey = colSortMap[colKey];
+                  const isSortedCol = mappedSortKey === sortBy;
+                  const isCentered =
+                    colKey === "applications" ||
+                    colKey === "approved" ||
+                    colKey === "rejected" ||
+                    colKey === "inReview" ||
+                    colKey === "pending" ||
+                    colKey === "actions";
                   return (
                     <th
                       key={colKey}
-                      className={`p-3 ${colKey === "applications" || colKey === "approved" || colKey === "rejected" || colKey === "inReview" || colKey === "pending" || colKey === "actions" ? "text-center" : ""}`}
+                      className={cn(
+                        "p-3 select-none",
+                        isCentered ? "text-center" : "",
+                        mappedSortKey && "cursor-pointer hover:text-foreground transition-colors"
+                      )}
+                      onClick={
+                        mappedSortKey
+                          ? () => {
+                              const opt = BENEFICIARY_SORT_OPTIONS.find((o) => o.key === mappedSortKey);
+                              const nextOrder: BeneficiarySortOrder = isSortedCol
+                                ? sortOrder === "asc"
+                                  ? "desc"
+                                  : "asc"
+                                : opt?.defaultOrder ?? "asc";
+                              setSortBy(mappedSortKey);
+                              setSortOrder(nextOrder);
+                              setDraftSortBy(mappedSortKey);
+                              setDraftSortOrder(nextOrder);
+                            }
+                          : undefined
+                      }
                     >
-                      {lang === "ml" ? meta.ml : meta.en.toUpperCase()}
+                      {mappedSortKey ? (
+                        <span className="inline-flex items-center gap-1">
+                          <span>{lang === "ml" ? meta.ml : meta.en.toUpperCase()}</span>
+                          {isSortedCol ? (
+                            sortOrder === "asc" ? (
+                              <ArrowUp className="h-3 w-3 text-primary shrink-0" />
+                            ) : (
+                              <ArrowDown className="h-3 w-3 text-primary shrink-0" />
+                            )
+                          ) : (
+                            <ArrowUpDown className="h-3 w-3 opacity-35 shrink-0" />
+                          )}
+                        </span>
+                      ) : lang === "ml" ? (
+                        meta.ml
+                      ) : (
+                        meta.en.toUpperCase()
+                      )}
                     </th>
                   );
                 })}
@@ -1358,11 +1949,49 @@ function BeneficiariesPage() {
                           );
                         }
                         case "district":
-                          return <td key="district" className="p-3 text-muted-foreground">{b.district}</td>;
+                          return (
+                            <td key="district" className="p-3 text-muted-foreground whitespace-nowrap">
+                              <span className="block max-w-[160px] truncate" title={b.district || undefined}>
+                                {b.district || "—"}
+                              </span>
+                            </td>
+                          );
                         case "mandalam":
-                          return <td key="mandalam" className="p-3 text-muted-foreground">{b.mandalam || "—"}</td>;
-                        case "areaWard":
-                          return <td key="areaWard" className="p-3 text-muted-foreground font-medium">{b.areaWard || "—"}</td>;
+                          return (
+                            <td key="mandalam" className="p-3 text-muted-foreground whitespace-nowrap">
+                              <span className="block max-w-[160px] truncate" title={b.mandalam || undefined}>
+                                {b.mandalam || "—"}
+                              </span>
+                            </td>
+                          );
+                        case "area":
+                          return (
+                            <td key="area" className="p-3 text-muted-foreground font-medium whitespace-nowrap">
+                              <span className="block max-w-[160px] truncate" title={b.area || undefined}>
+                                {b.area || "—"}
+                              </span>
+                            </td>
+                          );
+                        case "localBodyWard": {
+                          const lbVal = (lang === "ml" ? b.localBodyMl : b.localBodyEn) || "—";
+                          const wardVal = (lang === "ml" ? b.wardMl : b.wardEn) || "—";
+                          return (
+                            <td key="localBodyWard" className="p-3 whitespace-nowrap">
+                              <p
+                                className="max-w-[220px] truncate font-semibold text-foreground"
+                                title={lbVal !== "—" ? lbVal : undefined}
+                              >
+                                {lbVal}
+                              </p>
+                              <p
+                                className="max-w-[220px] truncate text-[10px] text-muted-foreground font-medium"
+                                title={wardVal !== "—" ? wardVal : undefined}
+                              >
+                                {wardVal}
+                              </p>
+                            </td>
+                          );
+                        }
                         case "applications":
                           return (
                             <td key="applications" className="p-3 text-center font-mono font-bold text-foreground">
@@ -1403,8 +2032,19 @@ function BeneficiariesPage() {
                               </span>
                             </td>
                           );
-                        case "createdBy":
-                          return <td key="createdBy" className="p-3 text-muted-foreground">{b.createdBy}</td>;
+                        case "createdBy": {
+                          const creatorName = b.createdBy || "Not assigned";
+                          const creatorDesig =
+                            beneficiaryCreatorDesignations[creatorName] || "Desk Officer";
+                          return (
+                            <td key="createdBy" className="p-3 whitespace-nowrap">
+                              <p className="font-bold text-foreground">{creatorName}</p>
+                              <p className="text-[10px] text-muted-foreground font-medium">
+                                {creatorDesig}
+                              </p>
+                            </td>
+                          );
+                        }
                           case "actions":
                             return (
                               <td key="actions" className="p-3 text-center" onClick={(e) => e.stopPropagation()}>
@@ -1412,7 +2052,7 @@ function BeneficiariesPage() {
                                   <DropdownMenuTrigger asChild>
                                     <button
                                       type="button"
-                                      className="h-7 w-7 inline-flex items-center justify-center rounded-lg border border-border bg-background text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                                      className="h-7 w-7 inline-flex items-center justify-center rounded-full border border-orange-200/70 dark:border-slate-700 bg-orange-50/50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 hover:text-foreground hover:bg-orange-100/70 dark:hover:bg-slate-700 transition-colors cursor-pointer"
                                       title={lang === "ml" ? "നടപടികൾ" : "Actions"}
                                     >
                                       <MoreVertical className="h-4 w-4" />
@@ -1514,9 +2154,9 @@ function BeneficiariesPage() {
             </table>
           </div>
 
-        {/* Pagination Footer */}
+        {/* Pagination Footer (Merged inside Table Card) */}
         {filteredBeneficiaries.length > 0 && (
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-border p-3 text-xs text-muted-foreground font-semibold bg-muted/20">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-border/70 px-4 py-3 text-xs text-muted-foreground font-semibold bg-card">
             <div>
               {lang === "ml"
                 ? `${filteredBeneficiaries.length} അപേക്ഷകരിൽ ${Math.min((currentPage - 1) * pageSize + 1, filteredBeneficiaries.length)} മുതൽ ${Math.min(currentPage * pageSize, filteredBeneficiaries.length)} വരെ കാണിക്കുന്നു`
@@ -1567,8 +2207,330 @@ function BeneficiariesPage() {
             </div>
           </div>
         )}
+        </div>
 
       </div>
+
+      {/* Import Applicants Popup */}
+      <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
+        <DialogContent className="sm:max-w-md font-sans bg-white dark:bg-slate-900 [&>button.absolute]:flex [&>button.absolute]:h-7 [&>button.absolute]:w-7 [&>button.absolute]:items-center [&>button.absolute]:justify-center [&>button.absolute]:rounded-full [&>button.absolute]:bg-slate-100 [&>button.absolute]:text-slate-600 [&>button.absolute]:opacity-100 hover:[&>button.absolute]:bg-slate-200 dark:[&>button.absolute]:bg-slate-800 dark:[&>button.absolute]:text-slate-300 dark:hover:[&>button.absolute]:bg-slate-700">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold flex items-center gap-2">
+              <Upload className="h-4 w-4 text-primary shrink-0" />
+              <span>{lang === "ml" ? "അപേക്ഷകരെ ഇംപോർട്ട് ചെയ്യുക" : "Import Applicants"}</span>
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3.5 py-1 text-xs">
+            <p className="text-muted-foreground leading-relaxed">
+              {lang === "ml"
+                ? "അപേക്ഷകരുടെ വിവരങ്ങൾ ബൾക്കായി ചേർക്കാൻ CSV അല്ലെങ്കിൽ Excel (.xlsx) ഫയൽ അപ്‌ലോഡ് ചെയ്യുക."
+                : "Upload a CSV or Excel (.xlsx) spreadsheet to bulk import applicant profiles."}
+            </p>
+
+            <label className="flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border bg-muted/30 hover:bg-muted/50 hover:border-primary/50 px-4 py-6 text-center cursor-pointer transition-colors">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <Upload className="h-5 w-5" />
+              </div>
+              {importFile ? (
+                <div className="space-y-0.5">
+                  <p className="font-bold text-foreground truncate max-w-[260px]">{importFile.name}</p>
+                  <p className="text-[11px] text-muted-foreground tabular-nums">
+                    {(importFile.size / 1024).toFixed(1)} KB
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-0.5">
+                  <p className="font-bold text-foreground">
+                    {lang === "ml" ? "ഫയൽ തിരഞ്ഞെടുക്കാൻ ക്ലിക്ക് ചെയ്യുക" : "Click to choose a file"}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">
+                    CSV, XLSX, XLS (Max 10 MB)
+                  </p>
+                </div>
+              )}
+              <input
+                type="file"
+                accept=".csv,.xlsx,.xls"
+                className="hidden"
+                onChange={(e) => setImportFile(e.target.files?.[0] ?? null)}
+              />
+            </label>
+
+            <div className="flex items-center justify-between rounded-lg border border-border bg-muted/20 px-3 py-2">
+              <span className="text-[11px] font-medium text-muted-foreground">
+                {lang === "ml" ? "സാമ്പിൾ ടെംപ്ലേറ്റ് ആവശ്യമുണ്ടോ?" : "Need the column format?"}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const csv =
+                    "ID,Applicant Name,Mobile,District,Mandalam,Area,Local Body,Ward,Created By\nBEN-9001,Ramesh Kumar,+91 9447000000,Thiruvananthapuram,Kazhakoottam,Kazhakoottam North,Thiruvananthapuram Corporation,Ward 1 — Town Central,Rahul M.\n";
+                  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = "applicants_import_template.csv";
+                  a.click();
+                  URL.revokeObjectURL(url);
+                  toast.success(
+                    lang === "ml" ? "സാമ്പിൾ ടെംപ്ലേറ്റ് ഡൗൺലോഡ് ചെയ്തു" : "Sample template downloaded"
+                  );
+                }}
+                className="text-[11px] font-bold text-primary hover:underline cursor-pointer"
+              >
+                {lang === "ml" ? "ടെംപ്ലേറ്റ് ഡൗൺലോഡ്" : "Download CSV Template"}
+              </button>
+            </div>
+
+            <div>
+              <label className="font-semibold block mb-1.5">
+                {lang === "ml" ? "ഡ്യൂപ്ലിക്കേറ്റ് രേഖകൾ" : "Duplicate Handling"}
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setImportDuplicateMode("skip")}
+                  className={cn(
+                    "rounded-lg border px-3 py-2 text-left font-semibold transition-colors cursor-pointer",
+                    importDuplicateMode === "skip"
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border bg-white dark:bg-slate-900 text-foreground hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                  )}
+                >
+                  {lang === "ml" ? "ഡ്യൂപ്ലിക്കേറ്റുകൾ ഒഴിവാക്കുക" : "Skip Duplicates"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setImportDuplicateMode("update")}
+                  className={cn(
+                    "rounded-lg border px-3 py-2 text-left font-semibold transition-colors cursor-pointer",
+                    importDuplicateMode === "update"
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border bg-white dark:bg-slate-900 text-foreground hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                  )}
+                >
+                  {lang === "ml" ? "നിലവിലുള്ളവ അപ്‌ഡേറ്റ് ചെയ്യുക" : "Update Existing"}
+                </button>
+              </div>
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" size="sm" onClick={() => setImportDialogOpen(false)}>
+              {lang === "ml" ? "റദ്ദാക്കുക" : "Cancel"}
+            </Button>
+            <Button
+              size="sm"
+              disabled={!importFile}
+              onClick={() => {
+                const fileName = importFile?.name ?? "file";
+                setImportDialogOpen(false);
+                setImportFile(null);
+                toast.success(
+                  lang === "ml"
+                    ? `"${fileName}" വിജയകരമായി ഇംപോർട്ട് ചെയ്തു`
+                    : `Imported "${fileName}" successfully`
+                );
+              }}
+            >
+              <Upload className="h-3.5 w-3.5 mr-1.5" />
+              {lang === "ml" ? "ഇംപോർട്ട് ചെയ്യുക" : "Import Applicants"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Export Applicants Popup */}
+      <Dialog open={exportDialogOpen} onOpenChange={setExportDialogOpen}>
+        <DialogContent className="sm:max-w-lg font-sans bg-white dark:bg-slate-900 [&>button.absolute]:flex [&>button.absolute]:h-7 [&>button.absolute]:w-7 [&>button.absolute]:items-center [&>button.absolute]:justify-center [&>button.absolute]:rounded-full [&>button.absolute]:bg-slate-100 [&>button.absolute]:text-slate-600 [&>button.absolute]:opacity-100 hover:[&>button.absolute]:bg-slate-200 dark:[&>button.absolute]:bg-slate-800 dark:[&>button.absolute]:text-slate-300 dark:hover:[&>button.absolute]:bg-slate-700">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold flex items-center gap-2">
+              <Download className="h-4 w-4 text-primary shrink-0" />
+              <span>{lang === "ml" ? "അപേക്ഷകരെ എക്സ്പോർട്ട് ചെയ്യുക" : "Export Applicants"}</span>
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3.5 py-1 text-xs">
+            <div>
+              <label className="font-semibold block mb-1.5">
+                {lang === "ml" ? "എക്സ്പോർട്ട് പരിധി" : "Export Scope"}
+              </label>
+              <div className={cn("grid gap-2", selectedIds.size > 0 ? "grid-cols-3" : "grid-cols-2")}>
+                <button
+                  type="button"
+                  onClick={() => setExportScope("filtered")}
+                  className={cn(
+                    "flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 font-semibold transition-colors cursor-pointer",
+                    exportScope === "filtered"
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border bg-white dark:bg-slate-900 text-foreground hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                  )}
+                >
+                  <span className="truncate">{lang === "ml" ? "ഫിൽട്ടർ ചെയ്തവ" : "Current Filtered"}</span>
+                  <span className="tabular-nums font-bold shrink-0">{sortedBeneficiaries.length}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setExportScope("all")}
+                  className={cn(
+                    "flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 font-semibold transition-colors cursor-pointer",
+                    exportScope === "all"
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border bg-white dark:bg-slate-900 text-foreground hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                  )}
+                >
+                  <span className="truncate">{lang === "ml" ? "എല്ലാ അപേക്ഷകരും" : "All Applicants"}</span>
+                  <span className="tabular-nums font-bold shrink-0">{beneficiariesList.length}</span>
+                </button>
+                {selectedIds.size > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setExportScope("selected")}
+                    className={cn(
+                      "flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 font-semibold transition-colors cursor-pointer",
+                      exportScope === "selected"
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-border bg-white dark:bg-slate-900 text-foreground hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                    )}
+                  >
+                    <span className="truncate">{lang === "ml" ? "തിരഞ്ഞെടുത്തവ" : "Selected"}</span>
+                    <span className="tabular-nums font-bold shrink-0">{selectedIds.size}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <label className="font-semibold block mb-1.5">
+                {lang === "ml" ? "ഫയൽ ഫോർമാറ്റ്" : "File Format"}
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {(
+                  [
+                    { id: "csv", label: "CSV (.csv)" },
+                    { id: "xlsx", label: "Excel (.xlsx)" },
+                    { id: "pdf", label: "PDF (.pdf)" },
+                  ] as const
+                ).map((fmt) => (
+                  <button
+                    key={fmt.id}
+                    type="button"
+                    onClick={() => setExportFormat(fmt.id)}
+                    className={cn(
+                      "rounded-lg border px-2.5 py-2 text-center font-semibold transition-colors cursor-pointer",
+                      exportFormat === fmt.id
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-border bg-white dark:bg-slate-900 text-foreground hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                    )}
+                  >
+                    {fmt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="font-semibold block mb-1.5">
+                {lang === "ml" ? "കോളങ്ങൾ" : "Columns"}
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setExportColumnsMode("visible")}
+                  className={cn(
+                    "rounded-lg border px-3 py-2 text-left font-semibold transition-colors cursor-pointer",
+                    exportColumnsMode === "visible"
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border bg-white dark:bg-slate-900 text-foreground hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                  )}
+                >
+                  {lang === "ml" ? "ദൃശ്യമായ കോളങ്ങൾ മാത്രം" : "Visible Columns Only"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setExportColumnsMode("all")}
+                  className={cn(
+                    "rounded-lg border px-3 py-2 text-left font-semibold transition-colors cursor-pointer",
+                    exportColumnsMode === "all"
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border bg-white dark:bg-slate-900 text-foreground hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                  )}
+                >
+                  {lang === "ml" ? "എല്ലാ കോളങ്ങളും" : "All Columns"}
+                </button>
+              </div>
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" size="sm" onClick={() => setExportDialogOpen(false)}>
+              {lang === "ml" ? "റദ്ദാക്കുക" : "Cancel"}
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => {
+                const exportRows =
+                  exportScope === "all"
+                    ? beneficiariesList
+                    : exportScope === "selected"
+                      ? beneficiariesList.filter((r) => selectedIds.has(r.id))
+                      : sortedBeneficiaries;
+                if (exportFormat === "csv") {
+                  const headers = [
+                    "ID",
+                    "Applicant Name",
+                    "Mobile",
+                    "District",
+                    "Mandalam",
+                    "Area",
+                    "Local Body",
+                    "Ward",
+                    "Applications",
+                    "Approved",
+                    "Rejected",
+                    "In Review",
+                    "Pending",
+                    "Created By",
+                  ];
+                  const lines = exportRows.map((row) => {
+                    const vals = [
+                      row.id,
+                      row.applicantName,
+                      row.mobile || "",
+                      row.district,
+                      row.mandalam || "",
+                      row.area || "",
+                      (lang === "ml" ? row.localBodyMl : row.localBodyEn) || "",
+                      (lang === "ml" ? row.wardMl : row.wardEn) || "",
+                      row.applicationsCount,
+                      row.approvedCount,
+                      row.rejectedCount,
+                      row.inReviewCount,
+                      row.pendingCount,
+                      row.createdBy,
+                    ];
+                    return vals.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",");
+                  });
+                  const csv = [headers.join(","), ...lines].join("\n");
+                  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = `applicants_export_${new Date().toISOString().slice(0, 10)}.csv`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }
+                setExportDialogOpen(false);
+                toast.success(
+                  lang === "ml"
+                    ? `${exportRows.length} അപേക്ഷകരെ (${exportFormat.toUpperCase()}) എക്സ്പോർട്ട് ചെയ്തു`
+                    : `Exported ${exportRows.length} applicants as ${exportFormat.toUpperCase()}`
+                );
+              }}
+            >
+              <Download className="h-3.5 w-3.5 mr-1.5" />
+              {lang === "ml" ? "എക്സ്പോർട്ട് ചെയ്യുക" : "Export"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Edit Applicant Modal */}
       {editingApplicant && (
@@ -1777,11 +2739,22 @@ function BeneficiariesPage() {
             })}
           </div>
 
-          <SheetFooter className="p-4 border-t border-border bg-slate-50 flex items-center justify-end gap-2 shrink-0">
+          <SheetFooter className="p-4 border-t border-border bg-slate-50 dark:bg-slate-900/80 flex flex-row items-center justify-between gap-2 shrink-0">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setVisibleColumns(new Set(DEFAULT_VISIBLE_COLUMNS));
+                setColumnOrder([...DEFAULT_COLUMN_ORDER]);
+              }}
+              className="h-9 px-3.5 text-xs font-semibold cursor-pointer bg-white dark:bg-slate-900"
+            >
+              {tr("Reset to Default", "ഡിഫോൾട്ടിലേക്ക് പുനഃസജ്ജമാക്കുക")}
+            </Button>
             <Button
               type="button"
               onClick={() => setIsManageColumnsOpen(false)}
-              className="w-full sm:w-auto h-9 px-5 text-xs font-bold bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer"
+              className="h-9 px-5 text-xs font-bold bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer"
             >
               {tr("Done", "ശരി")}
             </Button>

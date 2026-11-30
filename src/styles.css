@@ -439,6 +439,11 @@
     border: 1px solid var(--border);
     box-shadow: 0 4px 14px rgb(15 23 42 / 0.1);
   }
+  .admin-desktop-content div:has(> div > table):not([data-mobile-preview-shell] div) > div:has(> table) {
+    border-radius: 0;
+    border: 0;
+    box-shadow: none;
+  }
 }
 
 .desktop-hide-scrollbar {
@@ -472,4 +477,79 @@
     width: 0px !important;
     height: 0px !important;
   }
+}
+
+
+/* Vikasita Keralam Desktop Workspace - Primary color Orange HEX: #FF6900 */
+body[data-desktop-admin],
+.admin-desktop-layout {
+  --primary: #FF6900;
+  --color-primary: #FF6900;
+  --ring: #FF6900;
+  --color-ring: #FF6900;
+}
+
+/* Compact 90%-zoom equivalent UI density at 100% zoom for Web Admin Panel */
+@media (min-width: 768px) {
+  .admin-desktop-layout,
+  body[data-desktop-admin] :is([role="dialog"], [data-radix-popper-content-wrapper]):not(:has([data-mobile-preview-shell])) {
+    --spacing: 0.225rem;
+    --text-xs: 0.675rem;
+    --text-sm: 0.7875rem;
+    --text-base: 0.9rem;
+    --text-lg: 1.0125rem;
+    --text-xl: 1.125rem;
+    --text-2xl: 1.35rem;
+    --text-3xl: 1.6875rem;
+    --radius: 0.675rem;
+  }
+
+  /* Standardise desktop admin tables: single-line headers/dates/actions, smooth table-level scroll */
+  .admin-desktop-content table:not([data-mobile-preview-shell] table) {
+    font-size: var(--text-xs);
+  }
+  .admin-desktop-content table:not([data-mobile-preview-shell] table) > thead > tr > th {
+    white-space: nowrap;
+    padding-block: 0.55rem;
+  }
+  .admin-desktop-content table:not([data-mobile-preview-shell] table) > tbody > tr > td {
+    padding-block: 0.55rem;
+  }
+}
+
+/* Ensure headings in desktop admin dark mode are readable and respect dark foreground */
+.dark .admin-desktop-layout h1,
+.dark .admin-desktop-layout h2,
+.dark .admin-desktop-layout h3,
+.dark .admin-desktop-layout h4,
+.dark .admin-desktop-layout h5,
+.dark .admin-desktop-layout h6,
+.dark body[data-desktop-admin] h1,
+.dark body[data-desktop-admin] h2,
+.dark body[data-desktop-admin] h3,
+.dark body[data-desktop-admin] h4,
+.dark body[data-desktop-admin] h5,
+.dark body[data-desktop-admin] h6 {
+  color: var(--foreground);
+}
+
+/* Ensure mobile app preview and mobile shell retain original mobile brand colors & density */
+[data-mobile-preview-shell],
+[data-mobile-preview-shell] * {
+  --primary: var(--saffron);
+  --color-primary: var(--saffron);
+  --ring: var(--saffron);
+  --color-ring: var(--saffron);
+}
+
+[data-mobile-preview-shell] {
+  --spacing: 0.25rem;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
+  --radius: 0.75rem;
 }

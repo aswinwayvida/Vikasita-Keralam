@@ -11,14 +11,31 @@ export function AdminLayout({ children }: { children: ReactNode }) {
     return () => { delete document.body.dataset.desktopAdmin; };
   }, []);
   return (
-    <div className="min-h-screen bg-background">
+    <div
+      className="admin-desktop-layout min-h-screen bg-background"
+      style={{
+        "--primary": "#FF6900",
+        "--color-primary": "#FF6900",
+        "--ring": "#FF6900",
+        "--color-ring": "#FF6900",
+      } as React.CSSProperties}
+    >
       <SaffronTopBar />
-      <SidebarProvider>
-        <div className="flex min-h-[calc(100vh-4px)] w-full">
+      <SidebarProvider
+        style={
+          {
+            "--sidebar-width": "14.25rem",
+            "--sidebar-width-icon": "3rem",
+          } as React.CSSProperties
+        }
+      >
+        <div className="flex min-h-[calc(100vh-4px)] w-full min-w-0">
           <AdminSidebar />
-          <SidebarInset>
+          <SidebarInset className="min-w-0">
             <AdminTopBar />
-            <main className="admin-desktop-content px-2.5 py-3.5 sm:p-6">{children}</main>
+            <main className="admin-desktop-content min-w-0 flex-1 px-2.5 py-3.5 sm:px-5 sm:py-4 lg:px-6 lg:py-5">
+              {children}
+            </main>
           </SidebarInset>
         </div>
       </SidebarProvider>

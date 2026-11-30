@@ -133,14 +133,14 @@ function DesktopStatusBadge({
   onStatusChange: (newStatus: string) => void;
 }) {
   const statusConfig: Record<string, { bg: string; icon: any }> = {
-    Received: { bg: "bg-sky-500/10 text-sky-600 border-sky-500/20", icon: Clock },
-    "Document Verified": { bg: "bg-purple-500/10 text-purple-600 border-purple-500/20", icon: FileCheck2 },
-    Applied: { bg: "bg-blue-500/10 text-blue-600 border-blue-500/20", icon: Send },
-    Submitted: { bg: "bg-cyan-500/10 text-cyan-600 border-cyan-500/20", icon: Send },
-    "In Review": { bg: "bg-amber-500/10 text-amber-600 border-amber-500/20", icon: Clock3 },
-    Approved: { bg: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20", icon: CheckCircle2 },
-    Rejected: { bg: "bg-red-500/10 text-red-600 border-red-500/20", icon: XCircle },
-    Pending: { bg: "bg-orange-500/10 text-orange-600 border-orange-500/20", icon: Clock },
+    Received: { bg: "bg-sky-500/10 text-sky-600 border-sky-500/20 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-500/40", icon: Clock },
+    "Document Verified": { bg: "bg-purple-500/10 text-purple-600 border-purple-500/20 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-500/40", icon: FileCheck2 },
+    Applied: { bg: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-500/40", icon: Send },
+    Submitted: { bg: "bg-cyan-500/10 text-cyan-600 border-cyan-500/20 dark:bg-cyan-950/60 dark:text-cyan-300 dark:border-cyan-500/40", icon: Send },
+    "In Review": { bg: "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-500/40", icon: Clock3 },
+    Approved: { bg: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-500/40", icon: CheckCircle2 },
+    Rejected: { bg: "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-950/60 dark:text-red-300 dark:border-red-500/40", icon: XCircle },
+    Pending: { bg: "bg-orange-500/10 text-orange-600 border-orange-500/20 dark:bg-orange-950/60 dark:text-orange-300 dark:border-orange-500/40", icon: Clock },
   };
 
   const config = statusConfig[status] || statusConfig["Received"];
@@ -170,7 +170,7 @@ function DesktopStatusBadge({
           <span>{status}</span>
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-44 z-50">
+      <DropdownMenuContent align="start" className="w-44 z-50 dark:bg-slate-900 dark:border-slate-800">
         {statuses.map((st) => {
           const itemConfig = statusConfig[st];
           const ItemIcon = itemConfig.icon;
@@ -180,7 +180,7 @@ function DesktopStatusBadge({
               onClick={() => onStatusChange(st)}
               className={cn(
                 "cursor-pointer gap-2 py-2 font-semibold text-xs",
-                status === st && "bg-muted font-bold"
+                status === st && "bg-muted dark:bg-slate-800 font-bold"
               )}
             >
               <ItemIcon className="h-3.5 w-3.5" />
@@ -292,6 +292,162 @@ function ApplicationDetailsPage() {
     { icon: ShieldCheck, label: "Aadhaar Authentication Status", value: "Completed (UIDAI)", key: "aadhaar_auth" },
   ];
 
+  const renderAttachedDocIcon = (fileName?: string | null) => {
+    const lower = (fileName ?? "").toLowerCase();
+    const isPng = lower.endsWith(".png");
+    const isJpg = lower.endsWith(".jpg") || lower.endsWith(".jpeg");
+    const isWord = lower.endsWith(".doc") || lower.endsWith(".docx");
+
+    if (isPng || isJpg) {
+      const badgeText = isPng ? "PNG" : "IMG";
+      return (
+        <div className="relative shrink-0 select-none" title={badgeText} aria-label={badgeText}>
+          <svg
+            width="26"
+            height="32"
+            viewBox="0 0 26 32"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            className="shrink-0 drop-shadow-[0_1px_2px_rgba(255,105,0,0.22)]"
+          >
+            <rect x="0.5" y="2.5" width="21" height="27" rx="3.5" fill="#FF6900" />
+            <path
+              d="M3.5 2C3.5 1.17157 4.17157 0.5 5 0.5H18L24.5 7V28.5C24.5 29.3284 23.8284 30 23 30H5C4.17157 30 3.5 29.3284 3.5 28.5V2Z"
+              fill="#FFFFFF"
+              stroke="#FDBA74"
+              strokeWidth="0.8"
+            />
+            <path
+              d="M18 0.5V5.5C18 6.32843 18.6716 7 19.5 7H24.5"
+              fill="#FFEDD5"
+              stroke="#FDBA74"
+              strokeWidth="0.8"
+            />
+            <rect
+              x="6.5"
+              y="6.8"
+              width="14"
+              height="11.5"
+              rx="1.5"
+              fill="#E0F2FE"
+              stroke="#BAE6FD"
+              strokeWidth="0.6"
+            />
+            <circle cx="16.5" cy="9.8" r="1.5" fill="#FBBF24" />
+            <path d="M7 17.5L10.5 12.5L13.5 16L16.5 12L20 17.5H7Z" fill="#16A34A" />
+            <rect x="3.5" y="20.5" width="20" height="8.5" rx="2.5" fill="#FF6900" />
+            <text
+              x="13.5"
+              y="27"
+              fill="#FFFFFF"
+              fontSize="6.5"
+              fontWeight="900"
+              textAnchor="middle"
+              letterSpacing="0.4"
+              fontFamily="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+            >
+              {badgeText}
+            </text>
+          </svg>
+        </div>
+      );
+    }
+
+    if (isWord) {
+      return (
+        <div className="relative shrink-0 select-none" title="DOC" aria-label="DOC">
+          <svg
+            width="26"
+            height="32"
+            viewBox="0 0 26 32"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            className="shrink-0 drop-shadow-[0_1px_2px_rgba(37,99,235,0.22)]"
+          >
+            <rect x="0.5" y="2.5" width="21" height="27" rx="3.5" fill="#2563EB" />
+            <path
+              d="M3.5 2C3.5 1.17157 4.17157 0.5 5 0.5H18L24.5 7V28.5C24.5 29.3284 23.8284 30 23 30H5C4.17157 30 3.5 29.3284 3.5 28.5V2Z"
+              fill="#FFFFFF"
+              stroke="#93C5FD"
+              strokeWidth="0.8"
+            />
+            <path
+              d="M18 0.5V5.5C18 6.32843 18.6716 7 19.5 7H24.5"
+              fill="#DBEAFE"
+              stroke="#93C5FD"
+              strokeWidth="0.8"
+            />
+            <rect x="6.5" y="6.5" width="4.5" height="4.5" rx="1" fill="#2563EB" />
+            <rect x="12.5" y="7" width="8" height="1.6" rx="0.8" fill="#475569" />
+            <rect x="12.5" y="9.5" width="6" height="1.6" rx="0.8" fill="#475569" />
+            <rect x="6.5" y="13" width="14" height="1.6" rx="0.8" fill="#64748B" />
+            <rect x="6.5" y="15.8" width="14" height="1.6" rx="0.8" fill="#64748B" />
+            <rect x="6.5" y="18.6" width="9" height="1.6" rx="0.8" fill="#94A3B8" />
+            <rect x="3.5" y="20.5" width="20" height="8.5" rx="2.5" fill="#2563EB" />
+            <text
+              x="13.5"
+              y="27"
+              fill="#FFFFFF"
+              fontSize="6.5"
+              fontWeight="900"
+              textAnchor="middle"
+              letterSpacing="0.4"
+              fontFamily="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+            >
+              DOC
+            </text>
+          </svg>
+        </div>
+      );
+    }
+
+    return (
+      <div className="relative shrink-0 select-none" title="PDF" aria-label="PDF">
+        <svg
+          width="26"
+          height="32"
+          viewBox="0 0 26 32"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          className="shrink-0 drop-shadow-[0_1px_2px_rgba(220,38,38,0.22)]"
+        >
+          <rect x="0.5" y="2.5" width="21" height="27" rx="3.5" fill="#EF4444" />
+          <path
+            d="M3.5 2C3.5 1.17157 4.17157 0.5 5 0.5H18L24.5 7V28.5C24.5 29.3284 23.8284 30 23 30H5C4.17157 30 3.5 29.3284 3.5 28.5V2Z"
+            fill="#FFFFFF"
+            stroke="#FCA5A5"
+            strokeWidth="0.8"
+          />
+          <path
+            d="M18 0.5V5.5C18 6.32843 18.6716 7 19.5 7H24.5"
+            fill="#FEE2E2"
+            stroke="#FCA5A5"
+            strokeWidth="0.8"
+          />
+          <rect x="6.5" y="6.5" width="4.5" height="4.5" rx="1" fill="#EF4444" />
+          <rect x="12.5" y="7" width="8" height="1.6" rx="0.8" fill="#475569" />
+          <rect x="12.5" y="9.5" width="6" height="1.6" rx="0.8" fill="#475569" />
+          <rect x="6.5" y="13" width="14" height="1.6" rx="0.8" fill="#64748B" />
+          <rect x="6.5" y="15.8" width="14" height="1.6" rx="0.8" fill="#64748B" />
+          <rect x="6.5" y="18.6" width="9" height="1.6" rx="0.8" fill="#94A3B8" />
+          <rect x="3.5" y="20.5" width="20" height="8.5" rx="2.5" fill="#DC2626" />
+          <text
+            x="13.5"
+            y="27"
+            fill="#FFFFFF"
+            fontSize="6.5"
+            fontWeight="900"
+            textAnchor="middle"
+            letterSpacing="0.4"
+            fontFamily="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+          >
+            PDF
+          </text>
+        </svg>
+      </div>
+    );
+  };
+
   const filesData = [
     {
       title: "Ration Card / Family Proof",
@@ -353,19 +509,19 @@ function ApplicationDetailsPage() {
   return (
     <div className="space-y-5">
       {/* Top Header Navigation (Desktop only) */}
-      <section className="hidden sm:block sm:-mx-6 sm:-mt-6 sm:border-b sm:border-border/70 sm:bg-card sm:px-6 sm:py-2.5 mb-3.5">
+      <section className="hidden sm:block sm:-mx-6 sm:-mt-6 sm:border-b sm:border-border/70 dark:sm:border-slate-800 sm:bg-card sm:px-6 sm:py-2.5 mb-3.5">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link
               to="/admin/applications"
               search={{ stage: undefined, filter: undefined }}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-2xs transition-all hover:bg-muted hover:text-primary"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-2xs transition-all hover:bg-muted hover:text-primary dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-white"
               title={lang === "ml" ? "അപേക്ഷകളുടെ പട്ടികയിലേക്ക് തിരികെ പോകുക" : "Back to Applications"}
             >
               <ArrowLeft className="h-4 w-4" />
             </Link>
             <div>
-              <h1 className="font-display text-lg font-bold tracking-tight">
+              <h1 className="font-display text-lg font-bold tracking-tight text-foreground dark:text-white">
                 {lang === "ml" ? "അപേക്ഷാ വിവരങ്ങൾ" : "Application Details"}
               </h1>
             </div>
@@ -406,19 +562,19 @@ function ApplicationDetailsPage() {
       </div>
 
       {/* Desktop-only Profile Banner Card matching Attachment 2 */}
-      <div className="hidden sm:block rounded-xl border border-border bg-card p-3.5 sm:p-4 shadow-xs">
+      <div className="hidden sm:block rounded-xl border border-border dark:border-slate-800 bg-card p-3.5 sm:p-4 shadow-xs">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex h-13 w-13 shrink-0 items-center justify-center rounded-full bg-orange-100 text-orange-600 border border-orange-200/60 font-display text-xl font-extrabold uppercase shadow-2xs">
+            <div className="flex h-13 w-13 shrink-0 items-center justify-center rounded-full bg-orange-100 text-orange-600 border border-orange-200/60 dark:bg-orange-950/60 dark:text-orange-400 dark:border-orange-800/60 font-display text-xl font-extrabold uppercase shadow-2xs">
               {avatarInitials}
             </div>
             <div className="space-y-0.5">
               <div className="flex items-center gap-2">
-                <h2 className="font-display text-xl font-extrabold text-foreground tracking-tight">
+                <h2 className="font-display text-xl font-extrabold text-foreground dark:text-white tracking-tight">
                   {applicantDisplayName}
                 </h2>
               </div>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground font-semibold">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground dark:text-slate-300 font-semibold">
                 <span className="flex items-center gap-1">
                   <Phone className="h-3.5 w-3.5 text-primary" />
                   {application.mobile}
@@ -434,8 +590,8 @@ function ApplicationDetailsPage() {
 
           {/* Right side: White Scheme Card with Status Badge & 3-Dot Action Menu */}
           <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
-            <div className="flex items-center gap-3 bg-white dark:bg-card px-3.5 py-2 rounded-xl border border-border shadow-2xs">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-50 dark:bg-slate-800 border border-border/80 p-1 font-bold shadow-2xs">
+            <div className="flex items-center gap-3 bg-white dark:bg-slate-900 px-3.5 py-2 rounded-xl border border-border dark:border-slate-800 shadow-2xs">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-50 dark:bg-slate-800 border border-border/80 dark:border-slate-700 p-1 font-bold shadow-2xs">
                 <img
                   src={schemeLogoUrls[application.schemeId] ?? schemeLogoUrls[scheme?.id ?? ""] ?? schemeLogoFallback}
                   alt={scheme?.[lang] ?? application.schemeId}
@@ -448,14 +604,14 @@ function ApplicationDetailsPage() {
                 />
               </div>
               <div className="min-w-0">
-                <p className="font-display text-xs font-extrabold text-foreground leading-tight truncate max-w-[180px] sm:max-w-[220px]">
+                <p className="font-display text-xs font-extrabold text-foreground dark:text-white leading-tight truncate max-w-[180px] sm:max-w-[220px]">
                   {scheme?.[lang] ?? application.schemeId}
                 </p>
-                <p className="text-[10px] font-semibold text-muted-foreground mt-0.5 truncate max-w-[180px] sm:max-w-[220px]">
+                <p className="text-[10px] font-semibold text-muted-foreground dark:text-slate-400 mt-0.5 truncate max-w-[180px] sm:max-w-[220px]">
                   {scheme?.ministry?.[lang] ?? scheme?.category}
                 </p>
               </div>
-              <div className="pl-2.5 border-l border-border/70 shrink-0">
+              <div className="pl-2.5 border-l border-border/70 dark:border-slate-800 shrink-0">
                 <DesktopStatusBadge status={appStatus} onStatusChange={setAppStatus} />
               </div>
             </div>
@@ -465,13 +621,13 @@ function ApplicationDetailsPage() {
                 <Button
                   variant="outline"
                   size="icon"
-                  className="h-9 w-9 rounded-full border border-border/80 bg-card text-foreground hover:bg-muted shadow-2xs cursor-pointer"
+                  className="h-9 w-9 rounded-full border border-border/80 dark:border-slate-700 bg-card text-foreground dark:text-slate-200 hover:bg-muted dark:hover:bg-slate-800 shadow-2xs cursor-pointer"
                   title={lang === "ml" ? "കൂടുതൽ ഓപ്ഷനുകൾ" : "More options"}
                 >
                   <MoreVertical className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56 z-50">
+              <DropdownMenuContent align="end" className="w-56 z-50 dark:bg-slate-900 dark:border-slate-800">
                 <DropdownMenuItem asChild className="cursor-pointer gap-2.5 py-2">
                   <Link
                     to="/admin/applications/new"
@@ -483,25 +639,25 @@ function ApplicationDetailsPage() {
                       step: "1",
                     }}
                   >
-                    <User className="h-4 w-4 text-muted-foreground" />
+                    <User className="h-4 w-4 text-muted-foreground dark:text-slate-400" />
                     <span>{lang === "ml" ? "പ്രൊഫൈൽ എഡിറ്റ് ചെയ്യുക" : "Edit Profile"}</span>
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild className="cursor-pointer gap-2.5 py-2">
                   <Link to="/admin/applications/$applicationId/verify" params={{ applicationId: application.id }}>
-                    <FileEdit className="h-4 w-4 text-muted-foreground" />
+                    <FileEdit className="h-4 w-4 text-muted-foreground dark:text-slate-400" />
                     <span>{lang === "ml" ? "അപേക്ഷ എഡിറ്റ് ചെയ്യുക" : "Edit Application"}</span>
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem className="cursor-pointer gap-2.5 py-2">
-                  <Phone className="h-4 w-4 text-muted-foreground" />
+                  <Phone className="h-4 w-4 text-muted-foreground dark:text-slate-400" />
                   <span>{lang === "ml" ? "അപേക്ഷകനെ വിളിക്കുക" : "Call Applicant"}</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem className="cursor-pointer gap-2.5 py-2">
-                  <MessageSquare className="h-4 w-4 text-muted-foreground" />
+                  <MessageSquare className="h-4 w-4 text-muted-foreground dark:text-slate-400" />
                   <span>{lang === "ml" ? "അപേക്ഷകന് സന്ദേശം അയക്കുക" : "Message to Applicant"}</span>
                 </DropdownMenuItem>
-                <DropdownMenuSeparator />
+                <DropdownMenuSeparator className="dark:bg-slate-800" />
                 <DropdownMenuItem className="cursor-pointer gap-2.5 py-2 text-destructive focus:bg-destructive/10 focus:text-destructive">
                   <Trash2 className="h-4 w-4" />
                   <span>{lang === "ml" ? "ഡിലീറ്റ് ചെയ്യുക" : "Delete"}</span>
@@ -515,7 +671,7 @@ function ApplicationDetailsPage() {
       <div className="space-y-4">
         <div className="space-y-4">
           {/* Desktop Tabs Header */}
-          <div className="hidden sm:flex border-b border-border/70 mb-2 gap-1">
+          <div className="hidden sm:flex border-b border-border/70 dark:border-slate-800 mb-2 gap-1">
             <button
               type="button"
               onClick={() => setActiveTab("details")}
@@ -523,7 +679,7 @@ function ApplicationDetailsPage() {
                 "px-4 py-2.5 text-sm font-bold border-b-2 transition-all cursor-pointer",
                 activeTab === "details"
                   ? "border-primary text-primary"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
+                  : "border-transparent text-muted-foreground dark:text-slate-400 hover:text-foreground dark:hover:text-white"
               )}
             >
               {lang === "ml" ? "വിശദാംശങ്ങളും ഫയലുകളും" : "Details & Files"}
@@ -535,7 +691,7 @@ function ApplicationDetailsPage() {
                 "px-4 py-2.5 text-sm font-bold border-b-2 transition-all cursor-pointer",
                 activeTab === "applicant"
                   ? "border-primary text-primary"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
+                  : "border-transparent text-muted-foreground dark:text-slate-400 hover:text-foreground dark:hover:text-white"
               )}
             >
               {lang === "ml" ? "അപേക്ഷകന്റെ വിവരങ്ങൾ" : "Applicant Details"}
@@ -547,39 +703,39 @@ function ApplicationDetailsPage() {
             {activeTab === "details" && (
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
                 {/* 1. Details Card */}
-                <div className="rounded-2xl border border-border bg-card shadow-xs overflow-hidden">
-                  <div className="p-4 border-b border-border/60">
-                    <h3 className="font-display text-base font-extrabold text-foreground">
+                <div className="rounded-2xl border border-border dark:border-slate-800 bg-card shadow-xs overflow-hidden">
+                  <div className="p-4 border-b border-border/60 dark:border-slate-800">
+                    <h3 className="font-display text-base font-extrabold text-foreground dark:text-white">
                       {lang === "ml" ? "അപേക്ഷാ വിവരങ്ങൾ" : "Application Details"}
                     </h3>
                   </div>
-                  <div className="divide-y divide-border/60">
+                  <div className="divide-y divide-border/60 dark:divide-slate-800/80">
                     {detailsRows.map((row) => {
                       const IconComponent = row.icon;
                       const isCopied = copiedField === row.key;
                       return (
                         <div
                           key={row.key}
-                          className="flex items-center justify-between p-3 sm:px-4 hover:bg-muted/30 transition-colors"
+                          className="flex items-center justify-between p-3 sm:px-4 hover:bg-muted/30 dark:hover:bg-slate-800/40 transition-colors"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
                             <IconComponent className="h-4 w-4 shrink-0 text-orange-500" />
-                            <span className="text-xs font-medium text-muted-foreground truncate">
+                            <span className="text-xs font-medium text-muted-foreground dark:text-slate-300 truncate">
                               {row.label}
                             </span>
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0 ml-2">
-                            <span className="text-xs font-extrabold text-foreground truncate max-w-[140px]">
+                            <span className="text-xs font-extrabold text-foreground dark:text-white truncate max-w-[140px]">
                               {row.value}
                             </span>
                             <button
                               type="button"
                               onClick={() => handleCopy(row.value, row.key)}
-                              className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                              className="p-1 rounded-md text-muted-foreground dark:text-slate-400 hover:text-foreground dark:hover:text-white hover:bg-muted dark:hover:bg-slate-800 transition-colors cursor-pointer"
                               title="Copy value"
                             >
                               {isCopied ? (
-                                <Check className="h-3 w-3 text-green-600" />
+                                <Check className="h-3 w-3 text-green-600 dark:text-green-400" />
                               ) : (
                                 <Copy className="h-3 w-3" />
                               )}
@@ -592,91 +748,144 @@ function ApplicationDetailsPage() {
                 </div>
 
                 {/* 2. Attached Documents / Files Card */}
-                <div className="rounded-2xl border border-border bg-white dark:bg-card p-4 sm:p-5 shadow-xs space-y-3">
-                  <div className="flex items-center justify-between mb-2 border-b border-border/60 pb-3">
-                    <h3 className="font-display text-base font-extrabold text-foreground">
+                <div className="rounded-2xl border border-border dark:border-slate-800 bg-card p-4 sm:p-5 shadow-xs space-y-3">
+                  <div className="flex items-center justify-between mb-2 border-b border-border/60 dark:border-slate-800 pb-3">
+                    <h3 className="font-display text-base font-extrabold text-foreground dark:text-white">
                       {lang === "ml" ? "അറ്റാച്ച് ചെയ്ത രേഖകൾ" : "Attached Documents"}
                     </h3>
-                    <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 rounded-full border border-slate-200 dark:border-slate-700">
+                    <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 rounded-full border border-slate-200 dark:border-slate-700">
                       {filesData.filter((f) => f.uploaded).length}/{filesData.length}{" "}
                       {lang === "ml" ? "അപ്‌ലോഡ് ചെയ്തു" : "Uploaded"}
                     </span>
                   </div>
-                  <div className="space-y-2.5">
-                    {filesData.map((file, idx) => (
-                      <div
-                        key={idx}
-                        className="flex items-center justify-between p-3 rounded-xl border border-border bg-white dark:bg-slate-900/60 shadow-2xs hover:border-border/80 transition-all"
-                      >
-                        <div className="flex items-start gap-2.5 min-w-0">
-                          {file.uploaded ? (
-                            <CheckCircle2 className="h-4.5 w-4.5 shrink-0 text-emerald-600 mt-0.5" />
-                          ) : (
-                            <FileX className="h-4.5 w-4.5 shrink-0 text-slate-400 mt-0.5" />
-                          )}
-                          <div className="min-w-0">
-                            <p className="text-xs font-extrabold text-foreground truncate">
-                              {file.title}
-                            </p>
-                            {file.uploaded && (
-                              <p className="text-[11px] text-muted-foreground font-medium mt-0.5 flex items-center gap-1.5">
-                                <span className="truncate max-w-[120px]">
-                                  {file.fileName}
-                                </span>
-                                <span>•</span>
-                                <span>{file.size}</span>
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                        <div className="shrink-0 ml-2">
-                          {file.uploaded ? (
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-7 w-7 rounded-lg text-muted-foreground hover:text-foreground cursor-pointer"
+                  {(() => {
+                    const pendingFiles = filesData.filter((f) => !f.uploaded);
+                    const uploadedFiles = filesData.filter((f) => f.uploaded);
+                    return (
+                      <div className="space-y-4">
+                        {/* Pending Documents */}
+                        <div className="space-y-1.5">
+                          <h4 className="px-0.5 text-xs font-bold text-slate-700 dark:text-slate-200">
+                            {lang === "ml"
+                              ? `തീർപ്പുകൽപ്പിക്കാത്ത രേഖകൾ (${pendingFiles.length})`
+                              : `Pending Documents (${pendingFiles.length})`}
+                          </h4>
+                          {pendingFiles.length > 0 ? (
+                            <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-xs divide-y divide-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:divide-slate-800/70">
+                              {pendingFiles.map((file, idx) => (
+                                <div
+                                  key={`pending-${idx}`}
+                                  className="flex items-center justify-between gap-3 px-3.5 py-2.5 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-colors"
                                 >
-                                  <MoreVertical className="h-3.5 w-3.5" />
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end" className="w-40 z-50">
-                                <DropdownMenuItem className="cursor-pointer gap-2 py-2">
-                                  <Eye className="h-3.5 w-3.5" />
-                                  <span>{lang === "ml" ? "കാണുക" : "Preview"}</span>
-                                </DropdownMenuItem>
-                                <DropdownMenuItem className="cursor-pointer gap-2 py-2">
-                                  <Download className="h-3.5 w-3.5" />
-                                  <span>{lang === "ml" ? "ഡൗൺലോഡ്" : "Download"}</span>
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem className="cursor-pointer gap-2 py-2 text-destructive focus:bg-destructive/10">
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                  <span>{lang === "ml" ? "ഡിലീറ്റ്" : "Delete"}</span>
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
+                                  <div className="min-w-0 flex-1">
+                                    <p className="truncate text-xs font-semibold leading-tight text-slate-800 dark:text-slate-100">
+                                      {file.title}
+                                    </p>
+                                    <div className="mt-1 flex items-center gap-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                                      <FileX className="h-3.5 w-3.5 shrink-0 stroke-[2.2]" />
+                                      <span>{lang === "ml" ? "അപ്‌ലോഡ് ചെയ്തിട്ടില്ല" : "Not uploaded"}</span>
+                                    </div>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-orange-500/30 bg-orange-50/80 px-2.5 py-1 text-[11px] font-bold text-[#FF6900] shadow-2xs transition-colors hover:bg-orange-100 dark:border-orange-500/40 dark:bg-orange-950/40 dark:text-orange-300 dark:hover:bg-orange-900/50 cursor-pointer"
+                                  >
+                                    <Upload className="h-3 w-3 stroke-[2.4]" />
+                                    <span>{lang === "ml" ? "അപ്‌ലോഡ്" : "Upload"}</span>
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
                           ) : (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="h-7 text-[11px] px-2 font-semibold gap-1 cursor-pointer border-border bg-white dark:bg-slate-800 text-foreground hover:bg-slate-50 dark:hover:bg-slate-700"
-                            >
-                              <Upload className="h-3 w-3 text-slate-500" />
-                              <span>{lang === "ml" ? "അപ്‌ലോഡ്" : "Upload"}</span>
-                            </Button>
+                            <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/40 py-2.5 px-3 text-center">
+                              <p className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
+                                {lang === "ml" ? "തീർപ്പുകൽപ്പിക്കാത്ത രേഖകളൊന്നുമില്ല" : "No pending documents"}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Uploaded Documents */}
+                        <div className="space-y-1.5">
+                          <h4 className="px-0.5 text-xs font-bold text-slate-700 dark:text-slate-200">
+                            {lang === "ml"
+                              ? `അപ്‌ലോഡ് ചെയ്ത രേഖകൾ (${uploadedFiles.length})`
+                              : `Uploaded Documents (${uploadedFiles.length})`}
+                          </h4>
+                          {uploadedFiles.length > 0 ? (
+                            <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-xs divide-y divide-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:divide-slate-800/70">
+                              {uploadedFiles.map((file, idx) => (
+                                <div
+                                  key={`uploaded-${idx}`}
+                                  className="flex items-center justify-between gap-2.5 px-3 py-2.5 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-colors"
+                                >
+                                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                    {renderAttachedDocIcon(file.fileName)}
+                                    <div className="min-w-0 flex-1">
+                                      <p className="truncate text-xs font-semibold leading-tight text-slate-800 dark:text-slate-100">
+                                        {file.title}
+                                      </p>
+                                      <div className="mt-0.5 flex items-center gap-1.5 min-w-0 text-[11px] text-slate-500 dark:text-slate-400">
+                                        <span className="truncate">{file.fileName}</span>
+                                        {file.size && (
+                                          <>
+                                            <span className="shrink-0 text-slate-300 dark:text-slate-600">•</span>
+                                            <span className="shrink-0 font-medium text-slate-400 dark:text-slate-500">
+                                              {file.size}
+                                            </span>
+                                          </>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <div className="shrink-0">
+                                    <DropdownMenu>
+                                      <DropdownMenuTrigger asChild>
+                                        <Button
+                                          variant="ghost"
+                                          size="icon"
+                                          className="h-7 w-7 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                                        >
+                                          <MoreVertical className="h-4 w-4" />
+                                        </Button>
+                                      </DropdownMenuTrigger>
+                                      <DropdownMenuContent align="end" className="w-40 z-50 dark:bg-slate-900 dark:border-slate-800">
+                                        <DropdownMenuItem className="cursor-pointer gap-2 py-2">
+                                          <Eye className="h-3.5 w-3.5" />
+                                          <span>{lang === "ml" ? "കാണുക" : "Preview"}</span>
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem className="cursor-pointer gap-2 py-2">
+                                          <Download className="h-3.5 w-3.5" />
+                                          <span>{lang === "ml" ? "ഡൗൺലോഡ്" : "Download"}</span>
+                                        </DropdownMenuItem>
+                                        <DropdownMenuSeparator className="dark:bg-slate-800" />
+                                        <DropdownMenuItem className="cursor-pointer gap-2 py-2 text-destructive focus:bg-destructive/10">
+                                          <Trash2 className="h-3.5 w-3.5" />
+                                          <span>{lang === "ml" ? "ഡിലീറ്റ്" : "Delete"}</span>
+                                        </DropdownMenuItem>
+                                      </DropdownMenuContent>
+                                    </DropdownMenu>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/40 py-2.5 px-3 text-center">
+                              <p className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
+                                {lang === "ml" ? "അപ്‌ലോഡ് ചെയ്ത രേഖകളൊന്നുമില്ല" : "No uploaded documents yet"}
+                              </p>
+                            </div>
                           )}
                         </div>
                       </div>
-                    ))}
-                  </div>
+                    );
+                  })()}
                 </div>
 
                 {/* 3. Application Progress Timeline Card */}
-                <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs space-y-4">
-                  <div className="border-b border-border/60 pb-3">
-                    <h3 className="font-display text-base font-extrabold text-foreground">
+                <div className="rounded-2xl border border-border dark:border-slate-800 bg-card p-4 sm:p-5 shadow-xs space-y-4">
+                  <div className="border-b border-border/60 dark:border-slate-800 pb-3">
+                    <h3 className="font-display text-base font-extrabold text-foreground dark:text-white">
                       {lang === "ml" ? "അപേക്ഷാ പുരോഗതി" : "Application Progress"}
                     </h3>
                   </div>
@@ -684,15 +893,15 @@ function ApplicationDetailsPage() {
                   <div className="relative pl-1 pr-2 py-1 space-y-5">
                     {/* Step 1 */}
                     <div className="relative flex items-start gap-3">
-                      <div className="absolute left-[11px] top-6 bottom-[-20px] w-[2px] bg-emerald-500" />
+                      <div className="absolute left-[11px] top-6 bottom-[-20px] w-[2px] bg-emerald-500 dark:bg-emerald-600" />
                       <div className="relative z-10 flex h-5.5 w-5.5 items-center justify-center rounded-full bg-emerald-500 text-white shrink-0 shadow-2xs">
                         <Check className="h-3 w-3 stroke-[3]" />
                       </div>
                       <div className="min-w-0 flex-1 pt-0.5">
-                        <h4 className="text-xs font-extrabold text-foreground leading-snug">
+                        <h4 className="text-xs font-extrabold text-foreground dark:text-white leading-snug">
                           {lang === "ml" ? "അപേക്ഷ ലഭിച്ചു" : "Application received"}
                         </h4>
-                        <p className="text-[11px] text-muted-foreground font-medium mt-0.5">
+                        <p className="text-[11px] text-muted-foreground dark:text-slate-400 font-medium mt-0.5">
                           {applicantDisplayName || "K. Krishnan"} · 24 Nov 2026 · 09:34 AM
                         </p>
                       </div>
@@ -700,15 +909,15 @@ function ApplicationDetailsPage() {
 
                     {/* Step 2 */}
                     <div className="relative flex items-start gap-3">
-                      <div className="absolute left-[11px] top-6 bottom-[-20px] w-[2px] bg-emerald-500" />
+                      <div className="absolute left-[11px] top-6 bottom-[-20px] w-[2px] bg-emerald-500 dark:bg-emerald-600" />
                       <div className="relative z-10 flex h-5.5 w-5.5 items-center justify-center rounded-full bg-emerald-500 text-white shrink-0 shadow-2xs">
                         <Check className="h-3 w-3 stroke-[3]" />
                       </div>
                       <div className="min-w-0 flex-1 pt-0.5">
-                        <h4 className="text-xs font-extrabold text-foreground leading-snug">
+                        <h4 className="text-xs font-extrabold text-foreground dark:text-white leading-snug">
                           {lang === "ml" ? "രേഖകൾ പരിശോധിച്ചു" : "Documents checked"}
                         </h4>
-                        <p className="text-[11px] text-muted-foreground font-medium mt-0.5">
+                        <p className="text-[11px] text-muted-foreground dark:text-slate-400 font-medium mt-0.5">
                           {application.reviewer || "Jayasurya"} · 24 Nov 2026 · 09:36 AM
                         </p>
                       </div>
@@ -716,15 +925,15 @@ function ApplicationDetailsPage() {
 
                     {/* Step 3 */}
                     <div className="relative flex items-start gap-3">
-                      <div className="absolute left-[11px] top-6 bottom-[-20px] w-[2px] bg-emerald-500" />
+                      <div className="absolute left-[11px] top-6 bottom-[-20px] w-[2px] bg-emerald-500 dark:bg-emerald-600" />
                       <div className="relative z-10 flex h-5.5 w-5.5 items-center justify-center rounded-full bg-emerald-500 text-white shrink-0 shadow-2xs">
                         <Check className="h-3 w-3 stroke-[3]" />
                       </div>
                       <div className="min-w-0 flex-1 pt-0.5">
-                        <h4 className="text-xs font-extrabold text-foreground leading-snug">
+                        <h4 className="text-xs font-extrabold text-foreground dark:text-white leading-snug">
                           {lang === "ml" ? "ഔദ്യോഗിക പോർട്ടലിൽ സ്കീം തുറന്നു" : "Apply Scheme opened on the official portal"}
                         </h4>
-                        <p className="text-[11px] text-muted-foreground font-medium mt-0.5">
+                        <p className="text-[11px] text-muted-foreground dark:text-slate-400 font-medium mt-0.5">
                           {application.reviewer || "Jayasurya"} · 24 Nov 2026 · 09:36 AM
                         </p>
                       </div>
@@ -732,23 +941,23 @@ function ApplicationDetailsPage() {
 
                     {/* Step 4 */}
                     <div className="relative flex items-start gap-3">
-                      <div className="absolute left-[11px] top-6 bottom-[-20px] w-[2px] bg-emerald-500" />
+                      <div className="absolute left-[11px] top-6 bottom-[-20px] w-[2px] bg-emerald-500 dark:bg-emerald-600" />
                       <div className="relative z-10 flex h-5.5 w-5.5 items-center justify-center rounded-full bg-emerald-500 text-white shrink-0 shadow-2xs">
                         <Check className="h-3 w-3 stroke-[3]" />
                       </div>
                       <div className="min-w-0 flex-1 pt-0.5">
-                        <h4 className="text-xs font-extrabold text-foreground leading-snug">
+                        <h4 className="text-xs font-extrabold text-foreground dark:text-white leading-snug">
                           {lang === "ml" ? "ട്രാക്കിംഗ് ഐഡി ചേർത്തു" : "Tracking ID added"}
                         </h4>
-                        <p className="text-[11px] text-muted-foreground font-medium mt-0.5">
+                        <p className="text-[11px] text-muted-foreground dark:text-slate-400 font-medium mt-0.5">
                           {application.reviewer || "Jayasurya"} · 24 Nov 2026 · 09:36 AM
                         </p>
                         {/* Notes Box matching attachment design */}
-                        <div className="mt-2 max-w-md rounded-xl border border-amber-200/80 bg-[#FFF9F2] p-2.5 dark:border-amber-800/60 dark:bg-amber-950/30">
-                          <span className="block text-[9px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        <div className="mt-2 max-w-md rounded-xl border border-amber-200/80 bg-[#FFF9F2] p-2.5 dark:border-amber-700/60 dark:bg-amber-950/40">
+                          <span className="block text-[9px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-amber-400">
                             {lang === "ml" ? "കുറിപ്പുകൾ" : "NOTES"}
                           </span>
-                          <p className="mt-0.5 text-xs font-bold text-slate-800 dark:text-slate-200">
+                          <p className="mt-0.5 text-xs font-bold text-slate-800 dark:text-amber-100">
                             Tracking ID: 5445454545
                           </p>
                         </div>
@@ -757,15 +966,15 @@ function ApplicationDetailsPage() {
 
                     {/* Step 5 */}
                     <div className="relative flex items-start gap-3">
-                      <div className="absolute left-[11px] top-6 bottom-[-20px] w-[2px] bg-emerald-500" />
+                      <div className="absolute left-[11px] top-6 bottom-[-20px] w-[2px] bg-emerald-500 dark:bg-emerald-600" />
                       <div className="relative z-10 flex h-5.5 w-5.5 items-center justify-center rounded-full bg-emerald-500 text-white shrink-0 shadow-2xs">
                         <Check className="h-3 w-3 stroke-[3]" />
                       </div>
                       <div className="min-w-0 flex-1 pt-0.5">
-                        <h4 className="text-xs font-extrabold text-foreground leading-snug">
+                        <h4 className="text-xs font-extrabold text-foreground dark:text-white leading-snug">
                           {lang === "ml" ? `തീരുമാനം രേഖപ്പെടുത്തി: ${appStatus}` : `Decision recorded: ${appStatus}`}
                         </h4>
-                        <p className="text-[11px] text-muted-foreground font-medium mt-0.5">
+                        <p className="text-[11px] text-muted-foreground dark:text-slate-400 font-medium mt-0.5">
                           {application.reviewer || "Jayasurya"} · 24 Nov 2026 · 09:36 AM
                         </p>
                       </div>
@@ -780,7 +989,7 @@ function ApplicationDetailsPage() {
                         <h4 className="text-xs font-extrabold text-orange-600 dark:text-orange-400 leading-snug">
                           {lang === "ml" ? "വകുപ്പുതല പരിശോധനയും അംഗീകാരവും" : "Departmental Review & Approval"}
                         </h4>
-                        <p className="text-[11px] text-muted-foreground font-medium mt-0.5">
+                        <p className="text-[11px] text-muted-foreground dark:text-slate-400 font-medium mt-0.5">
                           {appStatus === "Approved" ? (lang === "ml" ? "പൂർത്തിയായി" : "Completed") : (lang === "ml" ? "തീർപ്പുകൽപ്പിക്കാത്തത്" : "Pending")}
                         </p>
                       </div>
@@ -794,137 +1003,137 @@ function ApplicationDetailsPage() {
             {activeTab === "applicant" && (
               <div className="grid gap-5 md:grid-cols-2 items-start">
                 {/* Personal Information Card */}
-                <div className="rounded-2xl border border-amber-200/70 dark:border-amber-900/40 bg-card p-4 sm:p-5 shadow-2xs space-y-2">
-                  <div className="flex items-center gap-2.5 border-b border-amber-200/60 dark:border-border/60 pb-3 mb-1">
+                <div className="rounded-2xl border border-amber-200/70 dark:border-slate-800 bg-card p-4 sm:p-5 shadow-2xs space-y-2">
+                  <div className="flex items-center gap-2.5 border-b border-amber-200/60 dark:border-slate-800 pb-3 mb-1">
                     <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-orange-100/80 dark:bg-orange-950/80 text-orange-600 dark:text-orange-400 border border-orange-200/60 dark:border-orange-800/60">
                       <User className="h-3.5 w-3.5" />
                     </div>
-                    <h3 className="font-display text-base font-extrabold text-foreground">
+                    <h3 className="font-display text-base font-extrabold text-foreground dark:text-white">
                       {lang === "ml" ? "വ്യക്തിഗത വിവരങ്ങൾ" : "Personal Information"}
                     </h3>
                   </div>
-                  <div className="divide-y divide-border/50 text-xs">
-                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 transition-colors">
+                  <div className="divide-y divide-border/50 dark:divide-slate-800/80 text-xs">
+                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 dark:hover:bg-slate-800/40 transition-colors">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <User className="h-3.5 w-3.5 shrink-0 text-orange-500/90" />
-                        <span className="text-xs font-semibold text-muted-foreground truncate">
+                        <span className="text-xs font-semibold text-muted-foreground dark:text-slate-300 truncate">
                           {lang === "ml" ? "പൂർണ്ണ നാമം" : "Full Name"}
                         </span>
                       </div>
-                      <span className="text-xs font-extrabold text-foreground shrink-0 ml-3">
+                      <span className="text-xs font-extrabold text-foreground dark:text-white shrink-0 ml-3">
                         {applicantDisplayName || "Soman P"}
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 transition-colors">
+                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 dark:hover:bg-slate-800/40 transition-colors">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <Phone className="h-3.5 w-3.5 shrink-0 text-orange-500/90" />
-                        <span className="text-xs font-semibold text-muted-foreground truncate">
+                        <span className="text-xs font-semibold text-muted-foreground dark:text-slate-300 truncate">
                           {lang === "ml" ? "മൊബൈൽ നമ്പർ" : "Mobile Number"}
                         </span>
                       </div>
-                      <span className="text-xs font-extrabold text-foreground shrink-0 ml-3">
+                      <span className="text-xs font-extrabold text-foreground dark:text-white shrink-0 ml-3">
                         {application.mobile ? (application.mobile.startsWith("+91") ? application.mobile : `+91 ${application.mobile}`) : "+91 98470 12345"}
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 transition-colors">
+                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 dark:hover:bg-slate-800/40 transition-colors">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <Calendar className="h-3.5 w-3.5 shrink-0 text-orange-500/90" />
-                        <span className="text-xs font-semibold text-muted-foreground truncate">
+                        <span className="text-xs font-semibold text-muted-foreground dark:text-slate-300 truncate">
                           {lang === "ml" ? "ജനനത്തീയതിയും വയസ്സും" : "Date of Birth & Age"}
                         </span>
                       </div>
-                      <span className="text-xs font-extrabold text-foreground shrink-0 ml-3">
+                      <span className="text-xs font-extrabold text-foreground dark:text-white shrink-0 ml-3">
                         1972-08-20 (54 Yrs)
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 transition-colors">
+                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 dark:hover:bg-slate-800/40 transition-colors">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <User className="h-3.5 w-3.5 shrink-0 text-orange-500/90" />
-                        <span className="text-xs font-semibold text-muted-foreground truncate">
+                        <span className="text-xs font-semibold text-muted-foreground dark:text-slate-300 truncate">
                           {lang === "ml" ? "ലിംഗഭേദം" : "Gender"}
                         </span>
                       </div>
-                      <span className="text-xs font-extrabold text-foreground shrink-0 ml-3">
+                      <span className="text-xs font-extrabold text-foreground dark:text-white shrink-0 ml-3">
                         Male
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 transition-colors">
+                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 dark:hover:bg-slate-800/40 transition-colors">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <Heart className="h-3.5 w-3.5 shrink-0 text-orange-500/90" />
-                        <span className="text-xs font-semibold text-muted-foreground truncate">
+                        <span className="text-xs font-semibold text-muted-foreground dark:text-slate-300 truncate">
                           {lang === "ml" ? "വൈവാഹിക നില" : "Marital Status"}
                         </span>
                       </div>
-                      <span className="text-xs font-extrabold text-foreground shrink-0 ml-3">
+                      <span className="text-xs font-extrabold text-foreground dark:text-white shrink-0 ml-3">
                         Married
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 transition-colors">
+                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 dark:hover:bg-slate-800/40 transition-colors">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <Landmark className="h-3.5 w-3.5 shrink-0 text-orange-500/90" />
-                        <span className="text-xs font-semibold text-muted-foreground truncate">
+                        <span className="text-xs font-semibold text-muted-foreground dark:text-slate-300 truncate">
                           {lang === "ml" ? "മതം" : "Religion"}
                         </span>
                       </div>
-                      <span className="text-xs font-extrabold text-foreground shrink-0 ml-3">
+                      <span className="text-xs font-extrabold text-foreground dark:text-white shrink-0 ml-3">
                         Hinduism
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 transition-colors">
+                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 dark:hover:bg-slate-800/40 transition-colors">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <User className="h-3.5 w-3.5 shrink-0 text-orange-500/90" />
-                        <span className="text-xs font-semibold text-muted-foreground truncate">
+                        <span className="text-xs font-semibold text-muted-foreground dark:text-slate-300 truncate">
                           {lang === "ml" ? "ജാതി / സോഷ്യൽ വിഭാഗം" : "Caste / Social Category"}
                         </span>
                       </div>
-                      <span className="text-xs font-extrabold text-foreground shrink-0 ml-3">
+                      <span className="text-xs font-extrabold text-foreground dark:text-white shrink-0 ml-3">
                         OBC
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 transition-colors">
+                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 dark:hover:bg-slate-800/40 transition-colors">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <Briefcase className="h-3.5 w-3.5 shrink-0 text-orange-500/90" />
-                        <span className="text-xs font-semibold text-muted-foreground truncate">
+                        <span className="text-xs font-semibold text-muted-foreground dark:text-slate-300 truncate">
                           {lang === "ml" ? "തൊഴിൽ" : "Occupation"}
                         </span>
                       </div>
-                      <span className="text-xs font-extrabold text-foreground shrink-0 ml-3">
+                      <span className="text-xs font-extrabold text-foreground dark:text-white shrink-0 ml-3">
                         Agricultural Worker
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 transition-colors">
+                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 dark:hover:bg-slate-800/40 transition-colors">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <Tag className="h-3.5 w-3.5 shrink-0 text-orange-500/90" />
-                        <span className="text-xs font-semibold text-muted-foreground truncate">
+                        <span className="text-xs font-semibold text-muted-foreground dark:text-slate-300 truncate">
                           {lang === "ml" ? "വാർഷിക കുടുംബ വരുമാനം" : "Annual Family Income"}
                         </span>
                       </div>
-                      <span className="text-xs font-extrabold text-foreground shrink-0 ml-3">
+                      <span className="text-xs font-extrabold text-foreground dark:text-white shrink-0 ml-3">
                         ₹60,000 / Year
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 transition-colors">
+                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 dark:hover:bg-slate-800/40 transition-colors">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-orange-500/90" />
-                        <span className="text-xs font-semibold text-muted-foreground truncate">
+                        <span className="text-xs font-semibold text-muted-foreground dark:text-slate-300 truncate">
                           {lang === "ml" ? "ആധാർ നമ്പർ" : "Aadhaar Number"}
                         </span>
                       </div>
-                      <div className="flex items-center gap-1.5 font-extrabold text-xs text-foreground shrink-0 ml-3">
+                      <div className="flex items-center gap-1.5 font-extrabold text-xs text-foreground dark:text-white shrink-0 ml-3">
                         <span>{showAadhaar ? "4829 1048 2345" : "•••• •••• 2345"}</span>
                         <button
                           type="button"
                           onClick={() => setShowAadhaar(!showAadhaar)}
-                          className="p-0.5 text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+                          className="p-0.5 text-muted-foreground dark:text-slate-400 hover:text-foreground dark:hover:text-white cursor-pointer transition-colors"
                           title={showAadhaar ? "Hide Aadhaar" : "Show Aadhaar"}
                         >
                           {showAadhaar ? (
@@ -939,132 +1148,132 @@ function ApplicationDetailsPage() {
                 </div>
 
                 {/* Address & Location Details Card */}
-                <div className="rounded-2xl border border-amber-200/70 dark:border-amber-900/40 bg-card p-4 sm:p-5 shadow-2xs space-y-2">
-                  <div className="flex items-center gap-2.5 border-b border-amber-200/60 dark:border-border/60 pb-3 mb-1">
+                <div className="rounded-2xl border border-amber-200/70 dark:border-slate-800 bg-card p-4 sm:p-5 shadow-2xs space-y-2">
+                  <div className="flex items-center gap-2.5 border-b border-amber-200/60 dark:border-slate-800 pb-3 mb-1">
                     <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-orange-100/80 dark:bg-orange-950/80 text-orange-600 dark:text-orange-400 border border-orange-200/60 dark:border-orange-800/60">
                       <MapPin className="h-3.5 w-3.5" />
                     </div>
-                    <h3 className="font-display text-base font-extrabold text-foreground">
+                    <h3 className="font-display text-base font-extrabold text-foreground dark:text-white">
                       {lang === "ml" ? "വിലാസവും സ്ഥല വിവരങ്ങളും" : "Address & Location Details"}
                     </h3>
                   </div>
-                  <div className="divide-y divide-border/50 text-xs">
-                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 transition-colors">
+                  <div className="divide-y divide-border/50 dark:divide-slate-800/80 text-xs">
+                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 dark:hover:bg-slate-800/40 transition-colors">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <Home className="h-3.5 w-3.5 shrink-0 text-orange-500/90" />
-                        <span className="text-xs font-semibold text-muted-foreground truncate">
+                        <span className="text-xs font-semibold text-muted-foreground dark:text-slate-300 truncate">
                           {lang === "ml" ? "വീട്ടു നമ്പർ" : "House No / Door No"}
                         </span>
                       </div>
-                      <span className="text-xs font-extrabold text-foreground shrink-0 ml-3">
+                      <span className="text-xs font-extrabold text-foreground dark:text-white shrink-0 ml-3">
                         KP 4/312
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 transition-colors">
+                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 dark:hover:bg-slate-800/40 transition-colors">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <Building2 className="h-3.5 w-3.5 shrink-0 text-orange-500/90" />
-                        <span className="text-xs font-semibold text-muted-foreground truncate">
+                        <span className="text-xs font-semibold text-muted-foreground dark:text-slate-300 truncate">
                           {lang === "ml" ? "വീടിന്റെ പേര്" : "House Name"}
                         </span>
                       </div>
-                      <span className="text-xs font-extrabold text-foreground shrink-0 ml-3">
+                      <span className="text-xs font-extrabold text-foreground dark:text-white shrink-0 ml-3">
                         Padmalayam
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 transition-colors">
+                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 dark:hover:bg-slate-800/40 transition-colors">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <MapPin className="h-3.5 w-3.5 shrink-0 text-orange-500/90" />
-                        <span className="text-xs font-semibold text-muted-foreground truncate">
+                        <span className="text-xs font-semibold text-muted-foreground dark:text-slate-300 truncate">
                           {lang === "ml" ? "തെരുവ് / സ്ഥലം" : "Street / Locality"}
                         </span>
                       </div>
-                      <span className="text-xs font-extrabold text-foreground shrink-0 ml-3">
+                      <span className="text-xs font-extrabold text-foreground dark:text-white shrink-0 ml-3">
                         Nemom Junction
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 transition-colors">
+                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 dark:hover:bg-slate-800/40 transition-colors">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <Tag className="h-3.5 w-3.5 shrink-0 text-orange-500/90" />
-                        <span className="text-xs font-semibold text-muted-foreground truncate">
+                        <span className="text-xs font-semibold text-muted-foreground dark:text-slate-300 truncate">
                           {lang === "ml" ? "പിൻ കോഡ്" : "PIN Code"}
                         </span>
                       </div>
-                      <span className="text-xs font-extrabold text-foreground shrink-0 ml-3">
+                      <span className="text-xs font-extrabold text-foreground dark:text-white shrink-0 ml-3">
                         695020
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 transition-colors">
+                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 dark:hover:bg-slate-800/40 transition-colors">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <FileText className="h-3.5 w-3.5 shrink-0 text-orange-500/90" />
-                        <span className="text-xs font-semibold text-muted-foreground truncate">
+                        <span className="text-xs font-semibold text-muted-foreground dark:text-slate-300 truncate">
                           {lang === "ml" ? "പോസ്റ്റ് ഓഫീസ്" : "Post Office"}
                         </span>
                       </div>
-                      <span className="text-xs font-extrabold text-foreground shrink-0 ml-3">
+                      <span className="text-xs font-extrabold text-foreground dark:text-white shrink-0 ml-3">
                         Nemom PO
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 transition-colors">
+                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 dark:hover:bg-slate-800/40 transition-colors">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <Home className="h-3.5 w-3.5 shrink-0 text-orange-500/90" />
-                        <span className="text-xs font-semibold text-muted-foreground truncate">
+                        <span className="text-xs font-semibold text-muted-foreground dark:text-slate-300 truncate">
                           {lang === "ml" ? "വാർഡ് നമ്പർ" : "Ward Number"}
                         </span>
                       </div>
-                      <span className="text-xs font-extrabold text-foreground shrink-0 ml-3">
+                      <span className="text-xs font-extrabold text-foreground dark:text-white shrink-0 ml-3">
                         Ward 04
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 transition-colors">
+                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 dark:hover:bg-slate-800/40 transition-colors">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <Building2 className="h-3.5 w-3.5 shrink-0 text-orange-500/90" />
-                        <span className="text-xs font-semibold text-muted-foreground truncate">
+                        <span className="text-xs font-semibold text-muted-foreground dark:text-slate-300 truncate">
                           {lang === "ml" ? "തദ്ദേശ സ്വയംഭരണ തരം" : "Local Body Type"}
                         </span>
                       </div>
-                      <span className="text-xs font-extrabold text-foreground shrink-0 ml-3">
+                      <span className="text-xs font-extrabold text-foreground dark:text-white shrink-0 ml-3">
                         Panchayat
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 transition-colors">
+                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 dark:hover:bg-slate-800/40 transition-colors">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <Building2 className="h-3.5 w-3.5 shrink-0 text-orange-500/90" />
-                        <span className="text-xs font-semibold text-muted-foreground truncate">
+                        <span className="text-xs font-semibold text-muted-foreground dark:text-slate-300 truncate">
                           {lang === "ml" ? "തദ്ദേശ സ്വയംഭരണ സ്ഥാപനം" : "Local Body Name"}
                         </span>
                       </div>
-                      <span className="text-xs font-extrabold text-foreground shrink-0 ml-3">
+                      <span className="text-xs font-extrabold text-foreground dark:text-white shrink-0 ml-3">
                         Nemom Grama Panchayat
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 transition-colors">
+                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 dark:hover:bg-slate-800/40 transition-colors">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <MapPin className="h-3.5 w-3.5 shrink-0 text-orange-500/90" />
-                        <span className="text-xs font-semibold text-muted-foreground truncate">
+                        <span className="text-xs font-semibold text-muted-foreground dark:text-slate-300 truncate">
                           {lang === "ml" ? "നിയമസഭാ മണ്ഡലം" : "Assembly Mandalam"}
                         </span>
                       </div>
-                      <span className="text-xs font-extrabold text-foreground shrink-0 ml-3">
+                      <span className="text-xs font-extrabold text-foreground dark:text-white shrink-0 ml-3">
                         Nemom
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 transition-colors">
+                    <div className="flex items-center justify-between py-2.5 px-1 hover:bg-muted/30 dark:hover:bg-slate-800/40 transition-colors">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <MapPin className="h-3.5 w-3.5 shrink-0 text-orange-500/90" />
-                        <span className="text-xs font-semibold text-muted-foreground truncate">
+                        <span className="text-xs font-semibold text-muted-foreground dark:text-slate-300 truncate">
                           {lang === "ml" ? "ജില്ല" : "District"}
                         </span>
                       </div>
-                      <span className="text-xs font-extrabold text-foreground shrink-0 ml-3">
+                      <span className="text-xs font-extrabold text-foreground dark:text-white shrink-0 ml-3">
                         {getDistrictName(application.districtId, lang) || "Thiruvananthapuram"}
                       </span>
                     </div>
@@ -1238,19 +1447,19 @@ function HelpdeskRequestDetails({ request, lang }: { request: HelpdeskRequest; l
   return (
     <div className="space-y-5">
       {/* Top Header Navigation (Desktop only) */}
-      <section className="hidden sm:block sm:-mx-6 sm:-mt-6 sm:border-b sm:border-border/70 sm:bg-card sm:px-6 sm:py-2.5 mb-3.5">
+      <section className="hidden sm:block sm:-mx-6 sm:-mt-6 sm:border-b sm:border-border/70 dark:sm:border-slate-800 sm:bg-card sm:px-6 sm:py-2.5 mb-3.5">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link
               to="/admin/applications"
               search={{ stage: undefined, filter: undefined }}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-2xs transition-all hover:bg-muted hover:text-primary"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-2xs transition-all hover:bg-muted hover:text-primary dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-white"
               title={lang === "ml" ? "അപേക്ഷകളുടെ പട്ടികയിലേക്ക് തിരികെ പോകുക" : "Back to Applications"}
             >
               <ArrowLeft className="h-4 w-4" />
             </Link>
             <div>
-              <h1 className="font-display text-lg font-bold tracking-tight">
+              <h1 className="font-display text-lg font-bold tracking-tight text-foreground dark:text-white">
                 {lang === "ml" ? "അപേക്ഷാ വിവരങ്ങൾ" : "Application Details"}
               </h1>
             </div>

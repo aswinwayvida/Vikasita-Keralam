@@ -307,7 +307,7 @@ function SchemeDetails() {
                   label={lang === "ml" ? "യോഗ്യതാ സംഗ്രഹം" : "Eligibility Summary"}
                   value={scheme.eligibility[lang]}
                 />
-                <div className="overflow-hidden rounded-xl border border-border">
+                <div className="overflow-x-auto desktop-hide-scrollbar rounded-xl border border-border">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-slate-50/70 dark:bg-slate-900/70 border-b border-border text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
                       <tr>
@@ -478,7 +478,7 @@ function SchemeDetails() {
                   label={lang === "ml" ? "യോഗ്യതാ സംഗ്രഹം" : "Eligibility Summary"}
                   value={scheme.eligibility[lang]}
                 />
-                <div className="overflow-hidden rounded-xl border border-border">
+                <div className="overflow-x-auto desktop-hide-scrollbar rounded-xl border border-border">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-slate-50/70 dark:bg-slate-900/70 border-b border-border text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
                       <tr>

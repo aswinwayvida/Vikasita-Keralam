@@ -50,7 +50,9 @@ function getSearchPlaceholder(pathname: string, lang: "en" | "ml"): string {
   }
 
   if (p.includes("/admin/beneficiaries")) {
-    return lang === "ml" ? "ഗുണഭോക്താക്കളെ തിരയുക..." : "Search beneficiaries...";
+    return lang === "ml"
+      ? "അപേക്ഷകന്റെ പേര്, ഫോൺ നമ്പർ തിരയുക..."
+      : "Search applicants name, phone...";
   }
 
   if (p.includes("/admin/citizens")) {
@@ -137,7 +139,7 @@ export function AdminTopBar() {
 
   return (
     <>
-      <header className="sticky top-0 z-30 flex h-16 items-center gap-2 sm:gap-3 border-b border-border bg-background/95 px-2.5 sm:px-5 backdrop-blur md:bg-white md:dark:bg-slate-900">
+      <header className="sticky top-0 z-30 flex h-14 items-center gap-2 sm:gap-2.5 border-b border-border bg-background/95 px-2.5 sm:px-5 backdrop-blur md:bg-white md:dark:bg-slate-900">
         {/* Sidebar Trigger (Hamburger Menu Button) */}
         <SidebarTrigger className="h-9 w-9 shrink-0 rounded-xl border border-border/80 bg-card hover:bg-muted text-foreground" />
 
@@ -159,7 +161,7 @@ export function AdminTopBar() {
         </Link>
 
         {/* Search Bar (Visible on desktop/md+ screens) */}
-        <div className="hidden min-w-0 max-w-md flex-1 items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-sm text-muted-foreground md:flex ml-2">
+        <div className="hidden min-w-0 max-w-md flex-1 items-center gap-2 rounded-xl border border-border bg-card px-3 py-1.5 text-sm text-muted-foreground md:flex ml-1.5">
           <Search className="h-4 w-4 shrink-0" />
           <input
             ref={inputRef}

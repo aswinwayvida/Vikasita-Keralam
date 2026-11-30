@@ -86,16 +86,16 @@ export function AdminSidebar() {
 
   return (
     <Sidebar collapsible="icon" className="border-r border-sidebar-border">
-      <SidebarHeader className="border-b border-sidebar-border px-2 py-3">
+      <SidebarHeader className="border-b border-sidebar-border px-2 py-2.5">
         <Link
           to="/admin"
           onClick={handleLinkClick}
-          className="flex min-h-10 items-center gap-3 rounded-lg px-1.5"
+          className="flex min-h-9 items-center gap-2.5 rounded-lg px-1.5"
         >
           <img
             src={officialLotus}
             alt="BJP official lotus"
-            className="h-9 w-9 shrink-0 object-contain object-left"
+            className="h-8 w-8 shrink-0 object-contain object-left"
           />
           {(!collapsed || isMobile) && (
             <span className="min-w-0 leading-tight">
@@ -110,7 +110,7 @@ export function AdminSidebar() {
         </Link>
       </SidebarHeader>
 
-      <SidebarContent className="py-2">
+      <SidebarContent className="py-1.5">
         {groups.map((group) => (
           <SidebarGroup key={group.label}>
             <SidebarGroupLabel className="text-[10px] font-semibold uppercase tracking-[0.14em]">
@@ -143,7 +143,7 @@ export function AdminSidebar() {
                         asChild
                         isActive={active}
                         tooltip={item.label}
-                        className="h-10 rounded-lg"
+                        className="h-9 rounded-lg"
                       >
                         <Link
                           to={item.to}
