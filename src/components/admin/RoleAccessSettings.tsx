@@ -11,11 +11,30 @@ function getPageNumbers(current: number, total: number): (number | string)[] {
   }
   return [1, "...", current - 1, current, current + 1, "...", total];
 }
+function parseTransferCsv(text: string): string[][] {
+  const rows: string[][] = []; let row: string[] = []; let value = ""; let quoted = false;
+  text = text.replace(/^\uFEFF/, "");
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"' && text[i + 1] === '"') { value += '"'; i++; }
+      else if (ch === '"') quoted = false;
+      else value += ch;
+    } else if (ch === '"' && value === "") quoted = true;
+    else if (ch === ",") { row.push(value); value = ""; }
+    else if (ch === "\n" || ch === "\r") { row.push(value); if (row.some((cell) => cell.trim())) rows.push(row); row = []; value = ""; if (ch === "\r" && text[i + 1] === "\n") i++; }
+    else value += ch;
+  }
+  if (quoted) throw new Error("Unclosed quoted field in CSV.");
+  row.push(value); if (row.some((cell) => cell.trim())) rows.push(row);
+  return rows;
+}
 import { useMemo, useState, useEffect } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
 import {
   AlertTriangle,
+  ArrowUpDown,
   Check,
   ChevronDown,
   ChevronUp,
@@ -94,6 +113,7 @@ import {
   draftFromRole,
   emptyRoleDraft,
   loadManagedRoles,
+  managedRoleStorageKey,
   loadDeletedManagedRoleIds,
   markManagedRoleDeleted,
   createCustomOrganisationLevelId,
@@ -120,6 +140,7 @@ import {
 import { districts, organisationalDistricts, constituencies } from "@/data/geo";
 import { useLang } from "@/i18n/LanguageProvider";
 import { cn } from "@/lib/utils";
+import { getAdminSession } from "@/lib/admin-auth";
 
 const LOCATION_ORG_LEVELS_DATA = [
   { id: "LVL-1", name: "State", nameMl: "സംസ്ഥാനം", scope: "Entire Kerala State (1 Unit)", status: "Active" },
@@ -172,6 +193,72 @@ export interface ManagedUser extends Omit<AppUser, "status"> {
   boothEn?: string;
   boothMl?: string;
   orgLevel?: string;
+  orgDistrictEn?: string;
+  orgDistrictMl?: string;
+  localBodyEn?: string;
+  localBodyMl?: string;
+  localBodyName?: string;
+  wardEn?: string;
+  wardMl?: string;
+  wardName?: string;
+  wardNumber?: number | string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+type UserSortKey = "name" | "designation" | "role" | "orgLevel" | "region" | "orgDistrict" | "mandalam" | "area" | "localBody" | "ward" | "status" | "assignment" | "createdAt" | "updatedAt";
+type UserSortOrder = "asc" | "desc";
+const USER_SORT_OPTIONS: { key: UserSortKey; en: string; ml: string }[] = [
+  { key: "name", en: "User Name", ml: "ഉപയോക്താവിന്റെ പേര്" }, { key: "designation", en: "Designation", ml: "പദവി" },
+  { key: "role", en: "Role", ml: "റോൾ" }, { key: "orgLevel", en: "Organisational Level", ml: "സംഘടനാ തലം" },
+  { key: "region", en: "Region", ml: "മേഖല" }, { key: "orgDistrict", en: "Organisational District", ml: "സംഘടനാ ജില്ല" },
+  { key: "mandalam", en: "Mandalam", ml: "മണ്ഡലം" }, { key: "area", en: "Area", ml: "ഏരിയ" },
+  { key: "localBody", en: "Local Body", ml: "തദ്ദേശ സ്ഥാപനം" }, { key: "ward", en: "Ward Number", ml: "വാർഡ് നമ്പർ" },
+  { key: "status", en: "Account Status", ml: "അക്കൗണ്ട് നില" }, { key: "assignment", en: "Role Assignment", ml: "റോൾ നിയമനം" },
+  { key: "createdAt", en: "Created Date", ml: "സൃഷ്ടിച്ച തീയതി" }, { key: "updatedAt", en: "Last Updated", ml: "അവസാനം പുതുക്കിയത്" },
+];
+const defaultUserSortOrder = (key: UserSortKey): UserSortOrder => key === "createdAt" || key === "updatedAt" ? "desc" : "asc";
+
+const DEFAULT_USER_COLUMNS = { user: true, role: true, region: false, orgDistrict: true, mandalam: true, area: true, localBody: false, ward: false, contact: true, status: true, actions: true };
+type UserColumn = keyof typeof DEFAULT_USER_COLUMNS;
+const DEFAULT_USER_COLUMN_ORDER: UserColumn[] = ["user", "role", "region", "orgDistrict", "mandalam", "area", "localBody", "ward", "contact", "status", "actions"];
+
+const USER_DESIGNATIONS = ["State President", "State Coordinator", "State General Secretary", "State Secretary", "Regional Coordinator", "Regional Convenor", "Regional Secretary", "District President", "District Coordinator", "District Secretary", "District Convenor", "Mandalam President", "Mandalam Coordinator", "Mandalam Secretary", "Area President", "Area Coordinator", "Area Secretary", "Ward President", "Ward Coordinator", "Ward Convenor"];
+const SAMPLE_LOCATIONS: Partial<Record<UserColumn, [string, string]>> = {
+  region: ["South Region", "ദക്ഷിണ മേഖല"], orgDistrict: ["Thiruvananthapuram South", "തിരുവനന്തപുരം സൗത്ത്"],
+  mandalam: ["Kazhakkuttom", "കഴക്കൂട്ടം"], area: ["Kazhakkuttom North", "കഴക്കൂട്ടം നോർത്ത്"],
+  localBody: ["Thiruvananthapuram Corporation", "തിരുവനന്തപുരം കോർപ്പറേഷൻ"], ward: ["Ward 1 — Kazhakkuttom", "വാർഡ് 1 — കഴക്കൂട്ടം"],
+};
+function userListLocation(user: ManagedUser, key: UserColumn, lang: "en" | "ml"): string {
+  const actual = userLocationValue(user, key, lang);
+  const sample = SAMPLE_LOCATIONS[key];
+  return actual || (sample ? sample[lang === "ml" ? 1 : 0] : "");
+}
+function userListDesignation(user: ManagedUser, lang: "en" | "ml"): string {
+  const designation = USER_DESIGNATIONS.find((item) => item.toLowerCase() === (user.designationEn || "").trim().toLowerCase());
+  if (designation) return lang === "ml" && user.designationMl ? user.designationMl : designation;
+  const index = Array.from(user.id || user.name).reduce((sum, char) => sum + char.charCodeAt(0), 0) % USER_DESIGNATIONS.length;
+  return USER_DESIGNATIONS[index];
+}
+
+function userLocationValue(user: ManagedUser, key: UserColumn, lang: "en" | "ml"): string {
+  const localized = (en?: string, ml?: string) => (lang === "ml" ? ml || en : en) || "";
+  switch (key) {
+    case "region": return localized(user.regionEn, user.regionMl);
+    case "orgDistrict": return localized(user.orgDistrictEn, user.orgDistrictMl);
+    case "mandalam": return localized(user.mandalamEn, user.mandalamMl);
+    case "area": return localized(user.areaEn, user.areaMl);
+    case "localBody": return localized(user.localBodyEn || user.localBodyName, user.localBodyMl);
+    case "ward": {
+      const name = localized(user.wardEn || user.wardName, user.wardMl);
+      const number = user.wardNumber;
+      if (number == null || String(number).trim() === "") return name;
+      if (/^(ward|വാർഡ്)\s*\d/i.test(name)) return name;
+      const label = lang === "ml" ? "വാർഡ്" : "Ward";
+      return `${label} ${number}${name ? ` — ${name}` : ""}`;
+    }
+    default: return "";
+  }
 }
 
 export interface ManagedDesignation {
@@ -545,10 +632,12 @@ export function RoleAccessSettings({
   defaultTab = "roles",
   autoOpenCreateModal = false,
   returnTo,
+  enableUsersSorting = false,
 }: {
   defaultTab?: "roles" | "users" | "designations" | "location";
   autoOpenCreateModal?: boolean;
   returnTo?: string;
+  enableUsersSorting?: boolean;
 } = {}) {
   const navigate = useNavigate();
   const { lang } = useLang();
@@ -574,7 +663,26 @@ export function RoleAccessSettings({
   const [statusTarget, setStatusTarget] = useState<ManagedRole | null>(null);
   const [reviewAcknowledged, setReviewAcknowledged] = useState(false);
   const [activeTab, setActiveTab] = useState<"roles" | "users" | "designations" | "location">(defaultTab);
+  const [transferDialog, setTransferDialog] = useState<"export" | "import" | null>(null);
+  const [exportScope, setExportScope] = useState<"filtered" | "all" | "selected">("filtered");
+  const [exportColumnsMode, setExportColumnsMode] = useState<"visible" | "all">("visible");
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [importDuplicateMode, setImportDuplicateMode] = useState<"skip" | "update">("skip");
+  const [importBusy, setImportBusy] = useState(false);
   const [userPage, setUserPage] = useState(1);
+  const [desktopSortEnabled, setDesktopSortEnabled] = useState(false);
+  const [userSortBy, setUserSortBy] = useState<UserSortKey>("name");
+  const [userSortOrder, setUserSortOrder] = useState<UserSortOrder>("asc");
+  const [draftUserSortBy, setDraftUserSortBy] = useState<UserSortKey>("name");
+  const [draftUserSortOrder, setDraftUserSortOrder] = useState<UserSortOrder>("asc");
+  const [userSortOpen, setUserSortOpen] = useState(false);
+  useEffect(() => {
+    if (!enableUsersSorting) return;
+    const media = window.matchMedia("(min-width: 768px)");
+    const update = () => setDesktopSortEnabled(media.matches);
+    update(); media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, [enableUsersSorting]);
   const [rolePage, setRolePage] = useState(1);
   const [designationPage, setDesignationPage] = useState(1);
 
@@ -1758,35 +1866,47 @@ export function RoleAccessSettings({
     }
   };
 
-  const [visibleColumns, setVisibleColumns] = useState({
-    user: true,
-    role: true,
-    localBody: true,
-    orgDistrict: true,
-    contact: true,
-    status: true,
-    actions: true,
-  });
+  const [visibleColumns, setVisibleColumns] = useState(DEFAULT_USER_COLUMNS);
+  const [userColumnOrder, setUserColumnOrder] = useState<UserColumn[]>(DEFAULT_USER_COLUMN_ORDER);
+  const [userColumnsLoaded, setUserColumnsLoaded] = useState(false);
+  const userColumnStorageKey = `vk-desktop-user-columns-v2:${encodeURIComponent(getAdminSession()?.username?.trim().toLowerCase() || "anonymous")}`;
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(userColumnStorageKey) || "null");
+      if (saved && typeof saved === "object") {
+        const visibility = { ...DEFAULT_USER_COLUMNS };
+        for (const key of DEFAULT_USER_COLUMN_ORDER) if (typeof saved.visible?.[key] === "boolean") visibility[key] = saved.visible[key];
+        setVisibleColumns(visibility);
+        if (Array.isArray(saved.order)) {
+          const order = saved.order.filter((key: unknown): key is UserColumn => typeof key === "string" && DEFAULT_USER_COLUMN_ORDER.includes(key as UserColumn));
+          const unique = [...new Set<UserColumn>(order)];
+          if (!unique.includes("region")) unique.splice(Math.max(0, unique.indexOf("orgDistrict")), 0, "region");
+          setUserColumnOrder([...unique, ...DEFAULT_USER_COLUMN_ORDER.filter((key) => !unique.includes(key))]);
+        }
+      }
+    } catch { /* Use defaults for invalid saved preferences. */ }
+    setUserColumnsLoaded(true);
+  }, [userColumnStorageKey]);
+
+  useEffect(() => {
+    if (!userColumnsLoaded) return;
+    try { localStorage.setItem(userColumnStorageKey, JSON.stringify({ visible: visibleColumns, order: userColumnOrder })); } catch { /* Storage may be unavailable. */ }
+  }, [userColumnStorageKey, userColumnsLoaded, visibleColumns, userColumnOrder]);
 
   const USER_COLUMNS_META: { key: keyof typeof visibleColumns; en: string; ml: string }[] = [
     { key: "user", en: "User", ml: "ഉപയോക്താവ്" },
     { key: "role", en: "Role", ml: "റോൾ" },
-    { key: "localBody", en: "Area", ml: "ഏരിയ" },
+    { key: "region", en: "Region", ml: "മേഖല" },
     { key: "orgDistrict", en: "Organisational District", ml: "സംഘടനാ ജില്ല" },
+    { key: "mandalam", en: "Mandalam", ml: "മണ്ഡലം" },
+    { key: "area", en: "Area", ml: "ഏരിയ" },
+    { key: "localBody", en: "Local Body", ml: "തദ്ദേശ സ്ഥാപനം" },
+    { key: "ward", en: "Ward", ml: "വാർഡ്" },
     { key: "contact", en: "Contact", ml: "ബന്ധപ്പെടുക" },
     { key: "status", en: "Status", ml: "സ്റ്റാറ്റസ്" },
     { key: "actions", en: "Actions", ml: "നടപടികൾ" },
   ];
-
-  const [userColumnOrder, setUserColumnOrder] = useState<(keyof typeof visibleColumns)[]>([
-    "user",
-    "role",
-    "localBody",
-    "orgDistrict",
-    "contact",
-    "status",
-    "actions",
-  ]);
 
   const [draggedUserColumnIndex, setDraggedUserColumnIndex] = useState<number | null>(null);
 
@@ -2070,15 +2190,45 @@ export function RoleAccessSettings({
   ]);
 
   const totalUserPages = Math.max(1, Math.ceil(filteredUsers.length / 12));
+  const sortedUsers = useMemo(() => {
+    if (!desktopSortEnabled) return filteredUsers;
+    const collator = new Intl.Collator(lang === "ml" ? "ml" : "en", { sensitivity: "base", numeric: true });
+    const hierarchyAliases: Record<string, string> = { district: "organisational district", assembly_constituency: "mandalam", regional: "region", ward: "booth" };
+    const hierarchyName = (name: string) => hierarchyAliases[name.trim().toLocaleLowerCase()] || name.trim().toLocaleLowerCase();
+    const hierarchy = locationOrgLevels.map((level) => ({ id: hierarchyName(level.name), name: hierarchyName(level.name) }));
+    for (const custom of loadCustomOrganisationLevels()) {
+      if (hierarchy.some((level) => level.id === custom.id.toLocaleLowerCase() || level.name === custom.name.toLocaleLowerCase())) continue;
+      const parent = hierarchy.findIndex((level) => level.id === hierarchyName(custom.under) || level.name === hierarchyName(custom.under));
+      if (parent >= 0) hierarchy.splice(parent + 1, 0, { id: custom.id.toLocaleLowerCase(), name: custom.name.toLocaleLowerCase() });
+    }
+    const value = (user: ManagedUser): string | number | null => {
+      switch (userSortBy) {
+        case "name": return (lang === "ml" ? user.nameMl || user.name : user.name)?.trim() || null;
+        case "designation": return user.designationEn?.trim() ? userListDesignation(user, lang) : null;
+        case "role": return user.assignedRole && !["unassigned", "not assigned"].includes(user.assignedRole.toLowerCase()) ? user.assignedRole : null;
+        case "orgLevel": { const level = hierarchyName(user.orgLevel || ""); const index = hierarchy.findIndex((item) => item.id === level || item.name === level); return index < 0 ? null : index; }
+        case "region": case "orgDistrict": case "mandalam": case "area": case "localBody": return userLocationValue(user, userSortBy, lang).trim() || null;
+        case "ward": { const raw = user.wardNumber ?? (user.wardEn || user.wardName || "").match(/(?:ward\s*)?(\d+)/i)?.[1]; const n = raw == null || String(raw).trim() === "" ? NaN : Number(raw); return Number.isFinite(n) ? n : null; }
+        case "status": return user.status ? (user.status === "Inactive" ? 1 : 0) : null;
+        case "assignment": return user.assignedRole && !["unassigned", "not assigned"].includes(user.assignedRole.toLowerCase()) ? 0 : 1;
+        case "createdAt": case "updatedAt": { const date = user[userSortBy]; const timestamp = date ? Date.parse(date) : NaN; return Number.isFinite(timestamp) ? timestamp : null; }
+      }
+    };
+    return filteredUsers.map((user, index) => ({ user, index, value: value(user) })).sort((a, b) => {
+      if (a.value == null || b.value == null) return a.value == null && b.value == null ? a.index - b.index : a.value == null ? 1 : -1;
+      const comparison = typeof a.value === "number" && typeof b.value === "number" ? a.value - b.value : collator.compare(String(a.value), String(b.value));
+      return (userSortOrder === "asc" ? comparison : -comparison) || a.index - b.index;
+    }).map(({ user }) => user);
+  }, [filteredUsers, desktopSortEnabled, lang, userSortBy, userSortOrder, locationOrgLevels]);
   const paginatedUsers = useMemo(() => {
     const start = (userPage - 1) * 12;
-    return filteredUsers.slice(start, start + 12);
-  }, [filteredUsers, userPage]);
+    return sortedUsers.slice(start, start + 12);
+  }, [sortedUsers, userPage]);
 
   const handleExportData = () => {
     if (activeTab === "roles") {
       const headers = "Role ID,Name,Description,Status,Assigned Users,Created At\n";
-      const rows = pageRoles
+      const rows = (exportScope === "selected" ? pageRoles.filter((r) => selectedTableRoleIds.includes(r.id)) : pageRoles)
         .map(
           (r) =>
             `"${r.id}","${r.name.replace(/"/g, '""')}","${(r.description || "").replace(/"/g, '""')}","${r.status}",${r.assignedUsers},"${r.createdAt}"`
@@ -2093,14 +2243,25 @@ export function RoleAccessSettings({
       URL.revokeObjectURL(url);
       toast.success(tr("Roles exported to CSV.", "റോളുകൾ CSV ആയി എക്സ്പോർട്ട് ചെയ്തു."));
     } else {
-      const headers = "User ID,Name,Designation,Role,Local Body,District,Mobile,Status\n";
-      const rows = filteredUsers
-        .map(
-          (u) =>
-            `"${u.id}","${u.name.replace(/"/g, '""')}","${(u.designationEn || "").replace(/"/g, '""')}","${u.assignedRole || "Admin"}","${(u.constituencyEn || u.districtNameEn || "").replace(/"/g, '""')}","${(u.districtNameEn || "").replace(/"/g, '""')}","${u.mobile}","${u.status}"`
-        )
-        .join("\n");
-      const blob = new Blob([headers + rows], { type: "text/csv" });
+      const columns = userColumnOrder.filter((key) => key !== "actions" && (exportColumnsMode === "all" || visibleColumns[key]));
+      const exportUsers = exportScope === "all" ? usersList : exportScope === "selected" ? usersList.filter((u) => selectedTableUserIds.includes(u.id)) : filteredUsers;
+      const definitions = {
+        user: { headers: ["User ID", "Name", "Designation"], values: (u: ManagedUser) => [u.id, u.name, u.designationEn] },
+        role: { headers: ["Role"], values: (u: ManagedUser) => [u.assignedRole || "Unassigned"] },
+        region: { headers: ["Region"], values: (u: ManagedUser) => [userLocationValue(u, "region", lang)] },
+        orgDistrict: { headers: ["Organisational District"], values: (u: ManagedUser) => [userLocationValue(u, "orgDistrict", lang)] },
+        mandalam: { headers: ["Mandalam"], values: (u: ManagedUser) => [userLocationValue(u, "mandalam", lang)] },
+        area: { headers: ["Area"], values: (u: ManagedUser) => [userLocationValue(u, "area", lang)] },
+        localBody: { headers: ["Local Body"], values: (u: ManagedUser) => [userLocationValue(u, "localBody", lang)] },
+        ward: { headers: ["Ward"], values: (u: ManagedUser) => [userLocationValue(u, "ward", lang)] },
+        contact: { headers: ["Mobile"], values: (u: ManagedUser) => [u.mobile] },
+        status: { headers: ["Status"], values: (u: ManagedUser) => [u.status] },
+        actions: { headers: [], values: (_u: ManagedUser): string[] => [] },
+      };
+      const csvCell = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`;
+      const headers = columns.flatMap((key) => definitions[key].headers).map(csvCell).join(",");
+      const rows = exportUsers.map((u) => columns.flatMap((key) => definitions[key].values(u)).map(csvCell).join(","));
+      const blob = new Blob([[headers, ...rows].join("\n")], { type: "text/csv;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -2343,6 +2504,60 @@ export function RoleAccessSettings({
     saveManagedRoles(nextRoles);
   };
 
+  const importRecords = async () => {
+    if (!importFile || importBusy) return;
+    setImportBusy(true);
+    try {
+      if (importFile.size > 10 * 1024 * 1024) throw new Error("File exceeds 10 MB.");
+      const data = parseTransferCsv(await importFile.text());
+      if (data.length < 2) throw new Error("The CSV must contain a header and at least one record.");
+      const headers = data[0].map((h) => h.trim().toLowerCase());
+      if (new Set(headers).size !== headers.length) throw new Error("Duplicate CSV column names are not allowed.");
+      const required = activeTab === "roles" ? ["name"] : ["name", "mobile"];
+      if (required.some((name) => !headers.includes(name))) throw new Error(`Required columns: ${required.join(", ")}.`);
+      const read = (row: string[], key: string) => (row[headers.indexOf(key)] ?? "").trim();
+      let added = 0; let updated = 0; let skipped = 0;
+      const now = new Date().toISOString();
+      if (activeTab === "roles") {
+        const next = [...roles];
+        data.slice(1).forEach((row, index) => {
+          const name = read(row, "name"); const id = read(row, "role id"); const status = read(row, "status") || "Active";
+          if (!name || !["Active", "Inactive"].includes(status)) throw new Error(`Row ${index + 2}: provide a name and status Active or Inactive.`);
+          const match = next.findIndex((r) => (id && r.id.toLowerCase() === id.toLowerCase()) || r.name.toLowerCase() === name.toLowerCase());
+          if (match >= 0) {
+            if (importDuplicateMode === "skip") { skipped++; return; }
+            if (next[match].system) throw new Error(`Row ${index + 2}: built-in roles cannot be updated by import.`);
+            next[match] = { ...next[match], name, description: read(row, "description"), status: status as ManagedRoleStatus, updatedAt: now }; updated++;
+          } else {
+            next.push({ id: createRoleId(), name, description: read(row, "description"), assignmentLevels: [], permissions: [], administrativePermissions: [], status: status as ManagedRoleStatus, system: false, assignedUsers: 0, createdAt: now, updatedAt: now }); added++;
+          }
+        });
+        window.localStorage.setItem(managedRoleStorageKey, JSON.stringify(next));
+        setRoles(next);
+      } else {
+        const next = [...usersList];
+        data.slice(1).forEach((row, index) => {
+          const name = read(row, "name"); const mobile = read(row, "mobile"); const id = read(row, "user id"); const status = read(row, "status") || "Active";
+          if (!name || !/^\d{10}$/.test(mobile) || !["Active", "Inactive"].includes(status)) throw new Error(`Row ${index + 2}: provide a name, 10-digit mobile and status Active or Inactive.`);
+          if (["rajeev chandrasekhar", "muraleedharan", "suresh gopi"].some((excluded) => name.toLowerCase().includes(excluded))) throw new Error(`Row ${index + 2}: this name cannot be stored in the desktop user list.`);
+          const match = next.findIndex((u) => (id && u.id.toLowerCase() === id.toLowerCase()) || u.mobile === mobile);
+          const district = read(row, "district"); const area = read(row, "local body"); const designation = read(row, "designation");
+          if (match >= 0) {
+            if (importDuplicateMode === "skip") { skipped++; return; }
+            next[match] = { ...next[match], name, nameMl: name, mobile, designationEn: designation, districtNameEn: district, constituencyEn: area, status: status as ManagedUser["status"] }; updated++;
+          } else {
+            next.push({ id: crypto.randomUUID(), name, nameMl: name, category: "bjp_member", categoryLabelEn: "BJP Member", categoryLabelMl: "ബി.ജെ.പി അംഗം", designationEn: designation, designationMl: designation, mobile, email: "", districtId: "", districtNameEn: district, districtNameMl: district, constituencyEn: area, constituencyMl: area, status: status as ManagedUser["status"], joinedDate: now.slice(0, 10), assignedRole: "Unassigned" }); added++;
+          }
+        });
+        window.localStorage.setItem(MANAGED_USERS_KEY, JSON.stringify(next));
+        setUsersList(next);
+      }
+      setTransferDialog(null); setImportFile(null);
+      toast.success(`Import complete: ${added} added, ${updated} updated, ${skipped} skipped.`);
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Unable to import the file."); }
+    finally { setImportBusy(false); }
+  };
+
   const levelLabel = (level: AssignmentLevel) => {
     const option = assignmentLevels.find((item) => item.id === level);
     return option ? (lang === "ml" ? option.ml : option.en) : level;
@@ -2536,8 +2751,64 @@ export function RoleAccessSettings({
 
   return (
     <div className="space-y-4 [font-family:'Instrument_Sans',sans-serif]">
-      <div className={cn("overflow-hidden rounded-2xl border border-border bg-card shadow-xs", (activeTab === "roles" || activeTab === "users") && "md:space-y-4 md:overflow-visible md:rounded-none md:border-0 md:bg-transparent md:shadow-none", defaultTab === "users" && activeTab === "users" && "md:space-y-3")}>
-        <div className={cn("flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/80 px-4 py-2.5 sm:px-5", (activeTab === "roles" || activeTab === "users") && "md:rounded-2xl md:border md:bg-card md:px-4 md:py-3 md:shadow-[0_4px_14px_rgba(15,23,42,0.1)] dark:md:shadow-[0_4px_16px_rgba(0,0,0,0.25)]", defaultTab === "users" && activeTab === "users" && "md:rounded-none md:border-0 md:bg-transparent md:px-0 md:py-0 md:shadow-none dark:md:shadow-none")}>
+      <Dialog open={transferDialog !== null} onOpenChange={(open) => { if (!open) setTransferDialog(null); }}>
+        <DialogContent className="bg-white text-slate-900 dark:bg-white dark:text-slate-900 [&>button]:rounded-full [&>button]:bg-slate-200 [&>button]:p-2 [&>button]:text-slate-700 [&>button]:opacity-100 [&>button]:hover:bg-slate-300">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base font-bold">{transferDialog === "export" ? <Download className="h-4 w-4 text-orange-500" /> : <Upload className="h-4 w-4 text-orange-500" />}{transferDialog === "export" ? tr("Export", "എക്സ്പോർട്ട്") : tr("Import", "ഇമ്പോർട്ട്")} {activeTab === "roles" ? tr("Roles", "റോളുകൾ") : tr("Users", "ഉപയോക്താക്കൾ")}</DialogTitle>
+            <DialogDescription className={cn("text-slate-600", transferDialog === "export" && activeTab === "users" && "sr-only")}>
+              {transferDialog === "export" ? tr("Download records as a CSV file.", "രേഖകൾ CSV ഫയലായി ഡൗൺലോഡ് ചെയ്യുക.") : tr("Upload a CSV file to import records. New roles have no permissions and new users are unassigned.", "രേഖകൾ ഇമ്പോർട്ട് ചെയ്യാൻ CSV ഫയൽ അപ്‌ലോഡ് ചെയ്യുക. പുതിയ റോളുകൾക്ക് അനുമതികൾ ഉണ്ടാകില്ല; പുതിയ ഉപയോക്താക്കൾക്ക് റോൾ നൽകിയിട്ടുണ്ടാകില്ല.")}
+            </DialogDescription>
+          </DialogHeader>
+          {transferDialog === "export" && activeTab === "roles" && (
+            <fieldset className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+              <legend className="sr-only">{tr("Export Scope", "എക്സ്പോർട്ട് പരിധി")}</legend>
+              <span className="font-semibold">{tr("Export Scope", "എക്സ്പോർട്ട് പരിധി")}</span>
+              <label className="inline-flex items-center gap-2"><input type="radio" name="export-scope" checked={exportScope === "all"} onChange={() => setExportScope("all")} />{tr("All", "എല്ലാം")}</label>
+              <label className="inline-flex items-center gap-2"><input type="radio" name="export-scope" checked={exportScope === "selected"} onChange={() => setExportScope("selected")} disabled={(activeTab === "roles" ? selectedTableRoleIds : selectedTableUserIds).length === 0} />{tr("Selected", "തിരഞ്ഞെടുത്തവ")}</label>
+            </fieldset>
+          )}
+          {transferDialog === "export" && activeTab === "users" && (
+            <div className="space-y-4 py-1 text-xs">
+              <div><p className="mb-1.5 font-semibold">{tr("Export Scope", "എക്സ്പോർട്ട് പരിധി")}</p>
+                <div className={cn("grid gap-2", selectedTableUserIds.length ? "grid-cols-3" : "grid-cols-2")}>
+                  {([{ id: "filtered", label: tr("Current Filtered", "ഫിൽട്ടർ ചെയ്തവ"), count: filteredUsers.length }, { id: "all", label: tr("All Users", "എല്ലാ ഉപയോക്താക്കളും"), count: usersList.length }, ...(selectedTableUserIds.length ? [{ id: "selected", label: tr("Selected", "തിരഞ്ഞെടുത്തവ"), count: selectedTableUserIds.length }] : [])]).map((option) => <button key={option.id} type="button" onClick={() => setExportScope(option.id as "filtered" | "all" | "selected")} className={cn("flex items-center justify-between gap-2 rounded-lg border px-3 py-2 font-semibold", exportScope === option.id ? "border-orange-500 bg-orange-50 text-orange-700" : "border-slate-200 bg-white text-slate-900")}>{option.label}<span>{option.count}</span></button>)}
+                </div>
+              </div>
+              <div><p className="mb-1.5 font-semibold">{tr("File Format", "ഫയൽ ഫോർമാറ്റ്")}</p><div className="grid grid-cols-3 gap-2"><button type="button" className="rounded-lg border border-orange-500 bg-orange-50 px-3 py-2 font-semibold text-orange-700">CSV (.csv)</button><button type="button" disabled title="Excel export is not available" className="rounded-lg border border-slate-200 px-3 py-2 text-slate-400">Excel (.xlsx)</button><button type="button" disabled title="PDF export is not available" className="rounded-lg border border-slate-200 px-3 py-2 text-slate-400">PDF (.pdf)</button></div></div>
+              <div><p className="mb-1.5 font-semibold">{tr("Columns", "കോളങ്ങൾ")}</p><div className="grid grid-cols-2 gap-2">{(["visible", "all"] as const).map((mode) => <button key={mode} type="button" onClick={() => setExportColumnsMode(mode)} className={cn("rounded-lg border px-3 py-2 text-left font-semibold", exportColumnsMode === mode ? "border-orange-500 bg-orange-50 text-orange-700" : "border-slate-200 bg-white text-slate-900")}>{mode === "visible" ? tr("Visible Columns Only", "ദൃശ്യമായ കോളങ്ങൾ മാത്രം") : tr("All Columns", "എല്ലാ കോളങ്ങളും")}</button>)}</div></div>
+            </div>
+          )}
+          {transferDialog === "import" && (
+            <div className="space-y-3 text-xs">
+              <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center hover:border-orange-400">
+                <Upload className="h-5 w-5 text-orange-500" />
+                <span className="font-bold">{importFile ? importFile.name : tr("Click to choose a file", "ഫയൽ തിരഞ്ഞെടുക്കാൻ ക്ലിക്ക് ചെയ്യുക")}</span>
+                <span className="text-slate-500">CSV (Max 10 MB)</span>
+                <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => setImportFile(e.target.files?.[0] ?? null)} />
+              </label>
+              <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+                <span>{tr("Need the column format?", "കോളം ഫോർമാറ്റ് ആവശ്യമുണ്ടോ?")}</span>
+                <button type="button" className="font-bold text-orange-600 hover:underline" onClick={() => {
+                  const csv = activeTab === "roles" ? "Role ID,Name,Description,Status\n,Example Role,Example description,Active\n" : "User ID,Name,Designation,Local Body,District,Mobile,Status\n,Example User,Member,Example Area,Example District,9876543210,Active\n";
+                  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+                  const link = document.createElement("a"); link.href = url; link.download = `${activeTab}_import_template.csv`; link.click(); URL.revokeObjectURL(url);
+                }}>{tr("Download CSV Template", "CSV ടെംപ്ലേറ്റ് ഡൗൺലോഡ് ചെയ്യുക")}</button>
+              </div>
+              <div><p className="mb-1.5 font-semibold">{tr("Duplicate Handling", "ഡ്യൂപ്ലിക്കേറ്റ് രേഖകൾ")}</p>
+                <div className="grid grid-cols-2 gap-2">{(["skip", "update"] as const).map((mode) => <button key={mode} type="button" onClick={() => setImportDuplicateMode(mode)} className={cn("rounded-lg border px-3 py-2 text-left font-semibold", importDuplicateMode === mode ? "border-orange-500 bg-orange-50 text-orange-700" : "border-slate-200 bg-white text-slate-700")}>{mode === "skip" ? tr("Skip Duplicates", "ഡ്യൂപ്ലിക്കേറ്റുകൾ ഒഴിവാക്കുക") : tr("Update Existing", "നിലവിലുള്ളവ അപ്‌ഡേറ്റ് ചെയ്യുക")}</button>)}</div>
+                <p className="mt-2 text-slate-500">{tr("Duplicates match by ID or", "ഡ്യൂപ്ലിക്കേറ്റുകൾ ID അല്ലെങ്കിൽ")} {activeTab === "roles" ? tr("role name.", "റോളിന്റെ പേര് പ്രകാരം കണ്ടെത്തുന്നു.") : tr("mobile number. Existing user roles are preserved.", "മൊബൈൽ നമ്പർ പ്രകാരം കണ്ടെത്തുന്നു. നിലവിലുള്ള റോളുകൾ നിലനിർത്തും.")}</p>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setTransferDialog(null)}>{tr("Cancel", "റദ്ദാക്കുക")}</Button>
+            {transferDialog === "export" && <Button type="button" onClick={() => { handleExportData(); setTransferDialog(null); }}>{tr("Export", "എക്സ്പോർട്ട്")}</Button>}
+            {transferDialog === "import" && <Button type="button" disabled={!importFile || importBusy} onClick={importRecords}><Upload className="mr-1.5 h-4 w-4" />{tr("Import", "ഇമ്പോർട്ട്")}</Button>}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <div className={cn("overflow-hidden rounded-2xl border border-border bg-card shadow-xs", (activeTab === "roles" || activeTab === "users") && "md:space-y-2 md:overflow-visible md:rounded-none md:border-0 md:bg-transparent md:shadow-none")}>
+        <div className={cn("flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/80 px-4 py-2 sm:px-5", (activeTab === "roles" || activeTab === "users") && "md:rounded-none md:border-0 md:bg-transparent md:px-0 md:py-0 md:shadow-none dark:md:shadow-none")}>
           {activeTab === "location" ? (
             <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
               <h2 className="text-sm font-extrabold text-foreground px-1">
@@ -2628,30 +2899,32 @@ export function RoleAccessSettings({
               )}
             </div>
           ) : (
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="inline-flex items-center gap-1 rounded-xl border border-border/80 bg-muted/20 p-1 shadow-2xs">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <div className="inline-flex items-center gap-1 rounded-lg border border-border/80 bg-white dark:bg-card p-0.5 shadow-2xs">
                 <button
                   type="button"
                   onClick={() => setActiveTab("roles")}
                   className={cn(
-                    "rounded-lg px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer",
+                    "inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer",
                     activeTab === "roles"
-                      ? "bg-primary/10 text-primary font-extrabold shadow-2xs"
-                      : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                      ? "border-orange-300 dark:border-orange-400 bg-[#FF6900] text-white font-extrabold shadow-2xs"
+                      : "border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground",
                   )}
                 >
+                  <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                   {tr(`Roles (${pageRoles.length})`, `റോളുകൾ (${pageRoles.length})`)}
                 </button>
                 <button
                   type="button"
                   onClick={() => setActiveTab("users")}
                   className={cn(
-                    "rounded-lg px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer",
+                    "inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer",
                     activeTab === "users"
-                      ? "bg-primary/10 text-primary font-extrabold shadow-2xs"
-                      : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                      ? "border-orange-300 dark:border-orange-400 bg-[#FF6900] text-white font-extrabold shadow-2xs"
+                      : "border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground",
                   )}
                 >
+                  <Users className="h-4 w-4" aria-hidden="true" />
                   {tr(`Users (${usersList.length})`, `ഉപയോക്താക്കൾ (${usersList.length})`)}
                 </button>
               </div>
@@ -2749,7 +3022,7 @@ export function RoleAccessSettings({
               )}
             </div>
           )}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {activeTab === "designations" && (
               <select
                 value={selectedOrgLevelFilter}
@@ -2772,22 +3045,42 @@ export function RoleAccessSettings({
               onClick={() => setIsManageColumnsOpen(true)}
               title={tr("Column Settings", "കോളം സെറ്റിംഗ്സ്")}
               aria-label={tr("Column Settings", "കോളം സെറ്റിംഗ്സ്")}
-              className={cn("inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition-colors hover:border-primary/30 hover:bg-muted hover:text-foreground cursor-pointer shrink-0", defaultTab === "users" && activeTab === "users" && "md:bg-white dark:md:bg-slate-800")}
+              className={cn("inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:border-[#FF6900]/30 hover:bg-muted hover:text-foreground cursor-pointer shrink-0", (activeTab === "roles" || activeTab === "users") && "md:bg-white dark:md:bg-slate-800")}
             >
               <Columns3 className="h-4 w-4" />
             </button>
 
+            {activeTab === "users" && desktopSortEnabled && (
+              <Popover open={userSortOpen} onOpenChange={(open) => { if (open) { setDraftUserSortBy(userSortBy); setDraftUserSortOrder(userSortOrder); } setUserSortOpen(open); }}>
+                <PopoverTrigger asChild>
+                  <button type="button" className={cn("inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-semibold transition-colors cursor-pointer shrink-0", userSortBy !== "name" || userSortOrder !== "asc" ? "border-primary bg-primary/10 text-primary" : "border-border bg-white dark:bg-slate-800 text-foreground hover:bg-muted")}>
+                    <ArrowUpDown className="h-3.5 w-3.5" /><span>{tr("Sort", "ക്രമീകരിക്കുക")}</span>{(userSortBy !== "name" || userSortOrder !== "asc") && <span className="h-1.5 w-1.5 rounded-full bg-primary" />}
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent align="end" sideOffset={6} className="w-72 rounded-xl border border-border bg-white dark:bg-slate-900 p-4 shadow-xl z-50 space-y-3.5 font-sans">
+                  <div className="flex items-center justify-between border-b border-border/60 pb-2.5"><div className="flex items-center gap-2"><ArrowUpDown className="h-4 w-4 text-primary" /><span className="text-xs font-bold">{tr("Sort Users", "ഉപയോക്താക്കളെ ക്രമീകരിക്കുക")}</span></div><button type="button" onClick={() => setUserSortOpen(false)} className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-300" aria-label={tr("Close sort popup", "ക്രമീകരണ വിൻഡോ അടയ്ക്കുക")}><X className="h-3.5 w-3.5" /></button></div>
+                  <div className="space-y-3 text-xs">
+                    <div><label htmlFor="users-sort-by" className="block font-semibold mb-1">{tr("Sort By", "ക്രമീകരിക്കേണ്ട ഫീൽഡ്")}</label><select id="users-sort-by" value={draftUserSortBy} onChange={(e) => { const key = e.target.value as UserSortKey; setDraftUserSortBy(key); setDraftUserSortOrder(defaultUserSortOrder(key)); }} className="w-full h-9 px-2.5 rounded-lg border border-border bg-white dark:bg-slate-800 font-semibold text-foreground">{USER_SORT_OPTIONS.map((option) => <option key={option.key} value={option.key}>{tr(option.en, option.ml)}</option>)}</select></div>
+                    <div><label htmlFor="users-sort-order" className="block font-semibold mb-1">{tr("Sort Order", "ക്രമം")}</label><select id="users-sort-order" value={draftUserSortOrder} onChange={(e) => setDraftUserSortOrder(e.target.value as UserSortOrder)} className="w-full h-9 px-2.5 rounded-lg border border-border bg-white dark:bg-slate-800 font-semibold text-foreground">
+                      <option value="asc">{draftUserSortBy === "orgLevel" ? tr("Highest to Lowest", "ഉയർന്നതിൽ നിന്ന് താഴേക്ക്") : draftUserSortBy === "ward" ? tr("Low to High", "കുറഞ്ഞതിൽ നിന്ന് കൂടിയതിലേക്ക്") : draftUserSortBy === "status" ? tr("Active First", "സജീവമായവ ആദ്യം") : draftUserSortBy === "assignment" ? tr("Assigned First", "നിയോഗിച്ചവ ആദ്യം") : draftUserSortBy === "createdAt" ? tr("Oldest First", "പഴയവ ആദ്യം") : draftUserSortBy === "updatedAt" ? tr("Oldest Updated", "പഴയ പുതുക്കലുകൾ ആദ്യം") : tr("A to Z", "അ മുതൽ ഹ വരെ")}</option>
+                      <option value="desc">{draftUserSortBy === "orgLevel" ? tr("Lowest to Highest", "താഴ്ന്നതിൽ നിന്ന് മുകളിലേക്ക്") : draftUserSortBy === "ward" ? tr("High to Low", "കൂടിയതിൽ നിന്ന് കുറഞ്ഞതിലേക്ക്") : draftUserSortBy === "status" ? tr("Inactive First", "നിഷ്ക്രിയമായവ ആദ്യം") : draftUserSortBy === "assignment" ? tr("Unassigned First", "നിയോഗിക്കാത്തവ ആദ്യം") : draftUserSortBy === "createdAt" ? tr("Newest First", "പുതിയവ ആദ്യം") : draftUserSortBy === "updatedAt" ? tr("Recently Updated", "അടുത്തിടെ പുതുക്കിയവ") : tr("Z to A", "ഹ മുതൽ അ വരെ")}</option>
+                    </select></div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/60"><Button type="button" variant="outline" size="sm" onClick={() => { setUserSortBy("name"); setUserSortOrder("asc"); setUserPage(1); setUserSortOpen(false); }} className="h-8 px-3 text-xs font-semibold bg-white dark:bg-slate-900">{tr("Reset", "റീസെറ്റ്")}</Button><Button type="button" size="sm" onClick={() => { setUserSortBy(draftUserSortBy); setUserSortOrder(draftUserSortOrder); setUserPage(1); setUserSortOpen(false); }} className="h-8 px-4 text-xs font-bold">{tr("Apply Sorting", "പ്രയോഗിക്കുക")}</Button></div>
+                </PopoverContent>
+              </Popover>
+            )}
             {activeTab === "users" && (
               <>
                 <button
                   type="button"
                   onClick={() => setIsUserFilterSheetOpen(true)}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
-                    defaultTab === "users" && "md:bg-white dark:md:bg-slate-800",
+                    "inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-semibold transition-colors cursor-pointer",
                     activeFilterCount > 0
-                      ? "border-primary bg-primary/10 text-primary font-bold"
+                      ? "border-[#FF6900] bg-[#FF6900]/10 text-[#FF6900] font-bold"
                       : "border-border bg-background text-foreground hover:bg-muted",
+                    "md:bg-white dark:md:bg-slate-800",
                   )}
                 >
                   <Filter className="h-3.5 w-3.5 text-muted-foreground" />
@@ -2901,7 +3194,7 @@ export function RoleAccessSettings({
                       <FilterDropdownSelector
                         title={tr("Roles", "റോളുകൾ")}
                         placeholder={tr("Select Roles", "റോളുകൾ തിരഞ്ഞെടുക്കുക")}
-                        options={DESKTOP_ROLES}
+                        options={["Admin", ...DESKTOP_ROLES]}
                         selectedValues={selectedRoles}
                         onChange={setSelectedRoles}
                         tr={tr}
@@ -2978,7 +3271,7 @@ export function RoleAccessSettings({
                 <Link
                   to="/admin/settings/new-role"
                   search={{ editRoleId: undefined }}
-                  className="h-8 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 px-3.5 text-xs font-bold shadow-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                  className="h-8 rounded-md bg-[#FF6900] text-white hover:bg-[#FF6900]/90 px-2.5 text-xs font-bold shadow-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0"
                 >
                   <Plus className="h-4 w-4" />
                   <span>{tr("Create New Role", "പുതിയ റോൾ സൃഷ്ടിക്കുക")}</span>
@@ -2990,17 +3283,17 @@ export function RoleAccessSettings({
                       type="button"
                       title={tr("More Actions", "കൂടുതൽ പ്രവർത്തനങ്ങൾ")}
                       aria-label={tr("More Actions", "കൂടുതൽ പ്രവർത്തനങ്ങൾ")}
-                      className={cn("inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition-colors hover:border-primary/30 hover:bg-muted hover:text-foreground cursor-pointer shrink-0", defaultTab === "users" && "md:bg-white dark:md:bg-slate-800")}
+                      className={cn("inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition-colors hover:border-primary/30 hover:bg-muted hover:text-foreground cursor-pointer shrink-0", (activeTab === "roles" || activeTab === "users") && "md:bg-white dark:md:bg-slate-800")}
                     >
                       <MoreVertical className="h-4 w-4" />
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-40 text-xs font-semibold">
-                    <DropdownMenuItem onClick={handleExportData} className="gap-2 cursor-pointer">
+                    <DropdownMenuItem onClick={() => { setExportScope("all"); setTransferDialog("export"); }} className="gap-2 cursor-pointer">
                       <Download className="h-3.5 w-3.5 text-muted-foreground" />
                       <span>{tr("Export", "എക്സ്പോർട്ട്")}</span>
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={handleImportData} className="gap-2 cursor-pointer">
+                    <DropdownMenuItem onClick={() => setTransferDialog("import")} className="gap-2 cursor-pointer">
                       <Upload className="h-3.5 w-3.5 text-muted-foreground" />
                       <span>{tr("Import", "ഇമ്പോർട്ട്")}</span>
                     </DropdownMenuItem>
@@ -3012,7 +3305,7 @@ export function RoleAccessSettings({
                 <button
                   type="button"
                   onClick={openCreateUser}
-                  className="h-8 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 px-3.5 text-xs font-bold shadow-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                  className="h-8 rounded-md bg-[#FF6900] text-white hover:bg-[#FF6900]/90 px-2.5 text-xs font-bold shadow-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0"
                 >
                   <Plus className="h-4 w-4" />
                   <span>{tr("Create User", "ഉപയോക്താവിനെ ചേർക്കുക")}</span>
@@ -3024,17 +3317,17 @@ export function RoleAccessSettings({
                       type="button"
                       title={tr("More Actions", "കൂടുതൽ പ്രവർത്തനങ്ങൾ")}
                       aria-label={tr("More Actions", "കൂടുതൽ പ്രവർത്തനങ്ങൾ")}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition-colors hover:border-primary/30 hover:bg-muted hover:text-foreground cursor-pointer shrink-0"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-background md:bg-white dark:md:bg-slate-800 text-muted-foreground transition-colors hover:border-primary/30 hover:bg-muted hover:text-foreground cursor-pointer shrink-0"
                     >
                       <MoreVertical className="h-4 w-4" />
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-40 text-xs font-semibold">
-                    <DropdownMenuItem onClick={handleExportData} className="gap-2 cursor-pointer">
+                    <DropdownMenuItem onClick={() => { setExportScope("filtered"); setExportColumnsMode("visible"); setTransferDialog("export"); }} className="gap-2 cursor-pointer">
                       <Download className="h-3.5 w-3.5 text-muted-foreground" />
                       <span>{tr("Export", "എക്സ്പോർട്ട്")}</span>
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={handleImportData} className="gap-2 cursor-pointer">
+                    <DropdownMenuItem onClick={() => setTransferDialog("import")} className="gap-2 cursor-pointer">
                       <Upload className="h-3.5 w-3.5 text-muted-foreground" />
                       <span>{tr("Import", "ഇമ്പോർട്ട്")}</span>
                     </DropdownMenuItem>
@@ -3758,8 +4051,8 @@ export function RoleAccessSettings({
         </div>
       )
     ) : activeTab === "roles" ? (
-          <div className="space-y-0 md:space-y-4">
-            <div className="overflow-x-auto desktop-hide-scrollbar md:rounded-2xl md:border md:border-border md:bg-card md:shadow-[0_4px_14px_rgba(15,23,42,0.1)] dark:md:shadow-[0_4px_16px_rgba(0,0,0,0.25)]">
+          <div className="rounded-xl border border-border bg-card overflow-hidden md:rounded-2xl md:shadow-[0_4px_14px_rgba(15,23,42,0.1)] dark:md:shadow-[0_4px_16px_rgba(0,0,0,0.25)]">
+            <div className="overflow-x-auto desktop-hide-scrollbar">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50/70 dark:bg-slate-900/70 font-bold text-muted-foreground border-b border-border">
                 <tr>
@@ -3834,7 +4127,7 @@ export function RoleAccessSettings({
                           );
                         case "users":
                           return (
-                            <td key="users" className="whitespace-nowrap p-3 text-right font-mono text-foreground">
+                            <td key="users" className="whitespace-nowrap p-3 text-right font-sans tabular-nums text-foreground">
                               {role.assignedUsers.toLocaleString("en-IN")}
                             </td>
                           );
@@ -3864,7 +4157,7 @@ export function RoleAccessSettings({
                                     <button
                                       type="button"
                                       aria-label={tr("More actions", "കൂടുതൽ നടപടികൾ")}
-                                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-primary cursor-pointer"
+                                      className="h-7 w-7 inline-flex items-center justify-center rounded-full border border-orange-200/70 dark:border-slate-700 bg-orange-50/50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 hover:text-foreground hover:bg-orange-100/70 dark:hover:bg-slate-700 transition-colors cursor-pointer"
                                     >
                                       <MoreVertical className="h-4 w-4" />
                                     </button>
@@ -3916,7 +4209,7 @@ export function RoleAccessSettings({
 
           {/* Roles Pagination Footer */}
           {displayedRoles.length > 0 && (
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-border p-3 text-xs text-muted-foreground font-semibold bg-muted/20 md:rounded-xl md:border md:bg-card md:px-4 md:py-3 md:shadow-xs">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-border/60 px-4 py-3 text-xs text-muted-foreground font-semibold bg-muted/10">
               <div>
                 {lang === "ml"
                   ? `${displayedRoles.length} റോളുകളിൽ ${Math.min((rolePage - 1) * 12 + 1, displayedRoles.length)} മുതൽ ${Math.min(rolePage * 12, displayedRoles.length)} വരെ കാണിക്കുന്നു`
@@ -3928,7 +4221,7 @@ export function RoleAccessSettings({
                   type="button"
                   disabled={rolePage === 1}
                   onClick={() => setRolePage((p) => Math.max(1, p - 1))}
-                  className="rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-bold text-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  className="rounded-md border border-border bg-background px-3 py-1.5 text-xs font-bold text-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   {lang === "ml" ? "മുൻപത്തെ" : "Previous"}
                 </button>
@@ -3944,9 +4237,9 @@ export function RoleAccessSettings({
                         key={`role-page-${page}`}
                         type="button"
                         onClick={() => setRolePage(Number(page))}
-                        className={`h-7 w-7 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        className={`h-7 w-7 rounded-md text-xs font-bold transition-all cursor-pointer ${
                           rolePage === page
-                            ? "bg-primary text-primary-foreground shadow-xs"
+                            ? "bg-[#FF6900] text-white shadow-xs"
                             : "border border-border bg-background text-foreground hover:bg-muted"
                         }`}
                       >
@@ -3960,7 +4253,7 @@ export function RoleAccessSettings({
                   type="button"
                   disabled={rolePage === totalRolePages}
                   onClick={() => setRolePage((p) => Math.min(totalRolePages, p + 1))}
-                  className="rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-bold text-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  className="rounded-md border border-border bg-background px-3 py-1.5 text-xs font-bold text-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   {lang === "ml" ? "അടുത്തത്" : "Next"}
                 </button>
@@ -3969,9 +4262,9 @@ export function RoleAccessSettings({
           )}
           </div>
         ) : activeTab === "users" ? (
-          <div className="space-y-0 md:space-y-4">
-            <div className="overflow-x-auto desktop-hide-scrollbar md:rounded-2xl md:border md:border-border md:bg-card md:shadow-[0_4px_14px_rgba(15,23,42,0.1)] dark:md:shadow-[0_4px_16px_rgba(0,0,0,0.25)]">
-            <table className="w-full text-left text-xs">
+          <div className="rounded-xl border border-border bg-card overflow-hidden md:rounded-2xl md:shadow-[0_4px_14px_rgba(15,23,42,0.1)] dark:md:shadow-[0_4px_16px_rgba(0,0,0,0.25)]">
+            <div className="overflow-x-auto">
+            <table className="w-full min-w-max text-left text-xs">
               <thead className="bg-slate-50/70 dark:bg-slate-900/70 font-bold text-muted-foreground border-b border-border">
                 <tr>
                   <th className="p-3 w-10">
@@ -3984,12 +4277,14 @@ export function RoleAccessSettings({
                     if (!visibleColumns[colKey]) return null;
                     const meta = USER_COLUMNS_META.find((c) => c.key === colKey);
                     if (!meta) return null;
+                    const sortKey: UserSortKey | undefined = desktopSortEnabled ? ({ user: "name", role: "role", region: "region", orgDistrict: "orgDistrict", mandalam: "mandalam", area: "area", localBody: "localBody", ward: "ward", status: "status" } as Partial<Record<UserColumn, UserSortKey>>)[colKey] : undefined;
                     return (
                       <th
                         key={colKey}
                         className={`p-3 ${colKey === "actions" ? "text-right" : ""}`}
+                        aria-sort={sortKey && sortKey === userSortBy ? (userSortOrder === "asc" ? "ascending" : "descending") : undefined}
                       >
-                        {tr(meta.en.toUpperCase(), meta.ml)}
+                        {sortKey ? <button type="button" className="inline-flex items-center gap-1 hover:text-foreground" onClick={() => { setUserSortBy(sortKey); setUserSortOrder(userSortBy === sortKey ? (userSortOrder === "asc" ? "desc" : "asc") : defaultUserSortOrder(sortKey)); setUserPage(1); }}>{tr(meta.en.toUpperCase(), meta.ml)}<ArrowUpDown className={cn("h-3 w-3", userSortBy === sortKey && "text-primary")} /></button> : tr(meta.en.toUpperCase(), meta.ml)}
                       </th>
                     );
                   })}
@@ -4032,11 +4327,11 @@ export function RoleAccessSettings({
                                   className="h-8 w-8 rounded-full object-cover shrink-0 border border-border/40 group-hover:border-primary/50 transition-colors"
                                 />
                                 <div className="min-w-0">
-                                  <p className="font-bold text-foreground truncate group-hover:text-primary transition-colors">
+                                  <p className="font-bold text-foreground whitespace-normal break-words group-hover:text-primary transition-colors">
                                     {lang === "ml" ? user.nameMl || user.name : user.name}
                                   </p>
-                                  <p className="text-[11px] text-muted-foreground truncate">
-                                    {lang === "ml" ? user.designationMl : user.designationEn}
+                                  <p className="text-[11px] text-muted-foreground whitespace-normal break-words">
+                                    {userListDesignation(user, lang)}
                                   </p>
                                 </div>
                               </div>
@@ -4052,27 +4347,24 @@ export function RoleAccessSettings({
                                 </span>
                               ) : (
                                 <span className="text-foreground font-semibold text-xs px-2">
-                                  _
+                                  <span aria-label={tr("Unassigned", "റോൾ നൽകിയിട്ടില്ല")}>__</span>
                                 </span>
                               )}
                             </td>
                           );
-                        case "localBody":
-                          return (
-                            <td key="localBody" className="p-3 text-foreground whitespace-nowrap font-medium">
-                              {getUserArea(user)}
-                            </td>
-                          );
                         case "orgDistrict":
-                          return (
-                            <td key="orgDistrict" className="p-3 text-muted-foreground whitespace-nowrap">
-                              {getUserOrgDistrict(user)}
-                            </td>
-                          );
+                        case "region":
+                        case "mandalam":
+                        case "area":
+                        case "localBody":
+                        case "ward": {
+                          const value = userListLocation(user, colKey, lang);
+                          return <td key={colKey} className="p-3 text-muted-foreground"><span className="block max-w-[220px] whitespace-normal break-words" title={value || tr("Not available", "ലഭ്യമല്ല")}>{value || "—"}</span></td>;
+                        }
                         case "contact":
                           return (
                             <td key="contact" className="p-3 text-muted-foreground whitespace-nowrap">
-                              <p className="font-mono text-foreground">{user.mobile}</p>
+                              <p className="font-sans tabular-nums text-foreground">{user.mobile}</p>
                             </td>
                           );
                         case "status":
@@ -4101,7 +4393,7 @@ export function RoleAccessSettings({
                                     <button
                                       type="button"
                                       aria-label={tr("More actions", "കൂടുതൽ നടപടികൾ")}
-                                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-primary cursor-pointer"
+                                      className="h-7 w-7 inline-flex items-center justify-center rounded-full border border-orange-200/70 dark:border-slate-700 bg-orange-50/50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 hover:text-foreground hover:bg-orange-100/70 dark:hover:bg-slate-700 transition-colors cursor-pointer"
                                     >
                                       <MoreVertical className="h-4 w-4" />
                                     </button>
@@ -4172,7 +4464,7 @@ export function RoleAccessSettings({
 
           {/* Users Pagination Footer */}
           {filteredUsers.length > 0 && (
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-border p-3 text-xs text-muted-foreground font-semibold bg-muted/20 md:rounded-xl md:border md:bg-card md:px-4 md:py-3 md:shadow-xs">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-border/60 px-4 py-3 text-xs text-muted-foreground font-semibold bg-muted/10">
               <div>
                 {lang === "ml"
                   ? `${filteredUsers.length} ഉപയോക്താക്കളിൽ ${Math.min((userPage - 1) * 12 + 1, filteredUsers.length)} മുതൽ ${Math.min(userPage * 12, filteredUsers.length)} വരെ കാണിക്കുന്നു`
@@ -4184,7 +4476,7 @@ export function RoleAccessSettings({
                   type="button"
                   disabled={userPage === 1}
                   onClick={() => setUserPage((p) => Math.max(1, p - 1))}
-                  className="rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-bold text-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  className="rounded-md border border-border bg-background px-3 py-1.5 text-xs font-bold text-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   {lang === "ml" ? "മുൻപത്തെ" : "Previous"}
                 </button>
@@ -4200,9 +4492,9 @@ export function RoleAccessSettings({
                         key={`user-page-${page}`}
                         type="button"
                         onClick={() => setUserPage(Number(page))}
-                        className={`h-7 w-7 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        className={`h-7 w-7 rounded-md text-xs font-bold transition-all cursor-pointer ${
                           userPage === page
-                            ? "bg-primary text-primary-foreground shadow-xs"
+                            ? "bg-[#FF6900] text-white shadow-xs"
                             : "border border-border bg-background text-foreground hover:bg-muted"
                         }`}
                       >
@@ -4216,7 +4508,7 @@ export function RoleAccessSettings({
                   type="button"
                   disabled={userPage === totalUserPages}
                   onClick={() => setUserPage((p) => Math.min(totalUserPages, p + 1))}
-                  className="rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-bold text-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  className="rounded-md border border-border bg-background px-3 py-1.5 text-xs font-bold text-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   {lang === "ml" ? "അടുത്തത്" : "Next"}
                 </button>
@@ -5424,7 +5716,7 @@ export function RoleAccessSettings({
               <div className="divide-y divide-border/60 rounded-xl border border-border bg-muted/20 p-3 space-y-2">
                 <div className="flex justify-between py-1">
                   <span className="text-muted-foreground">{tr("Mobile", "മൊബൈൽ")}</span>
-                  <span className="font-bold font-mono">{viewingUser.mobile}</span>
+                  <span className="font-bold font-sans tabular-nums">{viewingUser.mobile}</span>
                 </div>
                 <div className="flex justify-between py-1">
                   <span className="text-muted-foreground">{tr("Local Body", "തദ്ദേശ സ്ഥാപനം")}</span>
@@ -5546,8 +5838,8 @@ export function RoleAccessSettings({
 
       {/* Right Side Popup Sheet for Manage Columns */}
       <Sheet open={isManageColumnsOpen} onOpenChange={setIsManageColumnsOpen}>
-        <SheetContent side="right" className="w-full sm:max-w-md flex flex-col h-full p-0 gap-0 bg-white border-l border-border z-50">
-          <SheetHeader className="p-5 border-b border-border bg-white text-left space-y-1">
+        <SheetContent side="right" className={cn("w-full sm:max-w-md flex flex-col h-full p-0 gap-0 bg-white border-l border-border z-50", activeTab === "users" && "dark:bg-slate-900")}>
+          <SheetHeader className={cn("p-5 border-b border-border bg-white text-left space-y-1", activeTab === "users" && "dark:bg-slate-900")}>
             <SheetTitle className="text-base font-bold flex items-center gap-2 text-foreground">
               <Columns3 className="h-5 w-5 text-primary" />
               <span>{tr("Manage Columns", "കോളങ്ങൾ കൈകാര്യം ചെയ്യുക")}</span>
@@ -5570,16 +5862,8 @@ export function RoleAccessSettings({
                 type="button"
                 onClick={() => {
                   if (activeTab === "users") {
-                    setVisibleColumns({
-                      user: true,
-                      role: true,
-                      localBody: true,
-                      orgDistrict: true,
-                      contact: true,
-                      status: true,
-                      actions: true,
-                    });
-                    setUserColumnOrder(USER_COLUMNS_META.map((c) => c.key));
+                    setVisibleColumns({ ...DEFAULT_USER_COLUMNS });
+                    setUserColumnOrder([...DEFAULT_USER_COLUMN_ORDER]);
                   } else if (activeTab === "designations") {
                     setVisibleDesignationColumns({
                       designation: true,
@@ -5602,7 +5886,7 @@ export function RoleAccessSettings({
                 }}
                 className="text-xs font-bold text-primary hover:underline cursor-pointer"
               >
-                {tr("Show All", "എല്ലാം കാണിക്കുക")}
+                {activeTab === "users" ? tr("Reset to Default", "സ്ഥിരസ്ഥിതിയിലേക്ക് മാറ്റുക") : tr("Show All", "എല്ലാം കാണിക്കുക")}
               </button>
             </div>
           </SheetHeader>
@@ -5620,7 +5904,7 @@ export function RoleAccessSettings({
                       onDragStart={() => handleDragStartUserColumn(index)}
                       onDragOver={handleDragOverUserColumn}
                       onDrop={(e) => handleDropUserColumn(e, index)}
-                      className={`flex items-center gap-3 rounded-xl border border-border/70 p-3 text-xs bg-white transition-all hover:border-primary/40 hover:shadow-2xs ${
+                      className={`flex items-center gap-3 rounded-xl border border-border/70 p-3 text-xs bg-white dark:bg-slate-800 transition-all hover:border-primary/40 hover:shadow-2xs ${
                         draggedUserColumnIndex === index ? "opacity-40 bg-muted" : ""
                       }`}
                     >

@@ -67,6 +67,7 @@ function SettingsPage() {
   return (
     <div className="space-y-5 pb-8">
       <RoleAccessSettings
+        enableUsersSorting
         defaultTab={
           search.tab === "users"
             ? "users"

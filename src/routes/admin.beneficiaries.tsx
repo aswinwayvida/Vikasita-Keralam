@@ -1441,10 +1441,10 @@ function BeneficiariesPage() {
   return (
     <div className="space-y-3 pb-6 [font-family:'Instrument_Sans',sans-serif]">
       {/* Merged Single Section Container */}
-      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs md:space-y-3 md:overflow-visible md:rounded-none md:border-0 md:bg-transparent md:shadow-none">
+      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs md:space-y-2 md:overflow-visible md:rounded-none md:border-0 md:bg-transparent md:shadow-none">
         
         {/* Top Header Row with Filter & Create New Applicant Buttons on the Right */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/80 p-3 sm:px-4 sm:py-2.5 md:border-0 md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/80 p-3 sm:px-4 sm:py-2 md:border-0 md:bg-transparent md:px-0 md:py-0 md:shadow-none">
           <div className="flex flex-wrap items-center gap-3 md:min-w-0 md:flex-1 md:flex-nowrap md:overflow-x-auto md:desktop-hide-scrollbar">
             <h2 className="text-base font-bold text-foreground md:shrink-0 md:whitespace-nowrap">
               {lang === "ml" ? "അപേക്ഷകരുടെ പട്ടിക" : "Applicants List"}
@@ -1504,7 +1504,7 @@ function BeneficiariesPage() {
           </div>
 
           {/* Action Buttons Row */}
-          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pb-0.5 max-w-full sm:ml-auto shrink-0">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full sm:ml-auto shrink-0">
             {/* Date filter action (Desktop) */}
             <div className="hidden md:block shrink-0">
               <ApplicantsDateFilterControl lang={lang} />
@@ -1657,7 +1657,7 @@ function BeneficiariesPage() {
               type="button"
               onClick={() => setIsFilterSheetOpen(true)}
               className={cn(
-                "flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors shrink-0 cursor-pointer md:bg-white dark:md:bg-slate-800",
+                "inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-semibold transition-colors shrink-0 cursor-pointer md:bg-white dark:md:bg-slate-800",
                 activeFilterCount > 0
                   ? "border-primary bg-primary/10 text-primary font-bold"
                   : "border-border bg-background text-foreground hover:bg-muted"
@@ -1767,7 +1767,7 @@ function BeneficiariesPage() {
             <Button
               type="button"
               onClick={() => navigate({ to: "/admin/applications/new" })}
-              className="h-8 rounded-md px-3 text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer shrink-0 bg-[#FF6900] hover:bg-[#FF6900]/90 text-white"
+              className="h-8 rounded-md px-2.5 text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer shrink-0 bg-[#FF6900] hover:bg-[#FF6900]/90 text-white"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>{lang === "ml" ? "പുതിയ അപേക്ഷകൻ" : "Create New Applicant"}</span>
@@ -1940,7 +1940,7 @@ function BeneficiariesPage() {
                                   >
                                     {b.applicantName}
                                   </Link>
-                                  <p className="text-[10px] font-mono text-muted-foreground leading-tight">
+                                  <p className="text-[10px] font-sans tabular-nums text-muted-foreground leading-tight">
                                     {b.mobile || b.id}
                                   </p>
                                 </div>
@@ -1994,7 +1994,7 @@ function BeneficiariesPage() {
                         }
                         case "applications":
                           return (
-                            <td key="applications" className="p-3 text-center font-mono font-bold text-foreground">
+                            <td key="applications" className="p-3 text-center font-sans tabular-nums font-bold text-foreground">
                               <span className="inline-block px-2 py-0.5 rounded-md bg-muted">
                                 {b.applicationsCount}
                               </span>
@@ -2002,32 +2002,32 @@ function BeneficiariesPage() {
                           );
                         case "approved":
                           return (
-                            <td key="approved" className="p-3 text-center font-mono font-bold text-emerald-600">
-                              <span className="inline-block px-2 py-0.5 rounded-md bg-emerald-500/10">
+                            <td key="approved" className="p-3 text-center font-sans tabular-nums font-bold">
+                              <span className="inline-flex h-5 min-w-5 items-center justify-center px-1 rounded-full border border-emerald-300 dark:border-emerald-400 bg-emerald-600 text-[11px] leading-none text-white shadow-2xs">
                                 {b.approvedCount}
                               </span>
                             </td>
                           );
                         case "rejected":
                           return (
-                            <td key="rejected" className="p-3 text-center font-mono font-bold text-destructive">
-                              <span className="inline-block px-2 py-0.5 rounded-md bg-destructive/10">
+                            <td key="rejected" className="p-3 text-center font-sans tabular-nums font-bold">
+                              <span className="inline-flex h-5 min-w-5 items-center justify-center px-1 rounded-full border border-red-300 dark:border-red-400 bg-red-600 text-[11px] leading-none text-white shadow-2xs">
                                 {b.rejectedCount}
                               </span>
                             </td>
                           );
                         case "inReview":
                           return (
-                            <td key="inReview" className="p-3 text-center font-mono font-bold text-sky-600">
-                              <span className="inline-block px-2 py-0.5 rounded-md bg-sky-500/10">
+                            <td key="inReview" className="p-3 text-center font-sans tabular-nums font-bold">
+                              <span className="inline-flex h-5 min-w-5 items-center justify-center px-1 rounded-full border border-sky-300 dark:border-sky-400 bg-sky-600 text-[11px] leading-none text-white shadow-2xs">
                                 {b.inReviewCount}
                               </span>
                             </td>
                           );
                         case "pending":
                           return (
-                            <td key="pending" className="p-3 text-center font-mono font-bold text-amber-600">
-                              <span className="inline-block px-2 py-0.5 rounded-md bg-amber-500/10">
+                            <td key="pending" className="p-3 text-center font-sans tabular-nums font-bold">
+                              <span className="inline-flex h-5 min-w-5 items-center justify-center px-1 rounded-full border border-amber-300 dark:border-amber-400 bg-amber-600 text-[11px] leading-none text-white shadow-2xs">
                                 {b.pendingCount}
                               </span>
                             </td>
@@ -2626,7 +2626,7 @@ function BeneficiariesPage() {
             <div className="space-y-3 py-2 text-xs divide-y divide-border/60">
               <div className="pb-2 flex justify-between">
                 <span className="text-muted-foreground">{lang === "ml" ? "ഐഡി" : "ID"}:</span>
-                <span className="font-mono font-bold">{viewingApplicant.id}</span>
+                <span className="font-sans tabular-nums font-bold">{viewingApplicant.id}</span>
               </div>
               <div className="pt-2 pb-2 flex justify-between">
                 <span className="text-muted-foreground">{lang === "ml" ? "പേര്" : "Applicant Name"}:</span>
@@ -2638,7 +2638,7 @@ function BeneficiariesPage() {
               </div>
               <div className="pt-2 pb-2 flex justify-between">
                 <span className="text-muted-foreground">{lang === "ml" ? "ഫോൺ" : "Mobile"}:</span>
-                <span className="font-mono">{viewingApplicant.mobile || "N/A"}</span>
+                <span className="font-sans tabular-nums">{viewingApplicant.mobile || "N/A"}</span>
               </div>
               <div className="pt-2 pb-2 flex justify-between">
                 <span className="text-muted-foreground">{lang === "ml" ? "സൃഷ്ടിച്ചത്" : "Created By"}:</span>
