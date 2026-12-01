@@ -29,7 +29,7 @@ function parseTransferCsv(text: string): string[][] {
   row.push(value); if (row.some((cell) => cell.trim())) rows.push(row);
   return rows;
 }
-import { useMemo, useState, useEffect } from "react";
+import { Fragment, useMemo, useState, useEffect } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -208,6 +208,7 @@ export interface ManagedUser extends Omit<AppUser, "status"> {
 
 type UserSortKey = "name" | "designation" | "role" | "orgLevel" | "region" | "orgDistrict" | "mandalam" | "area" | "localBody" | "ward" | "status" | "assignment" | "createdAt" | "updatedAt";
 type UserSortOrder = "asc" | "desc";
+type UserGroupKey = "none" | "region" | "orgDistrict" | "mandalam" | "area" | "ward" | "orgLevel";
 const USER_SORT_OPTIONS: { key: UserSortKey; en: string; ml: string }[] = [
   { key: "name", en: "User Name", ml: "ഉപയോക്താവിന്റെ പേര്" }, { key: "designation", en: "Designation", ml: "പദവി" },
   { key: "role", en: "Role", ml: "റോൾ" }, { key: "orgLevel", en: "Organisational Level", ml: "സംഘടനാ തലം" },
@@ -672,6 +673,9 @@ export function RoleAccessSettings({
   const [userPage, setUserPage] = useState(1);
   const [desktopSortEnabled, setDesktopSortEnabled] = useState(false);
   const [userSortBy, setUserSortBy] = useState<UserSortKey>("name");
+  const [userGroupBy, setUserGroupBy] = useState<UserGroupKey>("none");
+  const [draftUserGroupBy, setDraftUserGroupBy] = useState<UserGroupKey>("none");
+  const [collapsedUserGroups, setCollapsedUserGroups] = useState<string[]>([]);
   const [userSortOrder, setUserSortOrder] = useState<UserSortOrder>("asc");
   const [draftUserSortBy, setDraftUserSortBy] = useState<UserSortKey>("name");
   const [draftUserSortOrder, setDraftUserSortOrder] = useState<UserSortOrder>("asc");
@@ -2220,6 +2224,32 @@ export function RoleAccessSettings({
       return (userSortOrder === "asc" ? comparison : -comparison) || a.index - b.index;
     }).map(({ user }) => user);
   }, [filteredUsers, desktopSortEnabled, lang, userSortBy, userSortOrder, locationOrgLevels]);
+  const groupOptions: UserGroupKey[] = selectedBooths.length ? ["none"]
+    : selectedAreas.length ? ["none", "ward"]
+    : selectedMandalams.length ? ["none", "area"]
+    : selectedOrgDistricts.length ? ["none", "mandalam"]
+    : selectedRegions.length ? ["none", "orgDistrict"]
+    : ["none", "region", "orgDistrict", "orgLevel"];
+  const groupOptionsKey = groupOptions.join(",");
+  useEffect(() => {
+    if (!groupOptionsKey.split(",").includes(userGroupBy)) {
+      setUserGroupBy("none");
+      setUserPage(1);
+    }
+  }, [groupOptionsKey, userGroupBy]);
+  const userGroups = useMemo(() => {
+    const groups = new Map<string, { label: string; users: ManagedUser[] }>();
+    for (const user of sortedUsers) {
+      const raw = userGroupBy === "orgLevel" ? (user.orgLevel || "").trim()
+        : userGroupBy === "none" ? "" : userLocationValue(user, userGroupBy, "en").trim();
+      const key = raw.toLocaleLowerCase();
+      const label = raw ? (userGroupBy === "orgLevel" ? raw : userLocationValue(user, userGroupBy as UserColumn, lang).trim() || raw) : tr("Not Assigned", "നിയോഗിച്ചിട്ടില്ല");
+      const group = groups.get(key) || { label, users: [] };
+      group.users.push(user);
+      groups.set(key, group);
+    }
+    return Array.from(groups, ([key, group]) => ({ key, ...group })).sort((a, b) => !a.key ? 1 : !b.key ? -1 : a.label.localeCompare(b.label, lang, { numeric: true }));
+  }, [sortedUsers, userGroupBy, lang]);
   const paginatedUsers = useMemo(() => {
     const start = (userPage - 1) * 12;
     return sortedUsers.slice(start, start + 12);
@@ -3051,22 +3081,23 @@ export function RoleAccessSettings({
             </button>
 
             {activeTab === "users" && desktopSortEnabled && (
-              <Popover open={userSortOpen} onOpenChange={(open) => { if (open) { setDraftUserSortBy(userSortBy); setDraftUserSortOrder(userSortOrder); } setUserSortOpen(open); }}>
+              <Popover open={userSortOpen} onOpenChange={(open) => { if (open) { setDraftUserSortBy(userSortBy); setDraftUserSortOrder(userSortOrder); setDraftUserGroupBy(userGroupBy); } setUserSortOpen(open); }}>
                 <PopoverTrigger asChild>
                   <button type="button" className={cn("inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-semibold transition-colors cursor-pointer shrink-0", userSortBy !== "name" || userSortOrder !== "asc" ? "border-primary bg-primary/10 text-primary" : "border-border bg-white dark:bg-slate-800 text-foreground hover:bg-muted")}>
                     <ArrowUpDown className="h-3.5 w-3.5" /><span>{tr("Sort", "ക്രമീകരിക്കുക")}</span>{(userSortBy !== "name" || userSortOrder !== "asc") && <span className="h-1.5 w-1.5 rounded-full bg-primary" />}
                   </button>
                 </PopoverTrigger>
                 <PopoverContent align="end" sideOffset={6} className="w-72 rounded-xl border border-border bg-white dark:bg-slate-900 p-4 shadow-xl z-50 space-y-3.5 font-sans">
-                  <div className="flex items-center justify-between border-b border-border/60 pb-2.5"><div className="flex items-center gap-2"><ArrowUpDown className="h-4 w-4 text-primary" /><span className="text-xs font-bold">{tr("Sort Users", "ഉപയോക്താക്കളെ ക്രമീകരിക്കുക")}</span></div><button type="button" onClick={() => setUserSortOpen(false)} className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-300" aria-label={tr("Close sort popup", "ക്രമീകരണ വിൻഡോ അടയ്ക്കുക")}><X className="h-3.5 w-3.5" /></button></div>
+                  <div className="flex items-center justify-between border-b border-border/60 pb-2.5"><div className="flex items-center gap-2"><ArrowUpDown className="h-4 w-4 text-primary" /><span className="text-xs font-bold">{tr("Sort & Group Users", "ഉപയോക്താക്കളെ ക്രമീകരിക്കുകയും ഗ്രൂപ്പ് ചെയ്യുകയും ചെയ്യുക")}</span></div><button type="button" onClick={() => setUserSortOpen(false)} className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-300" aria-label={tr("Close sort popup", "ക്രമീകരണ വിൻഡോ അടയ്ക്കുക")}><X className="h-3.5 w-3.5" /></button></div>
                   <div className="space-y-3 text-xs">
+                    <div><label htmlFor="users-group-by" className="block font-semibold mb-1">{tr("Group By", "ഗ്രൂപ്പ് ചെയ്യുക")}</label><select id="users-group-by" value={draftUserGroupBy} onChange={(e) => setDraftUserGroupBy(e.target.value as UserGroupKey)} className="w-full h-9 px-2.5 rounded-lg border border-border bg-white dark:bg-slate-800 font-semibold text-foreground">{groupOptions.map((key) => { const option = USER_SORT_OPTIONS.find((item) => item.key === key); return <option key={key} value={key}>{key === "none" ? tr("No Grouping", "ഗ്രൂപ്പിംഗ് ഇല്ല") : key === "mandalam" ? tr("Assembly Mandalam", "നിയോജക മണ്ഡലം") : option ? tr(option.en, option.ml) : key}</option>; })}</select></div>
                     <div><label htmlFor="users-sort-by" className="block font-semibold mb-1">{tr("Sort By", "ക്രമീകരിക്കേണ്ട ഫീൽഡ്")}</label><select id="users-sort-by" value={draftUserSortBy} onChange={(e) => { const key = e.target.value as UserSortKey; setDraftUserSortBy(key); setDraftUserSortOrder(defaultUserSortOrder(key)); }} className="w-full h-9 px-2.5 rounded-lg border border-border bg-white dark:bg-slate-800 font-semibold text-foreground">{USER_SORT_OPTIONS.map((option) => <option key={option.key} value={option.key}>{tr(option.en, option.ml)}</option>)}</select></div>
                     <div><label htmlFor="users-sort-order" className="block font-semibold mb-1">{tr("Sort Order", "ക്രമം")}</label><select id="users-sort-order" value={draftUserSortOrder} onChange={(e) => setDraftUserSortOrder(e.target.value as UserSortOrder)} className="w-full h-9 px-2.5 rounded-lg border border-border bg-white dark:bg-slate-800 font-semibold text-foreground">
                       <option value="asc">{draftUserSortBy === "orgLevel" ? tr("Highest to Lowest", "ഉയർന്നതിൽ നിന്ന് താഴേക്ക്") : draftUserSortBy === "ward" ? tr("Low to High", "കുറഞ്ഞതിൽ നിന്ന് കൂടിയതിലേക്ക്") : draftUserSortBy === "status" ? tr("Active First", "സജീവമായവ ആദ്യം") : draftUserSortBy === "assignment" ? tr("Assigned First", "നിയോഗിച്ചവ ആദ്യം") : draftUserSortBy === "createdAt" ? tr("Oldest First", "പഴയവ ആദ്യം") : draftUserSortBy === "updatedAt" ? tr("Oldest Updated", "പഴയ പുതുക്കലുകൾ ആദ്യം") : tr("A to Z", "അ മുതൽ ഹ വരെ")}</option>
                       <option value="desc">{draftUserSortBy === "orgLevel" ? tr("Lowest to Highest", "താഴ്ന്നതിൽ നിന്ന് മുകളിലേക്ക്") : draftUserSortBy === "ward" ? tr("High to Low", "കൂടിയതിൽ നിന്ന് കുറഞ്ഞതിലേക്ക്") : draftUserSortBy === "status" ? tr("Inactive First", "നിഷ്ക്രിയമായവ ആദ്യം") : draftUserSortBy === "assignment" ? tr("Unassigned First", "നിയോഗിക്കാത്തവ ആദ്യം") : draftUserSortBy === "createdAt" ? tr("Newest First", "പുതിയവ ആദ്യം") : draftUserSortBy === "updatedAt" ? tr("Recently Updated", "അടുത്തിടെ പുതുക്കിയവ") : tr("Z to A", "ഹ മുതൽ അ വരെ")}</option>
                     </select></div>
                   </div>
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/60"><Button type="button" variant="outline" size="sm" onClick={() => { setUserSortBy("name"); setUserSortOrder("asc"); setUserPage(1); setUserSortOpen(false); }} className="h-8 px-3 text-xs font-semibold bg-white dark:bg-slate-900">{tr("Reset", "റീസെറ്റ്")}</Button><Button type="button" size="sm" onClick={() => { setUserSortBy(draftUserSortBy); setUserSortOrder(draftUserSortOrder); setUserPage(1); setUserSortOpen(false); }} className="h-8 px-4 text-xs font-bold">{tr("Apply Sorting", "പ്രയോഗിക്കുക")}</Button></div>
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/60"><Button type="button" variant="outline" size="sm" onClick={() => { setUserSortBy("name"); setUserSortOrder("asc"); setUserGroupBy("none"); setUserPage(1); setUserSortOpen(false); }} className="h-8 px-3 text-xs font-semibold bg-white dark:bg-slate-900">{tr("Reset", "റീസെറ്റ്")}</Button><Button type="button" size="sm" onClick={() => { setUserSortBy(draftUserSortBy); setUserSortOrder(draftUserSortOrder); setUserGroupBy(groupOptions.includes(draftUserGroupBy) ? draftUserGroupBy : "none"); setCollapsedUserGroups([]); setUserPage(1); setUserSortOpen(false); }} className="h-8 px-4 text-xs font-bold">{tr("Apply", "പ്രയോഗിക്കുക")}</Button></div>
                 </PopoverContent>
               </Popover>
             )}
@@ -4291,7 +4322,10 @@ export function RoleAccessSettings({
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60 font-semibold">
-                {paginatedUsers.map((user) => (
+                {(userGroupBy === "none" ? [{ key: "flat", label: "", users: paginatedUsers }] : userGroups).map((group) => (
+                  <Fragment key={group.key}>
+                    {userGroupBy !== "none" && <tr className="bg-muted/40"><td colSpan={1 + userColumnOrder.filter((key) => visibleColumns[key]).length} className="p-0"><button type="button" aria-expanded={!collapsedUserGroups.includes(group.key)} onClick={() => setCollapsedUserGroups((previous) => previous.includes(group.key) ? previous.filter((key) => key !== group.key) : [...previous, group.key])} className="flex w-full items-center gap-2 px-3 py-2 text-left font-bold text-foreground">{collapsedUserGroups.includes(group.key) ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}<span>{group.label}</span><span className="text-muted-foreground">({group.users.length})</span></button></td></tr>}
+                    {!collapsedUserGroups.includes(group.key) && group.users.map((user) => (
                   <tr
                     key={user.id}
                     className={cn(
@@ -4458,12 +4492,14 @@ export function RoleAccessSettings({
             })}
           </tr>
         ))}
+                  </Fragment>
+                ))}
               </tbody>
             </table>
           </div>
 
           {/* Users Pagination Footer */}
-          {filteredUsers.length > 0 && (
+          {filteredUsers.length > 0 && userGroupBy === "none" && (
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-border/60 px-4 py-3 text-xs text-muted-foreground font-semibold bg-muted/10">
               <div>
                 {lang === "ml"

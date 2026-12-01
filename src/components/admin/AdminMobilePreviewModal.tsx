@@ -6817,6 +6817,9 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
   const [applicantGroupBy, setApplicantGroupBy] = useState<"none" | "mandalam" | "region" | "org_district">("none");
   const [draftApplicantGroupBy, setDraftApplicantGroupBy] = useState<"none" | "mandalam" | "region" | "org_district">("none");
   const [expandedApplicantGroups, setExpandedApplicantGroups] = useState<string[]>([]);
+  useEffect(() => {
+    if (mobileSubPage === "applicants") setExpandedApplicantGroups([]);
+  }, [mobileSubPage]);
   const [applicantListSort, setApplicantListSort] = useState("count_desc");
   const [applicantSortApplied, setApplicantSortApplied] = useState(false);
   const [draftApplicantListSort, setDraftApplicantListSort] = useState("count_desc");
@@ -11137,7 +11140,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
     return Array.from(map.values()).sort((a, b) => a.order - b.order);
   };
 
-  const mobileApplicationUsers = (() => {
+  const mobileApplicationUsers = useMemo(() => {
     const usersByName = new globalThis.Map<
       string,
       {
@@ -11281,7 +11284,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
         const locationEn = `${constituency.en}, ${district.en}`;
         const locationMl = `${constituency.ml}, ${district.ml}`;
         const statuses: MobileApplicationListVisibleStatus[] = ["application_received", "review", "beneficiary", "rejected"];
-        const appCount = 1 + ((applicantGlobalIndex * 7 + index * 5 + cIdx * 3) % 11);
+        const appCount = index <= 5 ? 4 + ((applicantGlobalIndex + index) % 3) : 1 + ((applicantGlobalIndex + index) % 3);
         const records = Array.from({ length: appCount }, (_, recordIndex) => {
           const workflowStatus = statuses[(index + recordIndex) % statuses.length];
           const status: MobileApplicationRecord["status"] = workflowStatus === "beneficiary" ? "approved" : workflowStatus === "review" ? "in_review" : workflowStatus === "rejected" ? "rejected" : "pending";
@@ -11297,7 +11300,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
     })).sort(
       (a, b) => b.applicationCount - a.applicationCount || a.nameEn.localeCompare(b.nameEn),
     );
-  })();
+  }, [savedApplicationRecords, deletedApplicationRefs]);
 
   const applicantSchemeOptions = Array.from(
     new globalThis.Map(
@@ -11406,7 +11409,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
     }).length;
   };
 
-  const filteredMobileApplicationUsers = mobileApplicationUsers.filter((user) => {
+  const matchingMobileApplicationUsers = mobileApplicationUsers.filter((user) => {
     if (applicantSchemeFilter !== "all" && !user.schemeNames.includes(applicantSchemeFilter)) {
       return false;
     }
@@ -11539,16 +11542,26 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
       : [user.nameEn, user.nameMl, user.locationEn, user.locationMl, user.phone].some((value) =>
           value.toLowerCase().includes(userQuery),
         );
-  }).sort((a, b) => {
+  });
+  const demoPatterns = [[2, 1, 1, 2], [2, 1, 2, 1], [1, 1, 2, 1], [1, 1, 1, 2], [2, 0, 1, 1], [1, 0, 0, 0], [0, 0, 1, 1], [1, 0, 1, 1], [0, 1, 0, 0], [0, 0, 0, 2]];
+  let demoNonemptyIndex = 0;
+  const applicantDemoCounts = new globalThis.Map(matchingMobileApplicationUsers.map(user => {
+    const index = user.applicationCount ? demoNonemptyIndex++ : -1;
+    const statuses = index < 0 ? [0, 0, 0, 0] : demoPatterns[index < 5 ? index : 5 + (index - 5) % 5];
+    return [user.id, { approved: statuses[0], rejected: statuses[1], in_review: statuses[2], applied: statuses[3], total: statuses.reduce((sum, value) => sum + value, 0) }] as const;
+  }));
+  const filteredMobileApplicationUsers = matchingMobileApplicationUsers.sort((a, b) => {
     if (applicantListSort === "name_asc" || applicantListSort === "name_desc") {
       const comparison = (lang === "ml" ? a.nameMl : a.nameEn).localeCompare(lang === "ml" ? b.nameMl : b.nameEn);
       return applicantListSort === "name_asc" ? comparison : -comparison;
     }
     const [metric, direction] = applicantListSort.split("_");
-    return (applicantSortValue(a, metric) - applicantSortValue(b, metric)) * (direction === "asc" ? 1 : -1) || a.nameEn.localeCompare(b.nameEn);
+    const demoKey = ({ count: "total", beneficiary: "approved", pending: "applied", review: "in_review", rejected: "rejected" } as const)[metric as "count" | "beneficiary" | "pending" | "review" | "rejected"];
+    const value = (user: typeof a) => demoKey ? applicantDemoCounts.get(user.id)![demoKey] : applicantSortValue(user, metric);
+    return (value(a) - value(b)) * (direction === "asc" ? 1 : -1) || a.nameEn.localeCompare(b.nameEn);
   });
 
-  const applicantBadgeKeys = ["approved", "in_review", "rejected", "applied"] as const;
+  const applicantBadgeKeys = ["total", "approved", "rejected", "in_review", "applied"] as const;
 
   const applicantGroups = (() => {
     const sortGroups = (groups: { id: string; label: string; users: typeof filteredMobileApplicationUsers }[]) => {
@@ -11565,7 +11578,6 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
     if ((applicantGroupBy === "region" || applicantGroupBy === "org_district") && applicantLocationLevel === "state") {
       const regionDistricts: Record<string, string[]> = { "reg-south": ["thiruvananthapuram", "kollam", "pathanamthitta", "alappuzha"], "reg-central": ["kottayam", "idukki", "ernakulam", "thrissur", "palakkad"], "reg-north": ["malappuram", "kozhikode", "wayanad", "kannur", "kasaragod"] };
       const groups = applicantGroupBy === "region" ? Object.keys(regionDistricts).map(id => ({ id, label: getRegionLabel(id), users: [] as typeof filteredMobileApplicationUsers })) : organisationalDistricts.filter(item => ORGANISATIONAL_DISTRICT_MANDALAMS[item.id]).map(item => ({ id: item.id, label: item[lang], users: [] as typeof filteredMobileApplicationUsers }));
-      const unassigned: typeof filteredMobileApplicationUsers = [];
       for (const user of filteredMobileApplicationUsers) {
         const location = `${user.locationEn} ${user.locationMl}`.toLocaleLowerCase();
         let id: string | undefined;
@@ -11575,22 +11587,19 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
           else { const matches = Object.entries(ORGANISATIONAL_DISTRICT_MANDALAMS).filter(([, ids]) => ids.some(cid => { const item = constituencies.find(c => c.id === cid); return item && (location.includes(item.en.toLocaleLowerCase()) || location.includes(item.ml.toLocaleLowerCase())); })); if (matches.length === 1) id = matches[0][0]; }
         }
         const group = groups.find(item => item.id === id);
-        if (group) group.users.push(user); else unassigned.push(user);
+        if (group) group.users.push(user);
       }
-      if (unassigned.length) groups.push({ id: "unassigned", label: lang === "ml" ? "സ്ഥലം ലഭ്യമല്ല" : "Location not available", users: unassigned });
       return sortGroups(groups);
     }
     if (applicantGroupBy !== "mandalam" || applicantLocationLevel !== "org_district" || applicantOrgDistrictFilter === "all") return null;
     const options = (ORGANISATIONAL_DISTRICT_MANDALAMS[applicantOrgDistrictFilter] || []).map(id => constituencies.find(item => item.id === id)).filter((item): item is (typeof constituencies)[number] => Boolean(item));
     const groups = options.map(item => ({ id: item.id, label: item[lang], users: [] as typeof filteredMobileApplicationUsers }));
-    const unassigned: typeof filteredMobileApplicationUsers = [];
     for (const user of filteredMobileApplicationUsers) {
       const text = `${user.locationEn} ${user.locationMl}`.toLocaleLowerCase();
       const match = user.sampleConstituencyId ? options.find(item => item.id === user.sampleConstituencyId) : options.find(item => text.includes(item.en.toLocaleLowerCase()) || text.includes(item.ml.toLocaleLowerCase()));
       const group = groups.find(item => item.id === match?.id);
-      if (group) group.users.push(user); else unassigned.push(user);
+      if (group) group.users.push(user);
     }
-    if (unassigned.length) groups.push({ id: "unassigned", label: lang === "ml" ? "മണ്ഡലം ലഭ്യമല്ല" : "Constituency not available", users: unassigned });
     return sortGroups(groups);
   })();
 
@@ -17868,6 +17877,8 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                             const renderApplicantCard = (user: (typeof filteredMobileApplicationUsers)[number]) => {
                             const avatar = getApplicantAvatarInfo(user.nameEn || user.nameMl || "");
                             const isMenuOpen = openApplicantMenuId === user.id;
+                            // List counts are demonstration-only and never change application records.
+                            const demoCounts = applicantDemoCounts.get(user.id);
 
                             return (
                               <div
@@ -17899,30 +17910,36 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                                     <div className="flex items-center justify-end gap-1">
                                       {applicantBadgeKeys.map((statusKey) => {
                                         const sc = user.statusCounts.find((status) => status.key === statusKey);
-                                        const count = sc?.count || 0;
+                                        const count = demoCounts ? demoCounts[statusKey] : statusKey === "total" ? user.applications.length : sc?.count || 0;
                                         const cfg = {
+                                          total: {
+                                            labelEn: "Applications",
+                                            labelMl: "അപേക്ഷകൾ",
+                                            solidClass: "border-[#172554] bg-[#172554] text-white",
+                                            vacantBorderClass: "",
+                                          },
                                           approved: {
                                             labelEn: "Beneficiary",
                                             labelMl: "അംഗീകരിച്ചു",
-                                            solidClass: "border-[#00875A] bg-[#00875A] text-white",
+                                            solidClass: "border-emerald-600 bg-emerald-600 text-white",
                                             vacantBorderClass: "border-[#00875A]/45 dark:border-[#00875A]/55",
                                           },
                                           in_review: {
                                             labelEn: "In Review",
                                             labelMl: "പരിശോധനയിൽ",
-                                            solidClass: "border-[#f59e0b] bg-[#f59e0b] text-white",
+                                            solidClass: "border-blue-600 bg-blue-600 text-white",
                                             vacantBorderClass: "border-[#f59e0b]/45 dark:border-[#f59e0b]/55",
                                           },
                                           rejected: {
                                             labelEn: "Rejected",
                                             labelMl: "നിരസിച്ചു",
-                                            solidClass: "border-[#FF2C2C] bg-[#FF2C2C] text-white",
+                                            solidClass: "border-red-600 bg-red-600 text-white",
                                             vacantBorderClass: "border-[#FF2C2C]/45 dark:border-[#FF2C2C]/55",
                                           },
                                           applied: {
                                             labelEn: "Pending",
                                             labelMl: "തീർപ്പുകൽപ്പിക്കാത്തവ",
-                                            solidClass: "border-[#ff5500] bg-[#ff5500] text-white",
+                                            solidClass: "border-orange-600 bg-orange-600 text-white",
                                             vacantBorderClass: "border-[#ff5500]/45 dark:border-[#ff5500]/55",
                                           },
                                         }[statusKey];
@@ -17931,17 +17948,18 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                                           return (
                                             <span
                                               key={statusKey}
-                                              title={lang === "ml" ? `${cfg.labelMl}: 0` : `${cfg.labelEn}: 0`}
-                                              aria-label={lang === "ml" ? `${cfg.labelMl}: 0` : `${cfg.labelEn}: 0`}
-                                              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-dashed ${cfg.vacantBorderClass} bg-transparent select-none`}
+                                              aria-hidden="true"
+                                              className="h-5 w-5 shrink-0"
                                             />
                                           );
                                         }
 
                                         const matchingApps = user.applications.filter(
-                                          (app) => getApplicantStatusCategory(app).key === statusKey
+                                          (app) => statusKey === "total" || getApplicantStatusCategory(app).key === statusKey
                                         );
                                         const appsToUse = matchingApps.length > 0 ? matchingApps : user.applications;
+
+                                        if (demoCounts) return <span key={statusKey} title={lang === "ml" ? `${count} ${cfg.labelMl}` : `${count} ${cfg.labelEn}`} className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[10.5px] font-black leading-none shadow-2xs ${cfg.solidClass}`}>{count}</span>;
 
                                         return (
                                           <button
@@ -18114,7 +18132,16 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                             if (!applicantGroups) return filteredMobileApplicationUsers.map(renderApplicantCard);
                             return applicantGroups.map(group => {
                               const expanded = expandedApplicantGroups.includes(group.id);
-                              return <div key={group.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"><button type="button" aria-expanded={expanded} onClick={() => setExpandedApplicantGroups(current => current.includes(group.id) ? current.filter(id => id !== group.id) : [...current, group.id])} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[11px] font-bold text-slate-900 dark:text-slate-100"><span className="min-w-0 flex-1 truncate">{group.label}</span><span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-slate-100 px-1 text-[10px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">{group.users.length}</span><ChevronRight className={`h-4 w-4 text-slate-400 transition-transform ${expanded ? "rotate-90" : ""}`} /></button>{expanded && <div className="space-y-1.5 border-t border-slate-100 p-2 dark:border-slate-700">{group.users.length ? group.users.map(renderApplicantCard) : <p className="py-2 text-center text-[10px] text-slate-500">{lang === "ml" ? "അപേക്ഷകരില്ല" : "No applicants"}</p>}</div>}</div>;
+                              const totals = { total: 0, approved: 0, rejected: 0, in_review: 0, pending: 0 };
+                              for (const user of group.users) for (const application of user.applications) { totals.total++; totals[getApplicantAppBucket(application)]++; }
+                              const badges = [
+                                ["total", lang === "ml" ? "അപേക്ഷകൾ" : "Applications", "bg-[#172554]"],
+                                ["approved", lang === "ml" ? "അംഗീകരിച്ചത്" : "Approved", "bg-emerald-600"],
+                                ["rejected", lang === "ml" ? "നിരസിച്ചത്" : "Rejected", "bg-red-600"],
+                                ["in_review", lang === "ml" ? "പരിശോധനയിൽ" : "In Review", "bg-blue-600"],
+                                ["pending", lang === "ml" ? "തീർപ്പാക്കാത്തവ" : "Pending", "bg-orange-600"],
+                              ] as const;
+                              return <div key={group.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"><button type="button" aria-expanded={expanded} onClick={() => setExpandedApplicantGroups(current => current.includes(group.id) ? current.filter(id => id !== group.id) : [...current, group.id])} className="flex w-full items-center gap-1.5 px-3 py-2 text-left text-[11px] font-bold text-slate-900 dark:text-slate-100"><span className="min-w-0 flex-1 truncate">{group.label}</span><span className="flex shrink-0 items-center gap-1">{badges.map(([key, label, color]) => <span key={key} title={`${label}: ${totals[key]}`} aria-label={`${label}: ${totals[key]}`} className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[9px] font-black text-white ${color}`}>{totals[key]}</span>)}<ChevronRight className={`h-4 w-4 text-slate-400 transition-transform ${expanded ? "rotate-90" : ""}`} /></span></button>{expanded && <div className="space-y-1.5 border-t border-slate-100 p-2 dark:border-slate-700">{group.users.length ? group.users.map(renderApplicantCard) : <p className="py-2 text-center text-[10px] text-slate-500">{lang === "ml" ? "അപേക്ഷകരില്ല" : "No applicants"}</p>}</div>}</div>;
                             });
                           })()}
 

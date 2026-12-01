@@ -409,7 +409,9 @@ function findExistingWorker(mobile: string) {
 }
 
 function getWorkerApplicationStats(worker: { id: string; name: string; mobile?: string }) {
-  const seed = (worker.id + (worker.name || "") + (worker.mobile || "")).split("").reduce((acc, char) => acc + char.charCodeAt(0), 0);
+  const sampleNumber = /^mobile-sample-(\d+)$/.exec(worker.id)?.[1];
+  const seedName = sampleNumber ? `Sample User ${sampleNumber.padStart(2, "0")}` : worker.name || "";
+  const seed = (worker.id + seedName + (worker.mobile || "")).split("").reduce((acc, char) => acc + char.charCodeAt(0), 0);
   const total = (seed % 15) + 4;
   const approved = Math.floor(total * 0.45) + (seed % 2);
   const rejected = Math.max(0, Math.floor(total * 0.15) - (seed % 2));
@@ -576,7 +578,7 @@ function designationOptionLabel(
 
 const defaultWorkerListFilters: WorkerListFilters = {
   status: "all",
-  level: "all",
+  level: "state",
   designationId: "all",
   regionId: "",
   districtId: "",
@@ -594,7 +596,7 @@ const defaultWorkerListFilters: WorkerListFilters = {
 function countActiveWorkerFilters(filters: WorkerListFilters) {
   let count = 0;
   if (filters.status !== "all") count += 1;
-  if (filters.level !== "all") count += 1;
+  if (filters.level !== "all" && filters.level !== "state") count += 1;
   if (filters.designationId !== "all") count += 1;
   if (filters.regionId) count += 1;
   if (filters.districtId) count += 1;
@@ -622,7 +624,7 @@ function workerAssignmentLevel(worker: WorkerProfile): AssignmentLevel | "" {
 
 function workerMatchesListFilters(worker: WorkerProfile, filters: WorkerListFilters) {
   const level = workerAssignmentLevel(worker);
-  if (filters.level !== "all") {
+  if (filters.level !== "all" && filters.level !== "state" && !filters.regionId && !filters.districtId && !filters.constituencyId && !filters.localBodyId && !filters.wardId && !filters.boothId && !filters.orgUnitId) {
     const isFilterDistrict =
       filters.level === "org_district" || filters.level === "districts" || filters.level === "district";
     const isWorkerDistrict =
@@ -786,6 +788,40 @@ function buildWorkerDirectory() {
     const key = worker.mobile.replace(/\D/g, "") || worker.id;
     if (!workers.has(key)) workers.set(key, worker);
   });
+  // Fill the mobile demo directory with fictional profiles.
+  const templates = mockPartyMembers.length ? mockPartyMembers : Array.from(workers.values());
+  const firstNames = [["Anand", "ആനന്ദ്"], ["Anjali", "അഞ്ജലി"], ["Arun", "അരുൺ"], ["Athira", "ആതിര"], ["Deepak", "ദീപക്"], ["Devika", "ദേവിക"], ["Kiran", "കിരൺ"], ["Lakshmi", "ലക്ഷ്മി"], ["Rahul", "രാഹുൽ"], ["Sneha", "സ്നേഹ"]];
+  const lastNames = [["Nair", "നായർ"], ["Menon", "മേനോൻ"], ["Kumar", "കുമാർ"], ["Das", "ദാസ്"], ["Krishnan", "കൃഷ്ണൻ"], ["Prakash", "പ്രകാശ്"], ["Pillai", "പിള്ള"], ["Mohan", "മോഹൻ"], ["Raj", "രാജ്"], ["Prasad", "പ്രസാദ്"]];
+  for (let index = 0; workers.size < 100 && templates.length; index++) {
+    const template = templates[index % templates.length];
+    const orgDistrict = organisationalDistricts[index % organisationalDistricts.length];
+    const region = regions.find((item) => (REGION_ORGANISATIONAL_DISTRICTS[item.id] || []).includes(orgDistrict.id));
+    const district = districts.find((item) => orgDistrict.id === `od-${item.id}` || orgDistrict.id.startsWith(`od-${item.id}-`));
+    // A revenue district can contain several organisational districts. Only use
+    // its mandalams when the organisational district is the sole one there.
+    const districtOrgCount = district ? organisationalDistricts.filter((item) => item.id === `od-${district.id}` || item.id.startsWith(`od-${district.id}-`)).length : 0;
+    const constituenciesInDistrict = districtOrgCount === 1 ? constituencies.filter((item) => item.districtId === district?.id) : [];
+    const constituency = constituenciesInDistrict[index % (constituenciesInDistrict.length || 1)];
+    const localBodies = panchayats.filter((item) => item.constituencyId === constituency?.id);
+    const localBody = localBodies[index % (localBodies.length || 1)];
+    const wards = localBody ? getWardsForLocalBody(localBody.id) : [];
+    const ward = wards[index % (wards.length || 1)];
+    const sample: WorkerProfile = {
+      ...template,
+      id: `mobile-sample-${index + 1}`,
+      name: `${firstNames[index % firstNames.length][0]} ${lastNames[Math.floor(index / firstNames.length) % lastNames.length][0]}`,
+      nameMl: `${firstNames[index % firstNames.length][1]} ${lastNames[Math.floor(index / firstNames.length) % lastNames.length][1]}`,
+      mobile: `000000${String(index + 1).padStart(4, "0")}`,
+      districtId: district?.id,
+      districtNameEn: district?.en || "",
+      districtNameMl: district?.ml || "",
+      locationLines: { en: district?.en || "", ml: district?.ml || "" },
+      regionIds: region ? [region.id] : [], regionNamesEn: region ? [region.en] : [], regionNamesMl: region ? [region.ml] : [],
+      orgDistrictId: orgDistrict.id, orgDistrictNameEn: orgDistrict.en, orgDistrictNameMl: orgDistrict.ml,
+      constituencyId: constituency?.id, localBodyType: localBody?.type, localBodyId: localBody?.id, wardId: ward?.id, boothId: undefined, orgUnitId: undefined,
+    };
+    workers.set(sample.id, sample);
+  }
   return Array.from(workers.values());
 }
 
@@ -802,6 +838,8 @@ export type WorkerSortOption =
   | "in_review_asc"
   | "rejected_desc"
   | "rejected_asc";
+
+type WorkerGroup = "none" | "region" | "orgDistrict" | "mandalam" | "area" | "ward" | "level";
 
 export function MobileCreatePartyWorkerFlow({
   lang,
@@ -972,8 +1010,13 @@ export function MobileCreatePartyWorkerFlow({
   const [workerSearch, setWorkerSearch] = useState("");
   const [workerSearchOpen, setWorkerSearchOpen] = useState(false);
   const [workerSortOption, setWorkerSortOption] = useState<WorkerSortOption>("name_asc");
+  const [workerSortApplied, setWorkerSortApplied] = useState(false);
   const [draftWorkerSort, setDraftWorkerSort] = useState<WorkerSortOption>("name_asc");
+  const [workerGroup, setWorkerGroup] = useState<WorkerGroup>("none");
+  const [draftWorkerGroup, setDraftWorkerGroup] = useState<WorkerGroup>("none");
+  const [expandedGroups, setExpandedGroups] = useState<string[]>([]);
   const [workerSortSheetOpen, setWorkerSortSheetOpen] = useState(false);
+  const [workerGroupPickerOpen, setWorkerGroupPickerOpen] = useState(false);
   const [workerFiltersOpen, setWorkerFiltersOpen] = useState(false);
   const [workerMoreFiltersOpen, setWorkerMoreFiltersOpen] = useState(false);
   const [appliedWorkerFilters, setAppliedWorkerFilters] = useState<WorkerListFilters>({
@@ -1281,6 +1324,32 @@ export function MobileCreatePartyWorkerFlow({
       ? boothDirectory
       : [];
   const appliedWorkerFilterCount = countActiveWorkerFilters(appliedWorkerFilters);
+  const locationFilterKeys: (keyof WorkerListFilters)[] = ["regionId", "districtId", "constituencyId", "localBodyType", "localBodyId", "wardId", "boothId", "orgUnitId"];
+  const deepestLocationKey = [...locationFilterKeys].reverse().find((key) => Boolean(appliedWorkerFilters[key]));
+  const visibleFilterKeys = (Object.keys(defaultWorkerListFilters) as (keyof WorkerListFilters)[]).filter((key) => key !== "level" && (!locationFilterKeys.includes(key) || key === deepestLocationKey) && appliedWorkerFilters[key] !== defaultWorkerListFilters[key] && Boolean(appliedWorkerFilters[key]));
+  const groupChoices: WorkerGroup[] = (() => {
+    switch (appliedWorkerFilters.level) {
+      case "state": return ["none", "region", "orgDistrict"];
+      case "region": return ["none", "orgDistrict"];
+      case "org_district": case "districts": case "district": return ["none", "mandalam"];
+      case "mandalam": case "assembly_constituency": return ["none", "area"];
+      case "area": return ["none", "ward"];
+      case "ward": case "booth": return ["none"];
+      default: return ["none", "region", "orgDistrict", "level"];
+    }
+  })();
+  const groupChoicesKey = groupChoices.join(",");
+  useEffect(() => {
+    if (!groupChoicesKey.split(",").includes(workerGroup)) {
+      setWorkerGroup("none");
+      bodyRef.current?.scrollTo({ top: 0 });
+    }
+  }, [groupChoicesKey, workerGroup]);
+  const groupLabel = (key: WorkerGroup) => ({
+    none: tr("No Grouping", "ഗ്രൂപ്പിംഗ് ഇല്ല"), region: tr("Region", "മേഖല"),
+    orgDistrict: tr("Organisational District", "സംഘടനാ ജില്ല"), mandalam: tr("Assembly Mandalam", "നിയോജക മണ്ഡലം"),
+    area: tr("Area", "ഏരിയ"), ward: tr("Ward", "വാർഡ്"), level: tr("Organisational Level", "സംഘടനാ തലം"),
+  })[key];
 
   const locationLine = (language: Lang) => {
     if (!level) return "";
@@ -2354,11 +2423,6 @@ export function MobileCreatePartyWorkerFlow({
     } else if (picker === "worker_filter_level") {
       title = tr("Location Level", "ലൊക്കേഷൻ ലെവൽ");
       options = [
-        {
-          id: "all",
-          label: tr("All levels", "എല്ലാ ലെവലുകളും"),
-          search: "all levels any",
-        },
         {
           id: "state",
           label: tr("State", "സംസ്ഥാനം"),
@@ -3679,15 +3743,57 @@ export function MobileCreatePartyWorkerFlow({
         default:
           return 0;
       }
-    });
+    }).slice(0, workerGroup === "none" ? (appliedWorkerFilterCount > 0 ? 10 : 100) : undefined);
   };
 
   const renderWorkerList = () => {
     const visibleWorkers = getVisibleWorkers();
+    const groups = new Map<string, { label: string; workers: WorkerProfile[] }>();
+    for (const worker of visibleWorkers) {
+      let id = "";
+      let label = "";
+      const sourceUser = mockUsers.find((item) => item.id === worker.id);
+      if (workerGroup === "region") {
+        const ids = worker.regionIds || [];
+        const region = ids.length === 1 ? regions.find((item) => item.id === ids[0]) : sourceUser?.regionEn ? regions.find((item) => item.en === sourceUser.regionEn || item.ml === sourceUser.regionMl) : undefined;
+        if (region) { id = region.id; label = region[lang]; }
+      } else if (workerGroup === "orgDistrict") {
+        const district = organisationalDistricts.find((item) => item.id === worker.orgDistrictId);
+        const validRegion = !appliedWorkerFilters.regionId || !!district && (REGION_ORGANISATIONAL_DISTRICTS[appliedWorkerFilters.regionId] || []).includes(district.id);
+        if (district && validRegion) { id = district.id; label = district[lang]; }
+      } else if (workerGroup === "mandalam") {
+        const unit = constituencies.find((item) => item.id === worker.constituencyId) || (sourceUser ? constituencies.find((item) => item.districtId === sourceUser.districtId && (item.en === sourceUser.constituencyEn || item.ml === sourceUser.constituencyMl)) : undefined);
+        if (unit && (!worker.districtId || worker.districtId === unit.districtId)) { id = unit.id; label = unit[lang]; }
+      } else if (workerGroup === "area") {
+        const unit = panchayats.find((item) => item.id === worker.localBodyId);
+        if (unit && (!worker.constituencyId || unit.constituencyId === worker.constituencyId)) { id = unit.id; label = unit[lang]; }
+      } else if (workerGroup === "ward") {
+        const unit = worker.localBodyId ? getWardsForLocalBody(worker.localBodyId).find((item) => item.id === worker.wardId) : undefined;
+        if (unit) { id = `${worker.localBodyId}:${unit.id}`; label = lang === "ml" ? unit.displayMl : unit.displayEn; }
+      } else if (workerGroup === "level") {
+        const level = workerAssignmentLevel(worker);
+        const unit = assignmentLevels.find((item) => item.id === level);
+        if (unit) { id = unit.id; label = unit[lang]; }
+      }
+      if (workerGroup !== "none" && !id) continue;
+      const group = groups.get(id) || { label, workers: [] };
+      group.workers.push(worker);
+      groups.set(id, group);
+    }
+    const metric = workerSortOption.slice(0, workerSortOption.lastIndexOf("_"));
+    const direction = workerSortOption.endsWith("_asc") ? 1 : -1;
+    const statKey = ({ apps: "total", benefits: "approved", pending: "pending", in_review: "inReview", rejected: "rejected" } as const)[metric as "apps" | "benefits" | "pending" | "in_review" | "rejected"];
+    const displayGroups = workerGroup === "none" ? [{ id: "flat", label: "", workers: visibleWorkers }] : Array.from(groups, ([id, group]) => ({
+      id, ...group,
+      sortTotal: statKey ? group.workers.reduce((sum, worker) => sum + getWorkerApplicationStats(worker)[statKey], 0) : 0,
+    })).sort((a, b) => {
+      const nameOrder = a.label.localeCompare(b.label, lang, { numeric: true });
+      return statKey ? direction * (a.sortTotal - b.sortTotal) || nameOrder : direction * nameOrder;
+    });
 
     return (
-      <div className="space-y-1.5">
-        {visibleWorkers.length === 0 ? (
+      <div className="space-y-1">
+        {(visibleWorkers.length === 0 || (workerGroup !== "none" && groups.size === 0)) ? (
           <div className="rounded-2xl border border-dashed border-orange-200 bg-white px-5 py-10 text-center dark:border-slate-700 dark:bg-slate-900">
             <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-orange-50 text-[#ff5500] dark:bg-orange-950/40 dark:text-orange-300">
               <Users2 className="h-5 w-5" />
@@ -3710,7 +3816,10 @@ export function MobileCreatePartyWorkerFlow({
             </button>
           </div>
         ) : (
-          visibleWorkers.map((worker) => {
+          displayGroups.map((group) => <div key={group.id} className={workerGroup === "none" ? "space-y-1" : "mb-1 overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"}>
+            {workerGroup !== "none" && <button type="button" aria-expanded={expandedGroups.includes(group.id)} onClick={() => setExpandedGroups((prev) => prev.includes(group.id) ? prev.filter((id) => id !== group.id) : [...prev, group.id])} className="flex w-full items-center gap-1.5 px-2.5 py-1.5 text-left text-[11px] font-bold text-slate-800 dark:text-slate-100"><span className="min-w-0 flex-1 truncate">{group.label}</span><span className="flex shrink-0 items-center gap-1">{(() => { const totals = group.workers.reduce((sum, user) => { const stats = getWorkerApplicationStats(user); return { total: sum.total + stats.total, approved: sum.approved + stats.approved, rejected: sum.rejected + stats.rejected, inReview: sum.inReview + stats.inReview, pending: sum.pending + stats.pending }; }, { total: 0, approved: 0, rejected: 0, inReview: 0, pending: 0 }); return ([['total', tr('Applications', 'അപേക്ഷകൾ'), 'bg-[#172554]'], ['approved', tr('Approved', 'അംഗീകരിച്ചത്'), 'bg-emerald-600'], ['rejected', tr('Rejected', 'നിരസിച്ചത്'), 'bg-red-600'], ['inReview', tr('In Review', 'പരിശോധനയിൽ'), 'bg-blue-600'], ['pending', tr('Pending', 'തീർപ്പാക്കാത്തവ'), 'bg-orange-600']] as const).map(([key, title, color]) => <span key={key} title={`${title}: ${totals[key]}`} aria-label={`${title}: ${totals[key]}`} className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[9px] font-black text-white ${color}`}>{totals[key]}</span>); })()}<ChevronRight className={`h-3.5 w-3.5 text-slate-400 transition-transform ${expandedGroups.includes(group.id) ? 'rotate-90' : ''}`} /></span></button>}
+            <div className={workerGroup === "none" ? "space-y-1" : expandedGroups.includes(group.id) ? "space-y-1 px-1.5 pb-1.5" : "hidden"}>
+            {(workerGroup === "none" || expandedGroups.includes(group.id)) && group.workers.map((worker) => {
             const designation = lang === "ml" ? worker.designationMl : worker.designationEn;
             const area = workerAreaLabel(worker, lang);
             const isActive = worker.status !== "Deactivated";
@@ -3721,9 +3830,9 @@ export function MobileCreatePartyWorkerFlow({
                 key={`${worker.id}-${worker.mobile}`}
                 type="button"
                 onClick={() => openWorkerProfile(worker)}
-                className="flex w-full flex-col gap-1.5 rounded-xl border border-slate-200 bg-white p-2.5 text-left shadow-2xs transition hover:border-[#ff5500]/40 hover:bg-[#FFFCF7] active:scale-[0.995] dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700"
+                className="flex w-full flex-col rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-left shadow-2xs transition hover:border-[#ff5500]/40 hover:bg-[#FFFCF7] active:scale-[0.995] dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700"
               >
-                <div className="flex w-full items-center gap-2.5">
+                <div className="flex w-full items-center gap-2">
                   <div className="relative shrink-0">
                     <div className="h-9 w-9 overflow-hidden rounded-full bg-orange-50 shadow-sm ring-1 ring-orange-100 dark:bg-slate-800 dark:ring-slate-800">
                       <img
@@ -3751,29 +3860,13 @@ export function MobileCreatePartyWorkerFlow({
                     </p>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
-                    {stats.approved > 0 ? (
-                      <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 text-[10px] font-black leading-none border border-[#00875A] bg-[#00875A] text-white shadow-2xs" title={tr(`Beneficiary: ${stats.approved}`, `അംഗീകരിച്ചു: ${stats.approved}`)}>
-                        {stats.approved}
-                      </span>
-                    ) : (
-                      <span className="h-5 w-[20px] shrink-0" />
-                    )}
-
-                    {stats.inReview + stats.pending > 0 ? (
-                      <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 text-[10px] font-black leading-none border border-[#f59e0b] bg-[#f59e0b] text-white shadow-2xs" title={tr(`Pending in Review: ${stats.inReview + stats.pending}`, `പരിശോധനയിൽ: ${stats.inReview + stats.pending}`)}>
-                        {stats.inReview + stats.pending}
-                      </span>
-                    ) : (
-                      <span className="h-5 w-[20px] shrink-0" />
-                    )}
-
-                    {stats.rejected > 0 ? (
-                      <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 text-[10px] font-black leading-none border border-[#FF2C2C] bg-[#FF2C2C] text-white shadow-2xs" title={tr(`Rejected: ${stats.rejected}`, `നിരസിച്ചു: ${stats.rejected}`)}>
-                        {stats.rejected}
-                      </span>
-                    ) : (
-                      <span className="h-5 w-[20px] shrink-0" />
-                    )}
+                    {([
+                      [stats.total, tr("All applications", "എല്ലാ അപേക്ഷകളും"), "bg-[#172554]"],
+                      [stats.approved, tr("Beneficiaries", "ഗുണഭോക്താക്കൾ"), "bg-emerald-600"],
+                      [stats.rejected, tr("Rejected", "നിരസിച്ചത്"), "bg-red-600"],
+                      [stats.inReview, tr("In Review", "പരിശോധനയിൽ"), "bg-blue-600"],
+                      [stats.pending, tr("Pending", "തീർപ്പാക്കാത്തവ"), "bg-orange-600"],
+                    ] as const).map(([count, label, color]) => count > 0 ? <span key={label} title={`${label}: ${count}`} aria-label={`${label}: ${count}`} className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[9px] font-black leading-none text-white ${color}`}>{count}</span> : <span key={label} aria-label={`${label}: 0`} className="h-5 w-5 shrink-0" />)}
 
                     <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
                       <ChevronRight className="h-3.5 w-3.5" />
@@ -3782,7 +3875,7 @@ export function MobileCreatePartyWorkerFlow({
                 </div>
               </button>
             );
-          })
+          })}</div></div>)
         )}
       </div>
     );
@@ -4101,10 +4194,17 @@ export function MobileCreatePartyWorkerFlow({
     return <div className="absolute inset-0 z-[110] flex items-end bg-slate-950/60" onClick={() => setWorkerSortSheetOpen(false)}>
       <div role="dialog" aria-modal="true" aria-label={tr("Sort users", "ഉപയോക്താക്കളെ ക്രമീകരിക്കുക")} onClick={event => event.stopPropagation()} className="flex max-h-[85%] w-full flex-col overflow-hidden rounded-t-[24px] border-t border-slate-200 bg-white p-4 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
         <div className="mx-auto mb-3 h-1 w-10 shrink-0 rounded-full bg-slate-300 dark:bg-slate-700" />
-        <div className="mb-2 flex shrink-0 items-center justify-between border-b border-slate-100 pb-2 dark:border-slate-800"><h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900 dark:text-white"><ArrowUpDown className="h-4 w-4 text-[#ff5500]" />{tr("Sort By", "ക്രമീകരിക്കുക")}</h2><button type="button" aria-label="Close" onClick={() => setWorkerSortSheetOpen(false)} className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300"><X className="h-4 w-4" /></button></div>
+        <div className="mb-2 flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 pb-2 dark:border-slate-800"><h2 className="flex min-w-0 items-center gap-2 text-sm font-extrabold text-slate-900 dark:text-white"><ArrowUpDown className="h-4 w-4 shrink-0 text-[#ff5500]" />{tr("Sort & Group Users", "ഉപയോക്താക്കളെ ക്രമീകരിക്കുക")}</h2><button type="button" aria-label="Close" onClick={() => setWorkerSortSheetOpen(false)} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300"><X className="h-4 w-4" /></button></div>
+        <span id="worker-group-label" className="px-3 pb-1 text-[10px] font-bold text-slate-500 dark:text-slate-400">{tr("Group By", "ഗ്രൂപ്പ് ചെയ്യുക")}</span>
+        <div className="relative mx-3 mb-1">
+          <button type="button" aria-labelledby="worker-group-label worker-group-value" aria-haspopup="listbox" aria-expanded={workerGroupPickerOpen} onClick={() => setWorkerGroupPickerOpen((open) => !open)} className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-xs font-semibold text-slate-800 transition hover:border-orange-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+            <span id="worker-group-value">{groupLabel(draftWorkerGroup)}</span><ChevronDown className={`h-4 w-4 text-slate-400 transition-transform ${workerGroupPickerOpen ? "rotate-180" : ""}`} />
+          </button>
+          {workerGroupPickerOpen && <div role="listbox" aria-labelledby="worker-group-label" className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-xl dark:border-slate-700 dark:bg-slate-800">{groupChoices.map((key) => <button key={key} type="button" role="option" aria-selected={draftWorkerGroup === key} onClick={() => { setDraftWorkerGroup(key); setWorkerGroupPickerOpen(false); }} className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-xs font-semibold transition ${draftWorkerGroup === key ? "bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300" : "text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700"}`}><span>{groupLabel(key)}</span>{draftWorkerGroup === key && <Check className="h-4 w-4 text-orange-500" />}</button>)}</div>}
+        </div>
         <div className="min-h-0 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"><p className="px-3 pb-1 pt-2 text-[10px] font-bold text-slate-500 dark:text-slate-400">{tr("Sort By", "ക്രമീകരിക്കുക")}</p><div role="radiogroup" aria-label="Sort By">{options.map(option => { const selected = metric === option.id; return <button key={option.id} type="button" role="radio" aria-checked={selected} onClick={() => setDraftWorkerSort((option.id + (option.id === "name" ? "_asc" : "_desc")) as WorkerSortOption)} className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold ${selected ? "bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300" : "text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"}`}><span>{option[lang]}</span><span className={`flex h-4 w-4 items-center justify-center rounded-full border ${selected ? "border-orange-500 bg-orange-500 text-white" : "border-slate-300 dark:border-slate-600"}`}>{selected && <Check className="h-3 w-3" />}</span></button>; })}</div>
         <p className="px-3 pb-1 pt-3 text-[10px] font-bold text-slate-500 dark:text-slate-400">{tr("Sort Order", "ക്രമം")}</p><div role="radiogroup" aria-label="Sort Order" className="mx-3 flex rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-800/70">{(metric === "name" ? [{ id: "asc", label: "A to Z" }, { id: "desc", label: "Z to A" }] : [{ id: "desc", label: tr("High to Low", "ഉയർന്നതിൽ നിന്ന് താഴേക്ക്") }, { id: "asc", label: tr("Low to High", "താഴ്ന്നതിൽ നിന്ന് മുകളിലേക്ക്") }]).map(option => <button key={option.id} type="button" role="radio" aria-checked={direction === option.id} onClick={() => setDraftWorkerSort((metric + "_" + option.id) as WorkerSortOption)} className={`flex-1 rounded-lg px-2 py-2 text-xs font-semibold ${direction === option.id ? "bg-white text-orange-700 shadow-sm dark:bg-slate-700 dark:text-orange-300" : "text-slate-500 dark:text-slate-400"}`}>{option.id === "desc" ? "↓" : "↑"} {option.label}</button>)}</div><p className="px-3 pt-2 text-[10px] text-slate-500 dark:text-slate-400">{tr("Users will be sorted by the selected criterion and order.", "തിരഞ്ഞെടുത്ത ക്രമത്തിൽ ഉപയോക്താക്കളെ കാണിക്കും.")}</p></div>
-        <button type="button" onClick={() => { setWorkerSortOption(draftWorkerSort); setWorkerSortSheetOpen(false); }} className="mt-3 shrink-0 rounded-lg bg-[#ff5500] py-2.5 text-xs font-extrabold text-white">{tr("Apply", "പ്രയോഗിക്കുക")}</button>
+        <div className="mt-3 flex shrink-0 gap-2"><button type="button" onClick={() => { setWorkerSortOption("name_asc"); setWorkerSortApplied(false); setWorkerGroup("none"); setWorkerSortSheetOpen(false); bodyRef.current?.scrollTo({ top: 0 }); }} className="rounded-lg border border-slate-300 px-4 py-2.5 text-xs font-bold text-slate-700 dark:border-slate-700 dark:text-slate-200">{tr("Reset", "റീസെറ്റ്")}</button><button type="button" onClick={() => { setWorkerSortOption(draftWorkerSort); setWorkerSortApplied(true); setWorkerGroup(groupChoices.includes(draftWorkerGroup) ? draftWorkerGroup : "none"); setExpandedGroups([]); setWorkerSortSheetOpen(false); bodyRef.current?.scrollTo({ top: 0 }); }} className="flex-1 rounded-lg bg-[#ff5500] py-2.5 text-xs font-extrabold text-white">{tr("Apply", "പ്രയോഗിക്കുക")}</button></div>
       </div></div>;
   };
 
@@ -5785,7 +5885,7 @@ export function MobileCreatePartyWorkerFlow({
                 </button>
                 <button
                   type="button"
-                  onClick={() => { setDraftWorkerSort(workerSortOption); setWorkerSortSheetOpen(true); }}
+                  onClick={() => { setDraftWorkerSort(workerSortOption); setDraftWorkerGroup(workerGroup); setWorkerGroupPickerOpen(false); setWorkerSortSheetOpen(true); }}
                   className={`relative flex h-7 w-7 items-center justify-center rounded-full border transition-colors active:scale-95 shadow-2xs ${
                     workerSortOption !== "name_asc"
                       ? "bg-[#ff5500] text-white border-orange-600"
@@ -5856,10 +5956,11 @@ export function MobileCreatePartyWorkerFlow({
         )}
       </div>
 
-      {phase === "list" && appliedWorkerFilterCount > 0 && (
+      {phase === "list" && (visibleFilterKeys.length > 0 || workerSortApplied) && (
         <div className="flex min-w-0 items-center border-b border-slate-200/70 bg-[#FAF7F2]/90 dark:border-slate-800 dark:bg-slate-900/80 shrink-0">
           <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto px-2.5 py-1.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden whitespace-nowrap">
-            {(Object.keys(defaultWorkerListFilters) as (keyof WorkerListFilters)[]).filter(key => appliedWorkerFilters[key] !== defaultWorkerListFilters[key] && appliedWorkerFilters[key]).map(key => {
+            {workerSortApplied && <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300"><button type="button" aria-label={tr("Reverse sort order", "ക്രമം വിപരീതമാക്കുക")} onClick={() => { setWorkerSortOption((previous) => `${previous.slice(0, previous.lastIndexOf("_"))}_${previous.endsWith("_asc") ? "desc" : "asc"}` as WorkerSortOption); bodyRef.current?.scrollTo({ top: 0 }); }}>{({ apps: tr("Applications", "അപേക്ഷകൾ"), benefits: tr("Beneficiaries", "ഗുണഭോക്താക്കൾ"), pending: tr("Pending", "തീർപ്പാക്കാത്തവ"), in_review: tr("In Review", "പരിശോധനയിൽ"), rejected: tr("Rejected", "നിരസിച്ചത്"), name: tr("User Name", "ഉപയോക്താവിന്റെ പേര്") } as Record<string, string>)[workerSortOption.slice(0, workerSortOption.lastIndexOf("_"))]} {workerSortOption.endsWith("_asc") ? "↑" : "↓"}</button><button type="button" aria-label={tr("Clear sorting", "ക്രമീകരണം ഒഴിവാക്കുക")} onClick={() => { setWorkerSortOption("name_asc"); setWorkerSortApplied(false); }}><X className="h-3 w-3" /></button></span>}
+            {visibleFilterKeys.map(key => {
               const value = String(appliedWorkerFilters[key]);
               const location = ["regionId", "districtId", "constituencyId", "localBodyType", "localBodyId", "wardId", "boothId", "orgUnitId"].includes(key);
               const label = key === "level" ? assignmentLevels.find(item => item.id === value)?.[lang] : key === "designationId" ? allDesignationChoices.find(item => item.id === value)?.[lang] : key === "regionId" ? regions.find(item => item.id === value)?.[lang] : key === "districtId" ? (districts.find(item => item.id === value) || organisationalDistricts.find(item => item.id === value))?.[lang] : key === "constituencyId" ? constituencies.find(item => item.id === value)?.[lang] : key === "localBodyType" ? localBodyTypeOptions.find(item => item.id === value)?.[lang] : key === "localBodyId" ? panchayats.find(item => item.id === value)?.[lang] : key === "appRole" ? rolePresets.find(item => item.id === value)?.[lang] : key === "appStatus" ? getWorkerAppStatusLabel(value, lang) : key === "schemeId" ? getWorkerSchemeLabel(value, lang) : undefined;
@@ -5881,6 +5982,8 @@ export function MobileCreatePartyWorkerFlow({
               onClick={() => {
                 setAppliedWorkerFilters({ ...defaultWorkerListFilters });
                 setDraftWorkerFilters({ ...defaultWorkerListFilters });
+                setWorkerSortOption("name_asc");
+                setWorkerSortApplied(false);
               }}
               className="text-[10.5px] font-bold text-orange-600 hover:text-orange-700 dark:text-orange-400 hover:underline transition-colors cursor-pointer whitespace-nowrap"
             >
@@ -5891,7 +5994,7 @@ export function MobileCreatePartyWorkerFlow({
       )}
       <div
         ref={bodyRef}
-        className={`flex-1 overflow-y-auto px-3.5 py-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden ${
+        className={`flex-1 overflow-y-auto pb-[max(1.5rem,env(safe-area-inset-bottom))] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden ${phase === "list" ? "px-2.5 py-2" : "px-3.5 py-3"} ${
           phase === "list" ? "bg-white dark:bg-slate-900" : ""
         }`}
       >
