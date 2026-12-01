@@ -1,4 +1,5 @@
 import { ORGANISATIONAL_DISTRICT_MANDALAMS } from "./mobileOrganisationMapping";
+import { applicationCounts, applicationMatchesStatus, applicationScope } from "./mobileApplicationCounts.mjs";
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { masterLocationIdToReport } from "./mobileLocationIdAdapter";
@@ -7447,6 +7448,12 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
   };
   const [schemeSearchQuery, setSchemeSearchQuery] = useState<string>("");
   const [selectedApplicationRecord, setSelectedApplicationRecord] = useState<MobileApplicationRecord | null>(null);
+  const [applicationListUpdates, setApplicationListUpdates] = useState<Record<string, MobileApplicationRecord>>({});
+  useEffect(() => {
+    if (selectedApplicationRecord) {
+      setApplicationListUpdates(current => current[selectedApplicationRecord.ref] === selectedApplicationRecord ? current : { ...current, [selectedApplicationRecord.ref]: selectedApplicationRecord });
+    }
+  }, [selectedApplicationRecord]);
   const [appDetailView, setAppDetailView] = useState<"overview" | "applicant" | "scheme" | "documents" | "history" | "support">("overview");
   const [collectedSubTab, setCollectedSubTab] = useState<"details" | "files">("details");
   const [openDocMenu, setOpenDocMenu] = useState<string | null>(null);
@@ -10924,7 +10931,43 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
   ].filter((application) => !deletedApplicationRefs.includes(application.ref));
 
   const applicationQuery = applicationSearchQuery.trim().toLowerCase();
-  const filteredMobileApplicationRecords = applicationRecordsForActiveFilter.filter((application) => {
+  // Additional metadata belongs only to the built-in demonstration records.
+  const mockApplicationScopes = new globalThis.Map(mobileApplicationAllPreviewRecords.map((application, index) => {
+    const location = application.locationEn.toLowerCase();
+    const constituency = constituencies.find(item => location.split(",")[0].trim() === item.en.toLowerCase());
+    const district = districts.find(item => location.split(",").pop()?.trim() === item.en.toLowerCase());
+    const orgEntry = Object.entries(ORGANISATIONAL_DISTRICT_MANDALAMS).find(([, ids]) => constituency && ids.includes(constituency.id))
+      || Object.entries(ORGANISATIONAL_DISTRICT_MANDALAMS).find(([, ids]) => district && ids.some(id => constituencies.some(item => item.id === id && item.districtId === district.id)));
+    const orgId = orgEntry?.[0] || "";
+    const regionId = Object.keys(REGION_ORGANISATIONAL_DISTRICTS).find(id => REGION_ORGANISATIONAL_DISTRICTS[id].includes(orgId)) || "";
+    const assigned = index % 6 === 5 ? null : TEAM_MEMBER_OPTIONS[index % TEAM_MEMBER_OPTIONS.length];
+    const isKazhakkoottam = constituency?.en.toLowerCase() === "kazhakkoottam";
+    const areaIds = ["area-kazh-main", "area-kariavattom", "area-technopark", "area-chanthavila", "area-menamkulam"];
+    const areaWards = ["ward_1", "ward_2", "ward_1", "ward_3", "ward_5"];
+    const areaIndex = index % areaIds.length;
+    const followUp = index % 4;
+    return [application.ref, { constituencyId: constituency?.id || "", orgId, regionId, memberId: assigned?.id || "", designationId: assigned?.designationId || "", areaId: isKazhakkoottam ? areaIds[areaIndex] : "", wardId: isKazhakkoottam ? areaWards[areaIndex] : "", followUp: (["none", "overdue", "today", "upcoming"] as const)[followUp] }] as const;
+  }));
+  const applicationScopeRecords: MobileApplicationRecord[] = applicationScope(
+    [...mobileApplicationAllPreviewRecords, ...savedApplicationRecords, ...(userRole === "state_admin" ? Object.values(applicationListUpdates) : [])],
+    deletedApplicationRefs, () => true,
+  );
+  const matchesApplicationScope = (application: MobileApplicationRecord) => {
+    if (userRole === "state_admin" && selectedPeriod !== "all_time") {
+      const base = new Date(currentSelectedDate.getFullYear(), currentSelectedDate.getMonth(), currentSelectedDate.getDate());
+      let start = new Date(base), end = new Date(base);
+      if (selectedPeriod === "custom_single" || selectedPeriod === "custom_range") {
+        start = new Date(selectedDateInfo?.startDate || base);
+        end = new Date(selectedDateInfo?.endDate || start);
+      } else if (selectedPeriod === "yesterday") { start.setDate(start.getDate() - 1); end = new Date(start); }
+      else if (selectedPeriod === "this_week" || selectedPeriod === "last_week") { start.setDate(start.getDate() - start.getDay() - (selectedPeriod === "last_week" ? 7 : 0)); end = new Date(start); end.setDate(end.getDate() + 6); }
+      else if (selectedPeriod === "this_month" || selectedPeriod === "last_month") { start = new Date(base.getFullYear(), base.getMonth() - (selectedPeriod === "last_month" ? 1 : 0), 1); end = new Date(start.getFullYear(), start.getMonth() + 1, 0); }
+      else if (selectedPeriod === "this_quarter") { start = new Date(base.getFullYear(), Math.floor(base.getMonth() / 3) * 3, 1); end = new Date(start.getFullYear(), start.getMonth() + 3, 0); }
+      else if (selectedPeriod === "this_year" || selectedPeriod === "last_year") { const year = base.getFullYear() - (selectedPeriod === "last_year" ? 1 : 0); start = new Date(year, 0, 1); end = new Date(year, 11, 31); }
+      start.setHours(0, 0, 0, 0); end.setHours(23, 59, 59, 999);
+      const date = new Date(application.appliedDate);
+      if (Number.isNaN(date.getTime()) || date < start || date > end) return false;
+    }
     // 1. Text Search Query
     if (applicationQuery) {
       const matchesSearch = [
@@ -10986,9 +11029,11 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
 
     // 4. Ward / Location Filter (Supports multi-select & single-select)
     const hasMultiWard = appSelectedWardIds.length > 0 && !appSelectedWardIds.includes("all");
+    const mockScope = mockApplicationScopes.get(application.ref);
     if (hasMultiWard) {
       const locText = `${application.locationEn} ${application.locationMl}`.toLowerCase();
       const matchesAnyWard = appSelectedWardIds.some((wardId) => {
+        if (mockScope) return mockScope.wardId === wardId || (wardId === "booth_101" && mockScope.wardId === "ward_1") || (wardId === "booth_102" && mockScope.wardId === "ward_2");
         if (wardId === "ward_1" && (locText.includes("1") || locText.includes("kazhak"))) return true;
         if (wardId === "ward_2" && (locText.includes("2") || locText.includes("kariavattom"))) return true;
         if (wardId === "ward_3" && (locText.includes("3") || locText.includes("chanthavila"))) return true;
@@ -11002,6 +11047,8 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
     } else {
       const activeWard = appSelectedWard !== "all" ? appSelectedWard : appFilterLocation;
       if (activeWard !== "all") {
+        if (mockScope && !(mockScope.wardId === activeWard || (activeWard === "booth_101" && mockScope.wardId === "ward_1") || (activeWard === "booth_102" && mockScope.wardId === "ward_2"))) return false;
+        if (!mockScope) {
         const locText = `${application.locationEn} ${application.locationMl}`.toLowerCase();
         if (activeWard === "ward_1" && !locText.includes("1") && !locText.includes("kazhak")) return false;
         if (activeWard === "ward_2" && !locText.includes("2") && !locText.includes("kariavattom")) return false;
@@ -11010,17 +11057,56 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
         if (activeWard === "ward_5" && !locText.includes("5") && !locText.includes("menamkulam")) return false;
         if (activeWard === "booth_101" && !locText.includes("101")) return false;
         if (activeWard === "booth_102" && !locText.includes("102")) return false;
+        }
       }
     }
 
     // 5. Assigned Worker (if team view and worker filter applied)
     if (partyWorkerTab === "team" && appFilterAssignedWorker !== "all") {
-      if (appFilterAssignedWorker === "unassigned" && (application.assistedByEn || application.assistedByMl)) return false;
-      if (appFilterAssignedWorker === "dhyan" && !application.assistedByEn?.toLowerCase().includes("dhyan")) return false;
-      if (appFilterAssignedWorker === "anjali" && !application.assistedByEn?.toLowerCase().includes("anjali")) return false;
+      if (mockScope) {
+        if ((mockScope.memberId || "unassigned") !== appFilterAssignedWorker) return false;
+      } else if (appFilterAssignedWorker === "unassigned" && (application.assistedByEn || application.assistedByMl)) return false;
+      else if (appFilterAssignedWorker !== "unassigned") {
+        const member = TEAM_MEMBER_OPTIONS.find(item => item.id === appFilterAssignedWorker);
+        if (!member || application.assistedByEn?.toLowerCase() !== member.name.toLowerCase()) return false;
+      }
+    }
+
+    if (partyWorkerTab === "team" && appFilterDesignation !== "all") {
+      if (mockScope ? mockScope.designationId !== appFilterDesignation : !TEAM_MEMBER_OPTIONS.some(member => member.designationId === appFilterDesignation && member.name.toLowerCase() === application.assistedByEn?.toLowerCase())) return false;
+    }
+
+    const location = `${application.locationEn} ${application.locationMl}`.toLowerCase();
+    const matchesConstituency = (id: string) => {
+      const constituency = constituencies.find(item => item.id === id);
+      return !!constituency && (location.includes(constituency.en.toLowerCase()) || location.includes(constituency.ml.toLowerCase()));
+    };
+    if (appSelectedMandalam !== "all" && (mockScope ? mockScope.constituencyId !== appSelectedMandalam : !matchesConstituency(appSelectedMandalam))) return false;
+    if (appSelectedOrgDistrict !== "all" && (mockScope ? mockScope.orgId !== appSelectedOrgDistrict : !(ORGANISATIONAL_DISTRICT_MANDALAMS[appSelectedOrgDistrict] || []).some(matchesConstituency))) return false;
+    if (appSelectedRegion !== "all" && (mockScope ? mockScope.regionId !== appSelectedRegion : !(REGION_ORGANISATIONAL_DISTRICTS[appSelectedRegion] || []).some(id => (ORGANISATIONAL_DISTRICT_MANDALAMS[id] || []).some(matchesConstituency)))) return false;
+    if (appSelectedArea !== "all") {
+      const area = getAreaLabel(appSelectedArea).toLowerCase();
+      if (mockScope ? mockScope.areaId !== appSelectedArea : !area || !location.includes(area.replace(/\s+area$/, ""))) return false;
+    }
+
+    const followUpFilters = appSelectedFollowUpFilters.length && !appSelectedFollowUpFilters.includes("all") ? appSelectedFollowUpFilters : appFilterFollowUp === "all" ? [] : [appFilterFollowUp];
+    if (followUpFilters.length) {
+      const date = mobileCollectionRecords.find(record => record.reference === application.ref)?.followUpDate || "";
+      const today = getLocalIsoDate();
+      const state = date ? date < today ? "overdue" : date === today ? "today" : "upcoming" : mockScope?.followUp || "none";
+      if (!followUpFilters.includes(state)) return false;
     }
 
     return true;
+  };
+  const scopedApplicationRecords = applicationScopeRecords.filter(matchesApplicationScope);
+  const { ready: readyToApplyCount, pending: documentPendingCount } = applicationCounts(scopedApplicationRecords);
+  const activeApplicationStatuses = selectedAppStatusFilters.length && !selectedAppStatusFilters.includes("all")
+    ? selectedAppStatusFilters
+    : applicationStatusFilter === "all" ? [] : [applicationStatusFilter];
+  const filteredMobileApplicationRecords = scopedApplicationRecords.filter(application => {
+    if (!activeApplicationStatuses.length) return true;
+    return activeApplicationStatuses.some(selected => applicationMatchesStatus(application, selected));
   });
 
   const displayedMobileApplicationRecords = [...filteredMobileApplicationRecords];
@@ -12142,14 +12228,14 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
       <div
         key={menuKey}
         onClick={() => openMobileApplicationDetail(application)}
-        className="group relative cursor-pointer rounded-lg border border-slate-200/80 bg-white px-3 py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-200 hover:border-slate-300/80 hover:shadow-[0_8px_24px_-12px_rgba(15,23,42,0.18)] dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700"
+        className="group relative cursor-pointer rounded-lg border border-slate-200/80 bg-white px-3 py-1.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-200 hover:border-slate-300/80 hover:shadow-[0_8px_24px_-12px_rgba(15,23,42,0.18)] dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700"
       >
         <div className="flex min-w-0 items-center justify-between gap-2">
           <div className="min-w-0 flex-1">
-            <h4 className="truncate text-[13px] font-extrabold leading-tight text-[#0a0f1d] transition-colors duration-150 group-hover:text-[#f15a0a] dark:text-white dark:group-hover:text-orange-400">
+            <h4 className="truncate text-[11px] font-extrabold leading-tight text-[#0a0f1d] transition-colors duration-150 group-hover:text-[#f15a0a] dark:text-white dark:group-hover:text-orange-400">
               {schemeTitle}
             </h4>
-            <p className="mt-0.5 truncate text-[10.5px] font-medium leading-tight text-slate-500 dark:text-slate-400">
+            <p className="mt-0.5 truncate text-[12.5px] font-medium leading-tight text-[#c2410c] dark:text-orange-400">
               {applicantName}
             </p>
           </div>
@@ -20062,22 +20148,16 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
 
                   if (!showIntakeKpis) return null;
 
-                  const docVerifiedSeedLen = Math.max(1, mobileApplicationRecordsByStatus.document_verification_completed.length);
-                  const appReceivedSeedLen = Math.max(1, mobileApplicationRecordsByStatus.application_received.length);
-                  const totalIntakeSeedLen = docVerifiedSeedLen + appReceivedSeedLen;
-
-                  const readyToApplyCount = Math.round(partyWorkerMetrics.pending * (docVerifiedSeedLen / totalIntakeSeedLen));
-                  const documentPendingCount = partyWorkerMetrics.pending - readyToApplyCount;
-
                   return (
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          setSelectedAppStatusFilters(["all"]);
                           setApplicationStatusFilter((prev) =>
                             prev === "document_verification_completed" ? "all" : "document_verification_completed"
-                          )
-                        }
+                          );
+                        }}
                         className={`flex min-h-[64px] items-center justify-between gap-2 rounded-xl border p-2.5 text-left shadow-2xs transition-all cursor-pointer ${
                           applicationStatusFilter === "document_verification_completed"
                             ? "border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/30"
@@ -20097,11 +20177,12 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
 
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          setSelectedAppStatusFilters(["all"]);
                           setApplicationStatusFilter((prev) =>
                             prev === "application_received" ? "all" : "application_received"
-                          )
-                        }
+                          );
+                        }}
                         className={`flex min-h-[64px] items-center justify-between gap-2 rounded-xl border p-2.5 text-left shadow-2xs transition-all cursor-pointer ${
                           applicationStatusFilter === "application_received"
                             ? "border-orange-300 bg-orange-50 dark:border-orange-800 dark:bg-orange-950/30"

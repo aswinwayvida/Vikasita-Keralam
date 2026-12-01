@@ -1014,7 +1014,7 @@ export function MobileCreatePartyWorkerFlow({
   const [draftWorkerSort, setDraftWorkerSort] = useState<WorkerSortOption>("name_asc");
   const [workerGroup, setWorkerGroup] = useState<WorkerGroup>("none");
   const [draftWorkerGroup, setDraftWorkerGroup] = useState<WorkerGroup>("none");
-  const [expandedGroups, setExpandedGroups] = useState<string[]>([]);
+  const [expandedGroups, setExpandedGroups] = useState<string[] | null>(null);
   const [workerSortSheetOpen, setWorkerSortSheetOpen] = useState(false);
   const [workerGroupPickerOpen, setWorkerGroupPickerOpen] = useState(false);
   const [workerFiltersOpen, setWorkerFiltersOpen] = useState(false);
@@ -3790,6 +3790,7 @@ export function MobileCreatePartyWorkerFlow({
       const nameOrder = a.label.localeCompare(b.label, lang, { numeric: true });
       return statKey ? direction * (a.sortTotal - b.sortTotal) || nameOrder : direction * nameOrder;
     });
+    const openGroups = expandedGroups ?? (workerGroup !== "none" && displayGroups.length ? [displayGroups[0].id] : []);
 
     return (
       <div className="space-y-1">
@@ -3816,10 +3817,10 @@ export function MobileCreatePartyWorkerFlow({
             </button>
           </div>
         ) : (
-          displayGroups.map((group) => <div key={group.id} className={workerGroup === "none" ? "space-y-1" : "mb-1 overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"}>
-            {workerGroup !== "none" && <button type="button" aria-expanded={expandedGroups.includes(group.id)} onClick={() => setExpandedGroups((prev) => prev.includes(group.id) ? prev.filter((id) => id !== group.id) : [...prev, group.id])} className="flex w-full items-center gap-1.5 px-2.5 py-1.5 text-left text-[11px] font-bold text-slate-800 dark:text-slate-100"><span className="min-w-0 flex-1 truncate">{group.label}</span><span className="flex shrink-0 items-center gap-1">{(() => { const totals = group.workers.reduce((sum, user) => { const stats = getWorkerApplicationStats(user); return { total: sum.total + stats.total, approved: sum.approved + stats.approved, rejected: sum.rejected + stats.rejected, inReview: sum.inReview + stats.inReview, pending: sum.pending + stats.pending }; }, { total: 0, approved: 0, rejected: 0, inReview: 0, pending: 0 }); return ([['total', tr('Applications', 'അപേക്ഷകൾ'), 'bg-[#172554]'], ['approved', tr('Approved', 'അംഗീകരിച്ചത്'), 'bg-emerald-600'], ['rejected', tr('Rejected', 'നിരസിച്ചത്'), 'bg-red-600'], ['inReview', tr('In Review', 'പരിശോധനയിൽ'), 'bg-blue-600'], ['pending', tr('Pending', 'തീർപ്പാക്കാത്തവ'), 'bg-orange-600']] as const).map(([key, title, color]) => <span key={key} title={`${title}: ${totals[key]}`} aria-label={`${title}: ${totals[key]}`} className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[9px] font-black text-white ${color}`}>{totals[key]}</span>); })()}<ChevronRight className={`h-3.5 w-3.5 text-slate-400 transition-transform ${expandedGroups.includes(group.id) ? 'rotate-90' : ''}`} /></span></button>}
-            <div className={workerGroup === "none" ? "space-y-1" : expandedGroups.includes(group.id) ? "space-y-1 px-1.5 pb-1.5" : "hidden"}>
-            {(workerGroup === "none" || expandedGroups.includes(group.id)) && group.workers.map((worker) => {
+          displayGroups.map((group) => <div key={group.id} className={workerGroup === "none" ? "space-y-1" : "mb-1 overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"}>
+            {workerGroup !== "none" && <button type="button" aria-expanded={openGroups.includes(group.id)} onClick={() => setExpandedGroups(openGroups.includes(group.id) ? openGroups.filter((id) => id !== group.id) : [...openGroups, group.id])} className="flex w-full items-center gap-1.5 px-2.5 py-1.5 text-left text-[11px] font-bold text-slate-800 dark:text-slate-100"><span className="flex min-w-0 flex-1 items-center gap-1"><UserRound aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#ff5500]" /><span className="truncate">{group.label}</span><span className="shrink-0 text-slate-500 dark:text-slate-400" aria-label={tr(`${group.workers.length} users`, `${group.workers.length} ഉപയോക്താക്കൾ`)}>({group.workers.length})</span></span><span className="flex shrink-0 items-center gap-1">{(() => { const totals = group.workers.reduce((sum, user) => { const stats = getWorkerApplicationStats(user); return { total: sum.total + stats.total, approved: sum.approved + stats.approved, rejected: sum.rejected + stats.rejected, inReview: sum.inReview + stats.inReview, pending: sum.pending + stats.pending }; }, { total: 0, approved: 0, rejected: 0, inReview: 0, pending: 0 }); return ([['total', tr('Applications', 'അപേക്ഷകൾ'), 'bg-[#172554]'], ['approved', tr('Approved', 'അംഗീകരിച്ചത്'), 'bg-emerald-600'], ['rejected', tr('Rejected', 'നിരസിച്ചത്'), 'bg-red-600'], ['inReview', tr('In Review', 'പരിശോധനയിൽ'), 'bg-blue-600'], ['pending', tr('Pending', 'തീർപ്പാക്കാത്തവ'), 'bg-orange-600']] as const).map(([key, title, color]) => <span key={key} title={`${title}: ${totals[key]}`} aria-label={`${title}: ${totals[key]}`} className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[9px] font-black text-white ${color}`}>{totals[key]}</span>); })()}<ChevronRight className={`h-3.5 w-3.5 text-slate-400 transition-transform ${openGroups.includes(group.id) ? 'rotate-90' : ''}`} /></span></button>}
+            <div className={workerGroup === "none" ? "space-y-1" : openGroups.includes(group.id) ? "space-y-1 px-1.5 pb-1.5" : "hidden"}>
+            {(workerGroup === "none" || openGroups.includes(group.id)) && group.workers.map((worker) => {
             const designation = lang === "ml" ? worker.designationMl : worker.designationEn;
             const area = workerAreaLabel(worker, lang);
             const isActive = worker.status !== "Deactivated";
@@ -4204,7 +4205,7 @@ export function MobileCreatePartyWorkerFlow({
         </div>
         <div className="min-h-0 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"><p className="px-3 pb-1 pt-2 text-[10px] font-bold text-slate-500 dark:text-slate-400">{tr("Sort By", "ക്രമീകരിക്കുക")}</p><div role="radiogroup" aria-label="Sort By">{options.map(option => { const selected = metric === option.id; return <button key={option.id} type="button" role="radio" aria-checked={selected} onClick={() => setDraftWorkerSort((option.id + (option.id === "name" ? "_asc" : "_desc")) as WorkerSortOption)} className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold ${selected ? "bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300" : "text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"}`}><span>{option[lang]}</span><span className={`flex h-4 w-4 items-center justify-center rounded-full border ${selected ? "border-orange-500 bg-orange-500 text-white" : "border-slate-300 dark:border-slate-600"}`}>{selected && <Check className="h-3 w-3" />}</span></button>; })}</div>
         <p className="px-3 pb-1 pt-3 text-[10px] font-bold text-slate-500 dark:text-slate-400">{tr("Sort Order", "ക്രമം")}</p><div role="radiogroup" aria-label="Sort Order" className="mx-3 flex rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-800/70">{(metric === "name" ? [{ id: "asc", label: "A to Z" }, { id: "desc", label: "Z to A" }] : [{ id: "desc", label: tr("High to Low", "ഉയർന്നതിൽ നിന്ന് താഴേക്ക്") }, { id: "asc", label: tr("Low to High", "താഴ്ന്നതിൽ നിന്ന് മുകളിലേക്ക്") }]).map(option => <button key={option.id} type="button" role="radio" aria-checked={direction === option.id} onClick={() => setDraftWorkerSort((metric + "_" + option.id) as WorkerSortOption)} className={`flex-1 rounded-lg px-2 py-2 text-xs font-semibold ${direction === option.id ? "bg-white text-orange-700 shadow-sm dark:bg-slate-700 dark:text-orange-300" : "text-slate-500 dark:text-slate-400"}`}>{option.id === "desc" ? "↓" : "↑"} {option.label}</button>)}</div><p className="px-3 pt-2 text-[10px] text-slate-500 dark:text-slate-400">{tr("Users will be sorted by the selected criterion and order.", "തിരഞ്ഞെടുത്ത ക്രമത്തിൽ ഉപയോക്താക്കളെ കാണിക്കും.")}</p></div>
-        <div className="mt-3 flex shrink-0 gap-2"><button type="button" onClick={() => { setWorkerSortOption("name_asc"); setWorkerSortApplied(false); setWorkerGroup("none"); setWorkerSortSheetOpen(false); bodyRef.current?.scrollTo({ top: 0 }); }} className="rounded-lg border border-slate-300 px-4 py-2.5 text-xs font-bold text-slate-700 dark:border-slate-700 dark:text-slate-200">{tr("Reset", "റീസെറ്റ്")}</button><button type="button" onClick={() => { setWorkerSortOption(draftWorkerSort); setWorkerSortApplied(true); setWorkerGroup(groupChoices.includes(draftWorkerGroup) ? draftWorkerGroup : "none"); setExpandedGroups([]); setWorkerSortSheetOpen(false); bodyRef.current?.scrollTo({ top: 0 }); }} className="flex-1 rounded-lg bg-[#ff5500] py-2.5 text-xs font-extrabold text-white">{tr("Apply", "പ്രയോഗിക്കുക")}</button></div>
+        <div className="mt-3 flex shrink-0 gap-2"><button type="button" onClick={() => { setWorkerSortOption("name_asc"); setWorkerSortApplied(false); setWorkerGroup("none"); setWorkerSortSheetOpen(false); bodyRef.current?.scrollTo({ top: 0 }); }} className="rounded-lg border border-slate-300 px-4 py-2.5 text-xs font-bold text-slate-700 dark:border-slate-700 dark:text-slate-200">{tr("Reset", "റീസെറ്റ്")}</button><button type="button" onClick={() => { setWorkerSortOption(draftWorkerSort); setWorkerSortApplied(true); setWorkerGroup(groupChoices.includes(draftWorkerGroup) ? draftWorkerGroup : "none"); setExpandedGroups(null); setWorkerSortSheetOpen(false); bodyRef.current?.scrollTo({ top: 0 }); }} className="flex-1 rounded-lg bg-[#ff5500] py-2.5 text-xs font-extrabold text-white">{tr("Apply", "പ്രയോഗിക്കുക")}</button></div>
       </div></div>;
   };
 
@@ -4441,6 +4442,7 @@ export function MobileCreatePartyWorkerFlow({
 
   const renderProfile = () => {
     if (!profile) return null;
+    const assistedCounts = getWorkerApplicationStats(profile);
     const designationLevel = partyDesignations.find(
       (item) => item.en === profile.designationEn || item.ml === profile.designationMl,
     )?.level;
@@ -4672,7 +4674,7 @@ export function MobileCreatePartyWorkerFlow({
                     : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
                 }`}
               >
-                19
+                {assistedCounts.total}
               </span>
             </button>
           </div>
@@ -4915,7 +4917,7 @@ export function MobileCreatePartyWorkerFlow({
                       onClick={() => setAssistedStatusFilter("all")}
                       className="flex-1 py-1.5 px-1 flex flex-col items-center justify-center text-center transition-all cursor-pointer hover:bg-slate-100/60 dark:hover:bg-slate-800/40"
                     >
-                      <span className="text-[12px] font-black text-slate-900 dark:text-white leading-none">5</span>
+                      <span className="text-[12px] font-black text-slate-900 dark:text-white leading-none">{assistedCounts.total}</span>
                       <span className="text-[7.5px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5 whitespace-nowrap">
                         {tr("Applications", "അപേക്ഷകൾ")}
                       </span>
@@ -4926,7 +4928,7 @@ export function MobileCreatePartyWorkerFlow({
                       onClick={() => setAssistedStatusFilter("approved")}
                       className="flex-1 py-1.5 px-1 flex flex-col items-center justify-center text-center transition-all cursor-pointer hover:bg-slate-100/60 dark:hover:bg-slate-800/40"
                     >
-                      <span className="text-[12px] font-black text-[#00875A] dark:text-emerald-400 leading-none">3</span>
+                      <span className="text-[12px] font-black text-[#00875A] dark:text-emerald-400 leading-none">{assistedCounts.approved}</span>
                       <span className="text-[7.5px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5 whitespace-nowrap">
                         {tr("Beneficiary", "അംഗീകരിച്ചു")}
                       </span>
@@ -4937,7 +4939,7 @@ export function MobileCreatePartyWorkerFlow({
                       onClick={() => setAssistedStatusFilter("rejected")}
                       className="flex-1 py-1.5 px-1 flex flex-col items-center justify-center text-center transition-all cursor-pointer hover:bg-slate-100/60 dark:hover:bg-slate-800/40"
                     >
-                      <span className="text-[12px] font-black text-[#DC2626] dark:text-rose-400 leading-none">0</span>
+                      <span className="text-[12px] font-black text-[#DC2626] dark:text-rose-400 leading-none">{assistedCounts.rejected}</span>
                       <span className="text-[7.5px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5 whitespace-nowrap">
                         {tr("Rejected", "നിരസിച്ചു")}
                       </span>
@@ -4948,7 +4950,7 @@ export function MobileCreatePartyWorkerFlow({
                       onClick={() => setAssistedStatusFilter("in_review")}
                       className="flex-1 py-1.5 px-1 flex flex-col items-center justify-center text-center transition-all cursor-pointer hover:bg-slate-100/60 dark:hover:bg-slate-800/40"
                     >
-                      <span className="text-[12px] font-black text-[#2563EB] dark:text-blue-400 leading-none">0</span>
+                      <span className="text-[12px] font-black text-[#2563EB] dark:text-blue-400 leading-none">{assistedCounts.inReview}</span>
                       <span className="text-[7.5px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5 whitespace-nowrap">
                         {tr("In Review", "പരിശോധനയിൽ")}
                       </span>
@@ -4959,7 +4961,7 @@ export function MobileCreatePartyWorkerFlow({
                       onClick={() => setAssistedStatusFilter("pending")}
                       className="flex-1 py-1.5 px-1 flex flex-col items-center justify-center text-center transition-all cursor-pointer hover:bg-slate-100/60 dark:hover:bg-slate-800/40"
                     >
-                      <span className="text-[12px] font-black text-[#EA580C] dark:text-amber-400 leading-none">2</span>
+                      <span className="text-[12px] font-black text-[#EA580C] dark:text-amber-400 leading-none">{assistedCounts.pending}</span>
                       <span className="text-[7.5px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5 whitespace-nowrap">
                         {tr("Pending", "തീർപ്പില്ലാത്തവ")}
                       </span>
