@@ -2320,6 +2320,13 @@ const schemeAllocationArray = [
   ...Array(10).fill(5),
 ];
 
+// Preview-only associations: the area master is district-wide and does not
+// contain authoritative area-to-mandalam relationships for every mandalam.
+const beneficiaryAreasForMandalam = (mandalamId: string) => {
+  const mandalam = constituencies.find(item => item.id === mandalamId);
+  return mandalam ? panchayats.filter(item => item.districtId === mandalam.districtId) : [];
+};
+
 const createBeneficiarySamples = () => {
   const samples: any[] = [];
   let globalIndex = 0;
@@ -2328,7 +2335,7 @@ const createBeneficiarySamples = () => {
     const mandalam = constituencies.find((item) => item.id === cluster.mandalamId);
     const district = districts.find((item) => item.id === mandalam?.districtId);
     const org = organisationalDistricts.find((item) => item.id === cluster.orgId);
-    const areas = panchayats.filter((item) => item.constituencyId === cluster.mandalamId);
+    const areas = beneficiaryAreasForMandalam(cluster.mandalamId);
     const region = ["od-tvm-city", "od-klm-west", "od-alp-north", "od-ptm"].includes(cluster.orgId)
       ? "reg-south"
       : ["od-ekm-city", "od-tsr-city", "od-pkd-east", "od-ktm-west", "od-idk-north"].includes(cluster.orgId)
@@ -2360,6 +2367,7 @@ const createBeneficiarySamples = () => {
         mandalam: cluster.mandalamId,
         area: area?.id || "",
         ward: ward?.id || "",
+        orgLevel: ["region", "org_district", "mandalam", "area", "ward"][globalIndex % 5],
         date: `2026-10-${String((i % 28) + 1).padStart(2, "0")}`,
         phone: "+91 94471 23456",
         benefitsReceived,
@@ -12775,7 +12783,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
         label = c ? c[lang] : (item.mandalam || (lang === "ml" ? "നിയമസഭാ മണ്ഡലം" : "Assembly Mandalam"));
       } else if (beneficiaryGroupBy === "area") {
         id = item.area || "unknown";
-        const area = panchayats.find(unit => unit.id === item.area && unit.constituencyId === item.mandalam);
+        const area = beneficiaryAreasForMandalam(item.mandalam).find(unit => unit.id === item.area);
         label = area ? area[lang] : (lang === "ml" ? "ഏരിയ ലഭ്യമല്ല" : "Area unavailable");
       } else if (beneficiaryGroupBy === "ward") {
         id = item.area && item.ward ? `${item.area}:${item.ward}` : "unknown";
@@ -17848,14 +17856,15 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                                   const all = { value: "all", label: tr("All", "എല്ലാം") };
                                   const picker = (label: string, key: keyof typeof beneficiaryDraft, options: { value: string; label: string }[], onChange?: (value: string) => void) => <div key={key} className="[&>div>button]:h-8 [&>div>button]:px-2.5"><label className="mb-0.5 block text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">{label}</label><MobileFilterPicker label={label} value={beneficiaryDraft[key]} options={options} onChange={onChange || (value => update({ [key]: value }))} searchLabel={tr("Search...", "തിരയുക...")} /></div>;
                                   const level = beneficiaryDraft.level;
-                                  const orgs = organisationalDistricts.map(item => ({ value: item.id, label: item[lang] }));
-                                  const mandalams = getAvailableMandalams("all", beneficiaryDraft.org).map(item => ({ value: item.id, label: item[lang] }));
-                                  const areas = panchayats.filter(item => beneficiaryDraft.mandalam === "all" || item.constituencyId === beneficiaryDraft.mandalam).map(item => ({ value: item.id, label: item[lang] }));
+                                  const alphabetically = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label, lang);
+                                  const orgs = organisationalDistricts.map(item => ({ value: item.id, label: item[lang] })).sort(alphabetically);
+                                  const mandalams = getAvailableMandalams("all", beneficiaryDraft.org).map(item => ({ value: item.id, label: item[lang] })).sort(alphabetically);
+                                  const areas = (beneficiaryDraft.mandalam === "all" ? panchayats : beneficiaryAreasForMandalam(beneficiaryDraft.mandalam)).map(item => ({ value: item.id, label: item[lang] })).sort(alphabetically);
                                   const wardOptions = beneficiaryDraft.area === "all" ? [] : getWardsForLocalBody(beneficiaryDraft.area).map(item => ({ value: item.id, label: lang === "ml" ? item.displayMl : item.displayEn }));
                                   return <>
                                     {userRole === "party_worker" ? picker(tr("Select Ward / Booth", "വാർഡ് / ബൂത്ത് തിരഞ്ഞെടുക്കുക"), "ward", [all, ...["ward_1", "ward_2", "ward_3", "ward_4", "ward_5", "booth_101", "booth_102"].map(id => ({ value: id, label: getWardLabel(id) }))]) : <>
                                       {picker(tr("Select Location Level", "സ്ഥല തലം തിരഞ്ഞെടുക്കുക"), "level", [{ value: "state", label: tr("State", "സംസ്ഥാനം") }, { value: "region", label: tr("Region", "മേഖല") }, { value: "org_district", label: tr("Organisational District", "ഓർഗനൈസേഷണൽ ജില്ല") }, { value: "mandalam", label: tr("Assembly Mandalam", "നിയമസഭാ മണ്ഡലം") }, { value: "area", label: tr("Area", "ഏരിയ") }, { value: "ward", label: tr("Ward", "വാർഡ്") }], value => { setDraftBeneficiaryExplicitLevel(true); update({ level: value, region: "all", org: "all", mandalam: "all", area: "all", ward: "all" }); })}
-                                      {level === "region" && picker(tr("Region", "മേഖല"), "region", [all, ...["reg-north", "reg-central", "reg-south"].map(id => ({ value: id, label: getRegionLabel(id) }))])}
+                                      {level === "region" && picker(tr("Region", "മേഖല"), "region", [all, ...["reg-north", "reg-central", "reg-south"].map(id => ({ value: id, label: getRegionLabel(id) })).sort(alphabetically)])}
                                       {["org_district", "mandalam", "area", "ward"].includes(level) && picker(tr("Organisational District", "ഓർഗനൈസേഷണൽ ജില്ല"), "org", [all, ...orgs], value => update({ org: value, mandalam: "all", area: "all", ward: "all" }))}
                                       {["mandalam", "area", "ward"].includes(level) && picker(tr("Assembly Mandalam", "നിയമസഭാ മണ്ഡലം"), "mandalam", [all, ...mandalams], value => update({ mandalam: value, area: "all", ward: "all" }))}
                                       {["area", "ward"].includes(level) && picker(tr("Area", "ഏരിയ"), "area", [all, ...areas], value => update({ area: value, ward: "all" }))}
