@@ -1219,7 +1219,7 @@ export function MobileReportsPage({
   const [groupBy, setGroupBy] = useState("none");
   const [groupMetric, setGroupMetric] = useState("total");
   const [groupOrder, setGroupOrder] = useState("desc");
-  const [collapsedGroups, setCollapsedGroups] = useState<string[]>([]);
+  const [collapsedGroups, setCollapsedGroups] = useState<string[] | null>(null);
   const [groupStatusFilters, setGroupStatusFilters] = useState<Record<string, "all" | "approved" | "rejected" | "in_review" | "pending">>({});
   const [draftSchemeCardSort, setDraftSchemeCardSort] = useState("total_desc");
 
@@ -1245,7 +1245,7 @@ export function MobileReportsPage({
   const [appliedSchemeFilter, setAppliedSchemeFilter] = useState<SchemeFilterState>(initialMobileFilter);
   useEffect(() => {
     setGroupBy("none");
-    setCollapsedGroups([]);
+    setCollapsedGroups(null);
     setGroupStatusFilters({});
   }, [appliedSchemeFilter.locationLevel]);
   const [draftSchemeFilter, setDraftSchemeFilter] = useState<SchemeFilterState>(initialMobileFilter);
@@ -1619,7 +1619,7 @@ export function MobileReportsPage({
       <div className="flex min-w-0 items-center border-b border-slate-200/70 dark:border-slate-800 bg-[#FAF7F2]/90 dark:bg-slate-900/80 shrink-0">
         {/* Active Filter Chips & View */}
         <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto px-2.5 py-1.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden whitespace-nowrap">
-          {groupActive && <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"><button type="button" onClick={() => setGroupOrder((order) => order === "desc" ? "asc" : "desc")} aria-label="Reverse group sort order">{groupBy === "none" ? (lang === "ml" ? "ഗ്രൂപ്പില്ല" : "No grouping") : ({ region: "Region", org_district: "Organisational District", mandalam: "Assembly Mandalam", area: "Area", ward: "Ward" } as Record<string, string>)[groupBy]} · {SCHEME_SORT_METRICS.find((option) => option.value === groupMetric)?.[lang === "ml" ? "ml" : "en"]} {groupOrder === "desc" ? "↓" : "↑"}</button><button type="button" onClick={() => { setGroupBy("none"); setGroupMetric("total"); setGroupOrder("desc"); setCollapsedGroups([]); setGroupStatusFilters({}); }} aria-label="Clear group and sort"><X className="h-3 w-3" /></button></span>}
+          {groupActive && <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"><button type="button" onClick={() => setGroupOrder((order) => order === "desc" ? "asc" : "desc")} aria-label="Reverse group sort order">{groupBy === "none" ? (lang === "ml" ? "ഗ്രൂപ്പില്ല" : "No grouping") : ({ region: "Region", org_district: "Organisational District", mandalam: "Assembly Mandalam", area: "Area", ward: "Ward" } as Record<string, string>)[groupBy]} · {SCHEME_SORT_METRICS.find((option) => option.value === groupMetric)?.[lang === "ml" ? "ml" : "en"]} {groupOrder === "desc" ? "↓" : "↑"}</button><button type="button" onClick={() => { setGroupBy("none"); setGroupMetric("total"); setGroupOrder("desc"); setCollapsedGroups(null); setGroupStatusFilters({}); }} aria-label="Clear group and sort"><X className="h-3 w-3" /></button></span>}
           {showSchemeSort && schemeCardSort !== "total_desc" && <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"><button type="button" onClick={() => setSchemeCardSort((current) => { const [metric, direction] = current.split("_"); return `${metric}_${direction === "asc" ? "desc" : "asc"}`; })} aria-label="Reverse sort order">{SCHEME_CARD_SORT_OPTIONS.find((option) => option.value === schemeCardSort)?.label}</button><button type="button" onClick={() => setSchemeCardSort("total_desc")} aria-label="Clear sort"><X className="h-3 w-3" /></button></span>}
           {hasTeamDesignation && <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[10.5px] font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"><span>{(DESIGNATION_OPTIONS_BY_LEVEL[appliedSchemeFilter.locationLevel] || DESIGNATION_OPTIONS_BY_LEVEL.state).find(option => option.id === appliedSchemeFilter.designation)?.[lang === "ml" ? "ml" : "en"] || appliedSchemeFilter.designation}</span><button type="button" aria-label={lang === "ml" ? "പദവി ഒഴിവാക്കുക" : "Remove designation"} onClick={() => setAppliedSchemeFilter(prev => ({ ...prev, designation: "all" }))}><X className="h-3 w-3" /></button></span>}
           {hasTeamMember && <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[10.5px] font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"><span>{getFilteredTeamMembers(appliedSchemeFilter.locationLevel).find(member => member.id === appliedSchemeFilter.teamMember)?.name || appliedSchemeFilter.teamMember}</span><button type="button" aria-label={lang === "ml" ? "ടീം അംഗത്തെ ഒഴിവാക്കുക" : "Remove team member"} onClick={() => setAppliedSchemeFilter(prev => ({ ...prev, teamMember: "all" }))}><X className="h-3 w-3" /></button></span>}
@@ -1769,7 +1769,7 @@ export function MobileReportsPage({
               setGroupBy("none");
               setGroupMetric("total");
               setGroupOrder("desc");
-              setCollapsedGroups([]);
+              setCollapsedGroups(null);
               setGroupStatusFilters({});
             }}
             className="text-[10.5px] font-bold text-orange-600 hover:text-orange-700 dark:text-orange-400 hover:underline transition-colors cursor-pointer whitespace-nowrap"
@@ -3265,7 +3265,8 @@ export function MobileReportsPage({
               </div>
             ) : applicationFilterInPhone && groupBy !== "none" ? (
               sampleGroups.map((group) => {
-                const expanded = collapsedGroups.includes(group.name);
+                const openGroups = collapsedGroups ?? (sampleGroups.length ? [sampleGroups[0].name] : []);
+                const expanded = openGroups.includes(group.name);
                 const activeFilter = groupStatusFilters[group.name];
                 const sourceApps = group.allApps && group.allApps.length > 0 ? group.allApps : group.apps;
                 const groupAppsToRender = activeFilter === "all"
@@ -3279,9 +3280,7 @@ export function MobileReportsPage({
                   status: "all" | "approved" | "rejected" | "in_review" | "pending"
                 ) => {
                   e.stopPropagation();
-                  setCollapsedGroups((current) =>
-                    current.includes(group.name) ? current : [...current, group.name]
-                  );
+                  setCollapsedGroups(openGroups.includes(group.name) ? openGroups : [...openGroups, group.name]);
                   setGroupStatusFilters((prev) => {
                     const currentStatus = prev[group.name];
                     if (currentStatus === status && status !== "all") {
@@ -3301,20 +3300,12 @@ export function MobileReportsPage({
                       tabIndex={0}
                       aria-expanded={expanded}
                       onClick={() =>
-                        setCollapsedGroups((current) =>
-                          expanded
-                            ? current.filter((name) => name !== group.name)
-                            : [...current, group.name]
-                        )
+                        setCollapsedGroups(expanded ? openGroups.filter((name) => name !== group.name) : [...openGroups, group.name])
                       }
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") {
                           e.preventDefault();
-                          setCollapsedGroups((current) =>
-                            expanded
-                              ? current.filter((name) => name !== group.name)
-                              : [...current, group.name]
-                          );
+                          setCollapsedGroups(expanded ? openGroups.filter((name) => name !== group.name) : [...openGroups, group.name]);
                         }
                       }}
                       className={`flex w-full items-center justify-between px-3 py-2 text-left text-xs font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer select-none ${
@@ -3323,8 +3314,9 @@ export function MobileReportsPage({
                           : ""
                       }`}
                     >
-                      <span className="min-w-0 flex-1 truncate text-[12px] font-bold text-slate-900 dark:text-white pr-1.5">
-                        {group.name}
+                      <span className="flex min-w-0 flex-1 items-center gap-1.5 pr-1.5 text-[12px] font-bold text-slate-900 dark:text-white">
+                        <FileText aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#ff5500]" />
+                        <span className="truncate">{group.name}</span>
                       </span>
                       <div className="flex shrink-0 items-center gap-1 sm:gap-1.5" onClick={(e) => e.stopPropagation()}>
                         {/* 1. Applications: Dark blue */}
@@ -3389,11 +3381,7 @@ export function MobileReportsPage({
 
                         <ChevronDown
                           onClick={() =>
-                            setCollapsedGroups((current) =>
-                              expanded
-                                ? current.filter((name) => name !== group.name)
-                                : [...current, group.name]
-                            )
+                            setCollapsedGroups(expanded ? openGroups.filter((name) => name !== group.name) : [...openGroups, group.name])
                           }
                           className={`ml-1 h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-slate-500 transition-transform duration-200 cursor-pointer ${
                             expanded ? "" : "-rotate-90"
@@ -3466,7 +3454,7 @@ export function MobileReportsPage({
           const groupLabels: Record<string, string> = { region: "Region", org_district: "Organisational District", mandalam: "Assembly Mandalam", area: "Area", ward: "Ward", none: "No Grouping" };
           const defaults: Record<SchemeLocationLevel, string> = { state: "org_district", region: "org_district", org_district: "mandalam", mandalam: "area", area: "ward", ward: "none" };
           const choices = appliedSchemeFilter.locationLevel === "state" ? ["none", "org_district", "region"] : [...new Set(["none", defaults[appliedSchemeFilter.locationLevel]])];
-          return createPortal(<div className="absolute inset-0 z-[120] flex items-end bg-slate-950/60" onClick={() => setGroupSortOpen(false)}><div role="dialog" aria-modal="true" aria-label="Group and sort" onClick={(event) => event.stopPropagation()} className="flex max-h-[85%] w-full flex-col rounded-t-[24px] border-t border-slate-200 bg-white p-4 shadow-2xl dark:border-slate-800 dark:bg-slate-900"><div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-700" /><div className="mb-2 flex items-center justify-between border-b border-slate-100 pb-2 dark:border-slate-800"><h2 className="text-sm font-extrabold text-slate-900 dark:text-white">{lang === "ml" ? "ഗ്രൂപ്പും ക്രമവും" : "Group & Sort"}</h2><button type="button" onClick={() => setGroupSortOpen(false)} aria-label="Close" className="rounded-full bg-slate-100 p-1.5 dark:bg-slate-800"><X className="h-4 w-4" /></button></div><div className="min-h-0 space-y-3 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"><p className="text-[10px] text-slate-500 dark:text-slate-400">{lang === "ml" ? "മാതൃകാ സംഘടനാ വിവരങ്ങൾ" : "Sample organisation assignments"}</p><div className="space-y-1"><span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">Group By</span><MobileFilterPicker label="Group By" value={groupBy} options={choices.map((choice) => ({ value: choice, label: groupLabels[choice] }))} onChange={(value) => { setGroupBy(value); setCollapsedGroups([]); setGroupStatusFilters({}); }} /></div><div className="space-y-1"><span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">Sort By</span><MobileFilterPicker label="Sort By" value={groupMetric} options={SCHEME_SORT_METRICS.filter((option) => option.value !== "name").map((option) => ({ value: option.value, label: lang === "ml" ? option.ml : option.en }))} onChange={setGroupMetric} /></div><div><p className="mb-1 text-[10px] font-bold text-slate-500 dark:text-slate-400">Sort Order</p><div className="flex rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-800">{[{ id: "desc", text: "↓ High to Low" }, { id: "asc", text: "↑ Low to High" }].map((option) => <button key={option.id} type="button" aria-pressed={groupOrder === option.id} onClick={() => setGroupOrder(option.id)} className={`flex-1 rounded-lg px-2 py-2 text-xs font-bold ${groupOrder === option.id ? "bg-white text-orange-700 shadow-sm dark:bg-slate-700 dark:text-orange-300" : "text-slate-500 dark:text-slate-400"}`}>{option.text}</button>)}</div></div></div><button type="button" onClick={() => { setSchemeStatusFilter(groupMetric === "total" ? "all" : groupMetric === "review" ? "in_review" : groupMetric as "approved" | "pending" | "rejected"); setGroupSortOpen(false); }} className="mt-3 rounded-lg bg-[#ff5500] py-2.5 text-xs font-extrabold text-white">{lang === "ml" ? "പ്രയോഗിക്കുക" : "Apply"}</button></div></div>, phone);
+          return createPortal(<div className="absolute inset-0 z-[120] flex items-end bg-slate-950/60" onClick={() => setGroupSortOpen(false)}><div role="dialog" aria-modal="true" aria-label="Group and sort" onClick={(event) => event.stopPropagation()} className="flex max-h-[85%] w-full flex-col rounded-t-[24px] border-t border-slate-200 bg-white p-4 shadow-2xl dark:border-slate-800 dark:bg-slate-900"><div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-700" /><div className="mb-2 flex items-center justify-between border-b border-slate-100 pb-2 dark:border-slate-800"><h2 className="text-sm font-extrabold text-slate-900 dark:text-white">{lang === "ml" ? "ഗ്രൂപ്പും ക്രമവും" : "Group & Sort"}</h2><button type="button" onClick={() => setGroupSortOpen(false)} aria-label="Close" className="rounded-full bg-slate-100 p-1.5 dark:bg-slate-800"><X className="h-4 w-4" /></button></div><div className="min-h-0 space-y-3 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"><p className="text-[10px] text-slate-500 dark:text-slate-400">{lang === "ml" ? "മാതൃകാ സംഘടനാ വിവരങ്ങൾ" : "Sample organisation assignments"}</p><div className="space-y-1"><span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">Group By</span><MobileFilterPicker label="Group By" value={groupBy} options={choices.map((choice) => ({ value: choice, label: groupLabels[choice] }))} onChange={(value) => { setGroupBy(value); setCollapsedGroups(null); setGroupStatusFilters({}); }} /></div><div className="space-y-1"><span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">Sort By</span><MobileFilterPicker label="Sort By" value={groupMetric} options={SCHEME_SORT_METRICS.filter((option) => option.value !== "name").map((option) => ({ value: option.value, label: lang === "ml" ? option.ml : option.en }))} onChange={setGroupMetric} /></div><div><p className="mb-1 text-[10px] font-bold text-slate-500 dark:text-slate-400">Sort Order</p><div className="flex rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-800">{[{ id: "desc", text: "↓ High to Low" }, { id: "asc", text: "↑ Low to High" }].map((option) => <button key={option.id} type="button" aria-pressed={groupOrder === option.id} onClick={() => setGroupOrder(option.id)} className={`flex-1 rounded-lg px-2 py-2 text-xs font-bold ${groupOrder === option.id ? "bg-white text-orange-700 shadow-sm dark:bg-slate-700 dark:text-orange-300" : "text-slate-500 dark:text-slate-400"}`}>{option.text}</button>)}</div></div></div><button type="button" onClick={() => { setSchemeStatusFilter(groupMetric === "total" ? "all" : groupMetric === "review" ? "in_review" : groupMetric as "approved" | "pending" | "rejected"); setGroupSortOpen(false); }} className="mt-3 rounded-lg bg-[#ff5500] py-2.5 text-xs font-extrabold text-white">{lang === "ml" ? "പ്രയോഗിക്കുക" : "Apply"}</button></div></div>, phone);
         })()}
         {renderApplicationFilterSheet()}
       </div>
