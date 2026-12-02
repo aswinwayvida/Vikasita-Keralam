@@ -23,6 +23,7 @@ import {
   RefreshCw,
   UserCheck,
   Trash2,
+  Power,
   Plus,
   Search,
   ChevronDown,
@@ -2064,7 +2065,7 @@ function BeneficiariesPage() {
                                       className="cursor-pointer text-xs font-semibold"
                                     >
                                       <Eye className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
-                                      {lang === "ml" ? "കാണുക" : "View"}
+                                      {lang === "ml" ? "അപേക്ഷകനെ കാണുക" : "View Applicant"}
                                     </DropdownMenuItem>
 
                                     <DropdownMenuItem
@@ -2086,49 +2087,41 @@ function BeneficiariesPage() {
                                       {lang === "ml" ? "തിരുത്തുക" : "Edit"}
                                     </DropdownMenuItem>
 
-                                    <DropdownMenuSub>
-                                      <DropdownMenuSubTrigger className="cursor-pointer text-xs font-semibold">
-                                        <RefreshCw className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
-                                        {lang === "ml" ? "സ്റ്റാറ്റസ് മാറ്റുക" : "Change Status"}
-                                      </DropdownMenuSubTrigger>
-                                      <DropdownMenuSubContent className="w-48 p-1">
-                                        {availableStatuses.map((st) => (
-                                          <DropdownMenuItem
-                                            key={st}
-                                            onClick={() => handleUpdateStatus(b.id, st)}
-                                            className={`cursor-pointer text-xs font-semibold ${b.status === st ? "bg-accent font-bold" : ""}`}
-                                          >
-                                            {st}
-                                          </DropdownMenuItem>
-                                        ))}
-                                      </DropdownMenuSubContent>
-                                    </DropdownMenuSub>
+                                    <DropdownMenuItem
+  onClick={() => {
+    const cleanMobile = b.mobile ? b.mobile.replace(/[^0-9]/g, "").slice(-10) : "";
+    navigate({
+      to: "/admin/whatsapp",
+      search: cleanMobile ? { phone: cleanMobile } : undefined,
+    });
+  }}
+  className="cursor-pointer text-xs font-semibold"
+>
+  <MessageCircle className="h-3.5 w-3.5 mr-2 text-blue-600 dark:text-blue-400" />
+  {lang === "ml" ? "സന്ദേശം" : "Message"}
+</DropdownMenuItem>
 
-                                    <DropdownMenuSub>
-                                      <DropdownMenuSubTrigger className="cursor-pointer text-xs font-semibold">
-                                        <UserCheck className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
-                                        {lang === "ml" ? "മറ്റൊരാൾക്ക് അസൈൻ ചെയ്യുക" : "Assign to Other User"}
-                                      </DropdownMenuSubTrigger>
-                                      <DropdownMenuSubContent className="w-56 p-1">
-                                        {availableReviewers.map((rev) => (
-                                          <DropdownMenuItem
-                                            key={rev}
-                                            onClick={() => handleAssignUser(b.id, rev)}
-                                            className={`cursor-pointer text-xs font-semibold ${b.createdBy === rev ? "bg-accent font-bold" : ""}`}
-                                          >
-                                            {rev}
-                                          </DropdownMenuItem>
-                                        ))}
-                                        <DropdownMenuSeparator />
-                                        <DropdownMenuItem
-                                          onClick={() => navigate({ to: "/admin/settings/new-role", search: { returnTo: "/admin/beneficiaries" } })}
-                                          className="cursor-pointer text-xs font-bold text-primary"
-                                        >
-                                          <Plus className="h-3.5 w-3.5 mr-2 text-primary" />
-                                          {lang === "ml" ? "+ പുതിയ റോൾ സൃഷ്ടിക്കുക..." : "+ Create New Role..."}
-                                        </DropdownMenuItem>
-                                      </DropdownMenuSubContent>
-                                    </DropdownMenuSub>
+<DropdownMenuItem
+  onClick={() => {
+    const rawDigits = b.mobile?.replace(/[^0-9]/g, "") || "9447012345";
+    const formattedPhone = rawDigits.length === 10 ? `91${rawDigits}` : rawDigits;
+    window.open(`https://wa.me/${formattedPhone}`, "_blank");
+  }}
+  className="cursor-pointer text-xs font-semibold"
+>
+  <MessageCircle className="h-3.5 w-3.5 mr-2 text-emerald-600 dark:text-emerald-400" />
+  {lang === "ml" ? "വാട്ട്സ്ആപ്പ്" : "WhatsApp"}
+</DropdownMenuItem>
+
+<DropdownMenuItem
+  onClick={() => handleUpdateStatus(b.id, b.status === "Active" || b.status === "Verified" ? "Inactive" : "Active")}
+  className="cursor-pointer text-xs font-semibold"
+>
+  <Power className="h-3.5 w-3.5 mr-2 text-amber-600 dark:text-amber-400" />
+  {b.status === "Active" || b.status === "Verified"
+    ? (lang === "ml" ? "നിർജ്ജീവമാക്കുക" : "Deactivate")
+    : (lang === "ml" ? "സജീവമാക്കുക" : "Activate")}
+</DropdownMenuItem>
 
                                     <DropdownMenuSeparator />
 

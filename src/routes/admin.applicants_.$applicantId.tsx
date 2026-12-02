@@ -32,6 +32,8 @@ import {
   BadgeCheck,
   ExternalLink,
   MoreVertical,
+  MessageCircle,
+  Power,
   MessageSquare,
   Ban,
   Trash2,
@@ -56,6 +58,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   DropdownMenuCheckboxItem,
+  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import {
   Sheet,
@@ -1024,7 +1027,7 @@ function ApplicantProfileDetailsPage() {
   const formattedAadhaar = rawAadhaar.replace(/(\d{4})(?=\d)/g, "$1 ");
 
   // Application Status Counts
-  const approvedCount = profile.applications.filter((a) => a.status === "Approved").length;
+  const approvedCount = profile.applications.filter((a) => a.status === "Approved" || a.status === "Submitted").length;
   const inReviewCount = profile.applications.filter((a) => a.status === "In Review").length;
   const pendingCount = profile.applications.filter(
     (a) => a.status === "Pending" || a.status === "Document Verified" || a.status === "Received"
@@ -1045,6 +1048,8 @@ function ApplicantProfileDetailsPage() {
             app.status === "Document Verified" ||
             app.status === "Received"
         );
+      } else if (schemeStatusFilter === "Approved") {
+        list = list.filter((app) => app.status === "Approved" || app.status === "Submitted");
       } else {
         list = list.filter((app) => app.status === schemeStatusFilter);
       }
@@ -1148,136 +1153,20 @@ function ApplicantProfileDetailsPage() {
               </div>
             </div>
 
-            {/* Counts Summary Bar & Action Controls */}
+            {/* Action Controls */}
             <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
-              <div className="flex items-center gap-2 bg-muted/40 px-3 py-1.5 rounded-lg border border-border/60">
-                {/* Applications Count Button */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSchemeStatusFilter("all");
-                    setActiveTab("schemes");
-                  }}
-                  className={`text-center px-1.5 py-0.5 rounded cursor-pointer transition-colors ${
-                    schemeStatusFilter === "all" && activeTab === "schemes"
-                      ? "bg-primary/10 ring-1 ring-primary/30"
-                      : "hover:bg-muted/80"
-                  }`}
-                  title={lang === "ml" ? "എല്ലാ അപേക്ഷകളും കാണുക" : "Show All Applications"}
-                >
-                  <p className="font-display text-base font-extrabold text-foreground leading-none">
-                    {profile.applications.length}
-                  </p>
-                  <p className="text-[9.5px] font-semibold text-muted-foreground mt-0.5">
-                    {lang === "ml" ? "അപേക്ഷകൾ" : "Applications"}
-                  </p>
-                </button>
-                <div className="h-5 w-px bg-border/60" />
-
-                {/* Approved Count Button */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSchemeStatusFilter("Approved");
-                    setActiveTab("schemes");
-                  }}
-                  className={`text-center px-1.5 py-0.5 rounded cursor-pointer transition-colors ${
-                    schemeStatusFilter === "Approved" && activeTab === "schemes"
-                      ? "bg-emerald-500/15 ring-1 ring-emerald-500/30"
-                      : "hover:bg-muted/80"
-                  }`}
-                  title={lang === "ml" ? "അംഗീകരിച്ചവ കാണുക" : "Show Approved"}
-                >
-                  <p className="font-display text-base font-extrabold text-emerald-600 leading-none">
-                    {approvedCount}
-                  </p>
-                  <p className="text-[9.5px] font-semibold text-muted-foreground mt-0.5">
-                    {lang === "ml" ? "അംഗീകരിച്ചു" : "Approved"}
-                  </p>
-                </button>
-                <div className="h-5 w-px bg-border/60" />
-
-                {/* In Review Count Button */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSchemeStatusFilter("In Review");
-                    setActiveTab("schemes");
-                  }}
-                  className={`text-center px-1.5 py-0.5 rounded cursor-pointer transition-colors ${
-                    schemeStatusFilter === "In Review" && activeTab === "schemes"
-                      ? "bg-blue-500/15 ring-1 ring-blue-500/30"
-                      : "hover:bg-muted/80"
-                  }`}
-                  title={lang === "ml" ? "അവലോകനത്തിലുള്ളവ കാണുക" : "Show In Review"}
-                >
-                  <p className="font-display text-base font-extrabold text-blue-600 leading-none">
-                    {inReviewCount}
-                  </p>
-                  <p className="text-[9.5px] font-semibold text-muted-foreground mt-0.5">
-                    {lang === "ml" ? "അവലോകനത്തിൽ" : "In Review"}
-                  </p>
-                </button>
-                <div className="h-5 w-px bg-border/60" />
-
-                {/* Pending Count Button */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSchemeStatusFilter("Pending");
-                    setActiveTab("schemes");
-                  }}
-                  className={`text-center px-1.5 py-0.5 rounded cursor-pointer transition-colors ${
-                    schemeStatusFilter === "Pending" && activeTab === "schemes"
-                      ? "bg-amber-500/15 ring-1 ring-amber-500/30"
-                      : "hover:bg-muted/80"
-                  }`}
-                  title={lang === "ml" ? "പെൻഡിംഗ് അപേക്ഷകൾ കാണുക" : "Show Pending"}
-                >
-                  <p className="font-display text-base font-extrabold text-amber-600 leading-none">
-                    {pendingCount}
-                  </p>
-                  <p className="text-[9.5px] font-semibold text-muted-foreground mt-0.5">
-                    {lang === "ml" ? "പെൻഡിംഗ്" : "Pending"}
-                  </p>
-                </button>
-                <div className="h-5 w-px bg-border/60" />
-
-                {/* Rejected Count Button */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSchemeStatusFilter("Rejected");
-                    setActiveTab("schemes");
-                  }}
-                  className={`text-center px-1.5 py-0.5 rounded cursor-pointer transition-colors ${
-                    schemeStatusFilter === "Rejected" && activeTab === "schemes"
-                      ? "bg-rose-500/15 ring-1 ring-rose-500/30"
-                      : "hover:bg-muted/80"
-                  }`}
-                  title={lang === "ml" ? "നിരസിച്ചവ കാണുക" : "Show Rejected"}
-                >
-                  <p className="font-display text-base font-extrabold text-rose-600 leading-none">
-                    {rejectedCount}
-                  </p>
-                  <p className="text-[9.5px] font-semibold text-muted-foreground mt-0.5">
-                    {lang === "ml" ? "നിരസിച്ചു" : "Rejected"}
-                  </p>
-                </button>
-              </div>
-
               {/* 3-Dot Actions Menu (Edit Profile redirects to Create New Application Mobile Verification page) */}
               <div className="flex items-center gap-1.5">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button
                       type="button"
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer shadow-2xs"
+                      className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer shadow-2xs"
                     >
                       <MoreVertical className="h-4 w-4" />
                     </button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-44">
+                  <DropdownMenuContent align="end" className="w-56 p-1 space-y-0.5 shadow-xl border-border">
                     <DropdownMenuItem
                       onClick={() => {
                         const cleanMobile = profile.mobile.replace(/\D/g, "").replace(/^91/, "");
@@ -1293,29 +1182,52 @@ function ApplicantProfileDetailsPage() {
                       }}
                       className="cursor-pointer font-semibold text-xs gap-2"
                     >
-                      <Pencil className="h-3.5 w-3.5 text-primary" />
-                      {lang === "ml" ? "പ്രൊഫൈൽ എഡിറ്റ് ചെയ്യുക" : "Edit Profile"}
+                      <Pencil className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
+                      {lang === "ml" ? "അപേക്ഷകന്റെ വിവരങ്ങൾ എഡിറ്റ് ചെയ്യുക" : "Edit Applicant Details"}
                     </DropdownMenuItem>
+
                     <DropdownMenuItem
-                      onClick={() => toast.success(lang === "ml" ? "സന്ദേശം അയച്ചു" : "Message sent to applicant")}
+                      onClick={() => {
+                        const cleanMobile = profile.mobile ? profile.mobile.replace(/[^0-9]/g, "").slice(-10) : "";
+                        navigate({
+                          to: "/admin/whatsapp",
+                          search: cleanMobile ? { phone: cleanMobile } : undefined,
+                        });
+                      }}
                       className="cursor-pointer font-semibold text-xs gap-2"
                     >
-                      <MessageSquare className="h-3.5 w-3.5 text-blue-500" />
-                      {lang === "ml" ? "സന്ദേശം അയക്കുക" : "Message"}
+                      <MessageCircle className="h-3.5 w-3.5 mr-2 text-blue-600 dark:text-blue-400" />
+                      {lang === "ml" ? "സന്ദേശം" : "Message"}
                     </DropdownMenuItem>
+
                     <DropdownMenuItem
-                      onClick={() => toast.warning(lang === "ml" ? "പ്രൊഫൈൽ നിർജ്ജീവമാക്കി" : "Profile disabled")}
-                      className="cursor-pointer font-semibold text-xs gap-2 text-amber-600 focus:text-amber-600"
+                      onClick={() => {
+                        const rawDigits = profile.mobile?.replace(/[^0-9]/g, "") || "9447012345";
+                        const formattedPhone = rawDigits.length === 10 ? `91${rawDigits}` : rawDigits;
+                        window.open(`https://wa.me/${formattedPhone}`, "_blank");
+                      }}
+                      className="cursor-pointer font-semibold text-xs gap-2"
                     >
-                      <Ban className="h-3.5 w-3.5" />
-                      {lang === "ml" ? "നിർജ്ജീവമാക്കുക" : "Disable"}
+                      <MessageCircle className="h-3.5 w-3.5 mr-2 text-emerald-600 dark:text-emerald-400" />
+                      {lang === "ml" ? "വാട്ട്സ്ആപ്പ്" : "WhatsApp"}
                     </DropdownMenuItem>
+
                     <DropdownMenuItem
-                      onClick={() => toast.error(lang === "ml" ? "പ്രൊഫൈൽ നീക്കംചെയ്തു" : "Profile deleted")}
-                      className="cursor-pointer font-semibold text-xs gap-2 text-rose-600 focus:text-rose-600"
+                      onClick={() => toast.warning(lang === "ml" ? "അപേക്ഷകനെ നിർജ്ജീവമാക്കി" : "Applicant deactivated")}
+                      className="cursor-pointer font-semibold text-xs gap-2"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      {lang === "ml" ? "നീക്കം ചെയ്യുക" : "Delete"}
+                      <Power className="h-3.5 w-3.5 mr-2 text-amber-600 dark:text-amber-400" />
+                      {lang === "ml" ? "അപേക്ഷകനെ നിർജ്ജീവമാക്കുക" : "Deactivate Applicant"}
+                    </DropdownMenuItem>
+
+                    <DropdownMenuSeparator />
+
+                    <DropdownMenuItem
+                      onClick={() => toast.error(lang === "ml" ? "അപേക്ഷകനെ നീക്കംചെയ്തു" : "Applicant deleted")}
+                      className="cursor-pointer font-semibold text-xs gap-2 text-destructive focus:bg-destructive/10 focus:text-destructive"
+                    >
+                      <Trash2 className="h-3.5 w-3.5 mr-2 text-destructive" />
+                      {lang === "ml" ? "അപേക്ഷകനെ നീക്കം ചെയ്യുക" : "Delete Applicant"}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -1652,83 +1564,117 @@ function ApplicantProfileDetailsPage() {
 
         {/* Tab 2: Applied Schemes Content */}
         {activeTab === "schemes" && (
-          <div className="rounded-xl border border-border bg-card p-3.5 space-y-3 shadow-2xs">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-3">
-              <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <FileText className="h-4 w-4" />
-                </span>
-                <div>
-                  <h2 className="font-display text-base font-bold text-foreground">
-                    {lang === "ml"
-                      ? `${profile.fullName}-ന്റെ അപേക്ഷകൾ`
-                      : `Applications of ${profile.fullName}`}
-                  </h2>
+          <div className="rounded-xl border border-border bg-card overflow-hidden shadow-2xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 p-3.5 sm:p-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <FileText className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <h2 className="font-display text-base font-bold text-foreground">
+                      {lang === "ml"
+                        ? `${profile.fullName}-ന്റെ അപേക്ഷകൾ`
+                        : `Applications of ${profile.fullName}`}
+                    </h2>
+                  </div>
+                </div>
+
+                {/* Status Metric Card */}
+                <div className="inline-flex items-center overflow-hidden rounded-md border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
+                  <button
+                    type="button"
+                    onClick={() => setSchemeStatusFilter("all")}
+                    title={lang === "ml" ? "എല്ലാ അപേക്ഷകളും കാണിക്കുക" : "Show all applications"}
+                    className={cn(
+                      "flex flex-col items-center justify-center px-2.5 py-0.5 sm:px-3 sm:py-0.5 transition-colors cursor-pointer border-r border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60",
+                      schemeStatusFilter === "all" && "bg-slate-100 dark:bg-slate-800 font-bold"
+                    )}
+                  >
+                    <span className="text-xs font-extrabold text-slate-900 dark:text-slate-100 leading-tight">
+                      {profile.applications.length}
+                    </span>
+                    <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 leading-tight">
+                      {lang === "ml" ? "അപേക്ഷകൾ" : "Applications"}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setSchemeStatusFilter(schemeStatusFilter === "Approved" ? "all" : "Approved")}
+                    title={lang === "ml" ? "അംഗീകരിച്ചവ വഴി ഫിൽട്ടർ ചെയ്യുക" : "Filter by Approved"}
+                    className={cn(
+                      "flex flex-col items-center justify-center px-2.5 py-0.5 sm:px-3 sm:py-0.5 transition-colors cursor-pointer border-r border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60",
+                      schemeStatusFilter === "Approved" && "bg-emerald-50 dark:bg-emerald-950/40 font-bold"
+                    )}
+                  >
+                    <span className="text-xs font-extrabold text-emerald-600 dark:text-emerald-400 leading-tight">
+                      {approvedCount}
+                    </span>
+                    <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 leading-tight">
+                      {lang === "ml" ? "അംഗീകരിച്ചത്" : "Approved"}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setSchemeStatusFilter(schemeStatusFilter === "Rejected" ? "all" : "Rejected")}
+                    title={lang === "ml" ? "നിരസിച്ചവ വഴി ഫിൽട്ടർ ചെയ്യുക" : "Filter by Rejected"}
+                    className={cn(
+                      "flex flex-col items-center justify-center px-2.5 py-0.5 sm:px-3 sm:py-0.5 transition-colors cursor-pointer border-r border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60",
+                      schemeStatusFilter === "Rejected" && "bg-rose-50 dark:bg-rose-950/40 font-bold"
+                    )}
+                  >
+                    <span className="text-xs font-extrabold text-rose-600 dark:text-rose-400 leading-tight">
+                      {rejectedCount}
+                    </span>
+                    <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 leading-tight">
+                      {lang === "ml" ? "നിരസിച്ചത്" : "Rejected"}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setSchemeStatusFilter(schemeStatusFilter === "In Review" ? "all" : "In Review")}
+                    title={lang === "ml" ? "പരിശോധനയിലുള്ളവ വഴി ഫിൽട്ടർ ചെയ്യുക" : "Filter by In Review"}
+                    className={cn(
+                      "flex flex-col items-center justify-center px-2.5 py-0.5 sm:px-3 sm:py-0.5 transition-colors cursor-pointer border-r border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60",
+                      schemeStatusFilter === "In Review" && "bg-blue-50 dark:bg-blue-950/40 font-bold"
+                    )}
+                  >
+                    <span className="text-xs font-extrabold text-blue-600 dark:text-blue-400 leading-tight">
+                      {inReviewCount}
+                    </span>
+                    <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 leading-tight">
+                      {lang === "ml" ? "പരിശോധനയിൽ" : "In Review"}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setSchemeStatusFilter(schemeStatusFilter === "Pending" ? "all" : "Pending")}
+                    title={lang === "ml" ? "തീർപ്പുകൽപ്പിക്കാത്തവ വഴി ഫിൽട്ടർ ചെയ്യുക" : "Filter by Pending"}
+                    className={cn(
+                      "flex flex-col items-center justify-center px-2.5 py-0.5 sm:px-3 sm:py-0.5 transition-colors cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60",
+                      schemeStatusFilter === "Pending" && "bg-amber-50 dark:bg-amber-950/40 font-bold"
+                    )}
+                  >
+                    <span className="text-xs font-extrabold text-amber-600 dark:text-amber-500 leading-tight">
+                      {pendingCount}
+                    </span>
+                    <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 leading-tight">
+                      {lang === "ml" ? "തീർപ്പുകൽപ്പിക്കാത്തത്" : "Pending"}
+                    </span>
+                  </button>
                 </div>
               </div>
 
-              {/* Right Side Controls: Date Filter, Manage Columns Icon, Status Dropdown & Apply New Scheme Button */}
+              {/* Right Side Controls: Date Filter, Apply New Scheme Button & 3-dot Menu */}
               <div className="flex flex-wrap items-center gap-2.5">
                 {/* 1. Date Filter Control */}
                 <ApplicantDateFilterControl lang={lang} onFilterChange={setDateFilterState} />
 
-                {/* 2. Manage Columns Action (Icon Button) */}
-                <button
-                  type="button"
-                  onClick={() => setIsManageColumnsOpen(true)}
-                  className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer shrink-0 shadow-2xs"
-                  title={lang === "ml" ? "കോളങ്ങൾ നിയന്ത്രിക്കുക" : "Manage Columns"}
-                >
-                  <Columns3 className="h-4 w-4" />
-                </button>
-
-                {/* 3. All Statuses Dropdown */}
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <button
-                      type="button"
-                      className="inline-flex h-8 items-center justify-between gap-2 px-3 rounded-md border border-border bg-card text-xs font-semibold text-foreground hover:bg-muted/50 focus:border-primary focus:outline-none cursor-pointer shadow-2xs"
-                    >
-                      <span>
-                        {schemeStatusFilter === "all"
-                          ? lang === "ml"
-                            ? "എല്ലാ സ്റ്റാറ്റസും"
-                            : "All Statuses"
-                          : schemeStatusFilter}
-                      </span>
-                      <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent
-                    align="end"
-                    className="w-48 rounded-md border border-border bg-white dark:bg-slate-900 p-1 shadow-md"
-                  >
-                    {[
-                      { value: "all", en: "All Statuses", ml: "എല്ലാ സ്റ്റാറ്റസും (All Status)" },
-                      { value: "Approved", en: "Approved", ml: "അംഗീകരിച്ചു (Approved)" },
-                      { value: "Rejected", en: "Rejected", ml: "നിരസിച്ചു (Rejected)" },
-                      { value: "In Review", en: "In Review", ml: "അവലോകനത്തിൽ (In Review)" },
-                      { value: "Submitted", en: "Submitted", ml: "സമർപ്പിച്ചു (Submitted)" },
-                      { value: "Document Verified", en: "Document Verified", ml: "രേഖകൾ ശരിയാണെന്ന് സ്ഥിരീകരിച്ചു (Document Verified)" },
-                      { value: "Received", en: "Received", ml: "സ്വീകരിച്ചു (Received)" },
-                      { value: "Pending", en: "Pending", ml: "പെൻഡിംഗ് (Pending)" },
-                    ].map((opt) => (
-                      <DropdownMenuItem
-                        key={opt.value}
-                        onClick={() => setSchemeStatusFilter(opt.value)}
-                        className={cn(
-                          "rounded-md text-xs font-medium cursor-pointer",
-                          schemeStatusFilter === opt.value &&
-                            "bg-primary/10 text-primary font-semibold"
-                        )}
-                      >
-                        {lang === "ml" ? opt.ml : opt.en}
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-
-                {/* 4. Apply New Scheme Button (Direct Link to Create New Application - Eligible Schemes Step) */}
+                {/* 2. Apply New Scheme Button (Direct Link to Create New Application - Eligible Schemes Step) */}
                 <Button
                   onClick={() => {
                     const cleanMobile = profile.mobile.replace(/\D/g, "").replace(/^91/, "");
@@ -1749,7 +1695,7 @@ function ApplicantProfileDetailsPage() {
                   <span>{lang === "ml" ? "പുതിയ പദ്ധതിക്ക് അപേക്ഷിക്കുക" : "Apply New Scheme"}</span>
                 </Button>
 
-                {/* 5. 3-dot Menu for Export & Import */}
+                {/* 3. 3-dot Menu for Export & Import */}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button
@@ -1784,9 +1730,9 @@ function ApplicantProfileDetailsPage() {
               </div>
             </div>
 
-            {/* Table Area */}
-            <div className="overflow-x-auto rounded-xl border border-border">
-              <table className="w-full text-left text-xs">
+            {/* Table Area (Integrated directly into parent section) */}
+            <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
                 <thead className="bg-slate-50/70 dark:bg-slate-900/70 border-b border-border text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
                   <tr>
                     {columnOrder.map((colKey) => {

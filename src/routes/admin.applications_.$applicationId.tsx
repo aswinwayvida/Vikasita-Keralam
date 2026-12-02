@@ -62,6 +62,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { loadManagedDesktopUsers } from "@/components/admin/RoleAccessSettings";
+import { mockUsers } from "@/data/users";
 
 const mlToEnNames: Record<string, string> = {
   രമേശ്: "Ramesh",
@@ -198,6 +200,14 @@ export const Route = createFileRoute("/admin/applications_/$applicationId")({
   component: ApplicationDetailsPage,
 });
 
+type DesktopMockProgress = {
+  status: string;
+  assistingId?: string;
+  events: { stage: number; userId?: string; at: string; status?: string }[];
+  followUp?: { userId?: string; at: string };
+  statusChanges: { status: string; at: string }[];
+};
+
 function ApplicationDetailsPage() {
   const { applicationId } = Route.useParams();
   const { lang } = useLang();
@@ -230,6 +240,48 @@ function ApplicationDetailsPage() {
   const [appStatus, setAppStatus] = useState<string>(() =>
     application ? mapInitialStatus(application.queueStage) : "Received"
   );
+  const [mockProgress, setMockProgress] = useState<DesktopMockProgress | null>(null);
+
+  useEffect(() => {
+    if (!application) return;
+    const key = `vikasita_desktop_mock_progress_v1:${application.id}`;
+    try {
+      const existing = window.localStorage.getItem(key);
+      if (existing) {
+        const parsed = JSON.parse(existing) as DesktopMockProgress;
+        if (Array.isArray(parsed.events) && Array.isArray(parsed.statusChanges) && typeof parsed.status === "string") {
+          setMockProgress(parsed);
+          setAppStatus(parsed.status);
+          return;
+        }
+      }
+      const ids = mockUsers.filter(user => !["USR-BJP-007", "USR-POL-002", "USR-BJP-008"].includes(user.id)).map(user => user.id);
+      const index = adminApplications.findIndex(item => item.id === application.id);
+      const creator = (application as typeof application & { createdByUserId?: string }).createdByUserId || ids[index % ids.length];
+      const assistingId = ids[(index + 1) % ids.length];
+      const count = application.queueStage === "Completed" ? 6 : application.queueStage === "Follow-up needed" ? 4 : application.queueStage === "Ready to submit" ? 3 : 1;
+      const base = Date.parse(application.createdAt);
+      const events = Number.isFinite(base) ? Array.from({ length: count }, (_, stage) => ({ stage, userId: stage === 0 ? creator : assistingId, at: new Date(base + stage * 3600000).toISOString(), ...(stage === 5 ? { status: "Approved" } : {}) })) : [];
+      const initial: DesktopMockProgress = { status: mapInitialStatus(application.queueStage), assistingId, events, statusChanges: [], ...(application.queueStage === "Follow-up needed" && Number.isFinite(base) ? { followUp: { userId: assistingId, at: new Date(base + 4 * 3600000).toISOString() } } : {}) };
+      window.localStorage.setItem(key, JSON.stringify(initial));
+      setMockProgress(initial);
+      setAppStatus(initial.status);
+    } catch {
+      setMockProgress(null);
+    }
+  }, [application.id]);
+
+  const changeDesktopStatus = (status: string) => {
+    setAppStatus(status);
+    setMockProgress(previous => {
+      if (!previous || previous.status === status) return previous;
+      const at = new Date().toISOString();
+      const stage = status === "Document Verified" ? 1 : status === "Submitted" || status === "Applied" ? 2 : status === "In Review" ? 4 : status === "Approved" || status === "Rejected" ? 5 : -1;
+      const next = { ...previous, status, statusChanges: [...previous.statusChanges, { status, at }], events: stage >= 0 ? [...previous.events, { stage, at, status }] : previous.events };
+      try { window.localStorage.setItem(`vikasita_desktop_mock_progress_v1:${application.id}`, JSON.stringify(next)); } catch { /* Keep the current session usable. */ }
+      return next;
+    });
+  };
 
   useEffect(() => {
     setHelpdeskRequest(loadHelpdeskRequests().find((item) => item.reference === applicationId));
@@ -257,6 +309,15 @@ function ApplicationDetailsPage() {
   } as const;
   const completedProgress = completedProgressByStage[application.queueStage];
   const applicantDisplayName = getApplicantDisplayName(application.applicant, lang);
+  // Desktop preview associations only; keep creator IDs stable across sessions.
+  const previewCreatorIds = mockUsers.filter(user => !["USR-BJP-007", "USR-POL-002", "USR-BJP-008"].includes(user.id)).map(user => user.id);
+  const applicationIndex = adminApplications.findIndex(item => item.id === application.id);
+  const creatorId = (application as typeof application & { createdByUserId?: string }).createdByUserId
+    || (applicationIndex >= 0 ? previewCreatorIds[applicationIndex % previewCreatorIds.length] : undefined);
+  const creator = creatorId ? loadManagedDesktopUsers().find(user => user.id === creatorId) : undefined;
+  const creatorName = creator ? (lang === "ml" ? creator.nameMl || creator.name : creator.name) : "";
+  const creatorDesignation = creator ? (lang === "ml" ? creator.designationMl || creator.designationEn : creator.designationEn) : "";
+  const creatorDetails = creator ? <><Link to="/admin/settings/user-details" search={{ userId: creator.id }} className="text-foreground hover:text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">{creatorName}</Link>{creatorDesignation ? ` (${creatorDesignation})` : ""}</> : null;
   const avatarInitials = applicantDisplayName
     .split(" ")
     .filter(Boolean)
@@ -584,6 +645,11 @@ function ApplicationDetailsPage() {
                   <MapPin className="h-3.5 w-3.5 text-primary" />
                   {getDistrictName(application.districtId, lang)}
                 </span>
+                {creator && <><span>•</span>
+                <span className="flex items-center gap-1">
+                  <User className="h-3.5 w-3.5 text-primary" />
+                  <span>{lang === "ml" ? "സൃഷ്ടിച്ചത്:" : "Created by:"} {creatorDetails}</span>
+                </span></>}
               </div>
             </div>
           </div>
@@ -612,7 +678,7 @@ function ApplicationDetailsPage() {
                 </p>
               </div>
               <div className="pl-2.5 border-l border-border/70 dark:border-slate-800 shrink-0">
-                <DesktopStatusBadge status={appStatus} onStatusChange={setAppStatus} />
+                <DesktopStatusBadge status={appStatus} onStatusChange={changeDesktopStatus} />
               </div>
             </div>
 
@@ -890,111 +956,60 @@ function ApplicationDetailsPage() {
                     </h3>
                   </div>
 
-                  <div className="relative pl-1 pr-2 py-1 space-y-5">
-                    {/* Step 1 */}
-                    <div className="relative flex items-start gap-3">
-                      <div className="absolute left-[11px] top-6 bottom-[-20px] w-[2px] bg-emerald-500 dark:bg-emerald-600" />
-                      <div className="relative z-10 flex h-5.5 w-5.5 items-center justify-center rounded-full bg-emerald-500 text-white shrink-0 shadow-2xs">
-                        <Check className="h-3 w-3 stroke-[3]" />
+                  {(() => {
+                    const received = Boolean(application.createdAt && !Number.isNaN(Date.parse(application.createdAt)));
+                    // Demonstration history is local to this desktop section and does not alter application records.
+                    const previewUsers = loadManagedDesktopUsers();
+                    const assisting = previewUsers.find(user => user.id === mockProgress?.assistingId);
+                    const events = mockProgress?.events || [];
+                    const stages = [
+                      { en: "Application Received", ml: "അപേക്ഷ ലഭിച്ചു", actionEn: "Record the application", actionMl: "അപേക്ഷ രേഖപ്പെടുത്തുക" },
+                      { en: "Documents Verified", ml: "രേഖകൾ പരിശോധിച്ചു", actionEn: "Verify the required documents", actionMl: "ആവശ്യമായ രേഖകൾ പരിശോധിക്കുക" },
+                      { en: "Application Submission", ml: "അപേക്ഷ സമർപ്പിക്കൽ", actionEn: "Submit the application", actionMl: "അപേക്ഷ സമർപ്പിക്കുക" },
+                      { en: "Tracking ID Added", ml: "ട്രാക്കിംഗ് ഐഡി ചേർത്തു", actionEn: "Add the tracking ID", actionMl: "ട്രാക്കിംഗ് ഐഡി ചേർക്കുക" },
+                      { en: "Application In Review", ml: "അപേക്ഷ പരിശോധനയിൽ", actionEn: "Follow the application review", actionMl: "അപേക്ഷാ പരിശോധന പിന്തുടരുക" },
+                      { en: "Final Decision", ml: "അന്തിമ തീരുമാനം", actionEn: "Confirm the final decision", actionMl: "അന്തിമ തീരുമാനം ഉറപ്പാക്കുക" },
+                    ];
+                    const trackingRecorded = events.some(event => event.stage === 3 && event.status !== "Rejected");
+                    const pendingDocuments = filesData.filter(file => !file.uploaded);
+                    const statusConfirmed = appStatus === "Approved" ? [0, 1, 2, 3, 4, 5] : appStatus === "In Review" ? [0, 1, 2, ...(trackingRecorded ? [3] : [])] : ["Applied", "Submitted"].includes(appStatus) ? [0, 1, 2, ...(trackingRecorded ? [3] : [])] : appStatus === "Document Verified" ? [0, 1] : appStatus === "Rejected" ? Array.from(new Set(events.filter(event => event.stage < 5 && event.status !== "Rejected").map(event => event.stage))) : received ? [0] : [];
+                    const documentConflict = pendingDocuments.length > 0 && statusConfirmed.includes(1);
+                    const confirmed = documentConflict ? statusConfirmed.filter(stage => stage !== 1) : statusConfirmed;
+                    const completed = confirmed.length;
+                    const current = documentConflict && appStatus !== "Rejected" ? 1 : appStatus === "Approved" || appStatus === "Rejected" ? -1 : appStatus === "In Review" ? 4 : ["Applied", "Submitted"].includes(appStatus) ? (trackingRecorded ? 4 : 3) : appStatus === "Document Verified" ? 2 : received ? 1 : 0;
+                    const percent = Math.round(completed / stages.length * 100);
+                    const followUp = mockProgress?.followUp;
+                    return <>
+                      <div className="space-y-2 text-[11px] font-semibold text-muted-foreground dark:text-slate-400">
+                        <div className="flex justify-between"><span>{lang === "ml" ? "മൊത്തത്തിലുള്ള പുരോഗതി" : "Overall progress"}</span><span className="text-foreground">{percent}%</span></div>
+                        <div className="h-1.5 rounded-full bg-slate-200 dark:bg-slate-700" role="progressbar" aria-label={lang === "ml" ? "മൊത്തത്തിലുള്ള പുരോഗതി" : "Overall progress"} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><div className="h-full rounded-full bg-emerald-500" style={{ width: `${percent}%` }} /></div>
+                        <div>{lang === "ml" ? `${stages.length} ഘട്ടങ്ങളിൽ ${completed} പൂർത്തിയായി` : `${completed} of ${stages.length} steps completed`}</div>
                       </div>
-                      <div className="min-w-0 flex-1 pt-0.5">
-                        <h4 className="text-xs font-extrabold text-foreground dark:text-white leading-snug">
-                          {lang === "ml" ? "അപേക്ഷ ലഭിച്ചു" : "Application received"}
-                        </h4>
-                        <p className="text-[11px] text-muted-foreground dark:text-slate-400 font-medium mt-0.5">
-                          {applicantDisplayName || "K. Krishnan"} · 24 Nov 2026 · 09:34 AM
-                        </p>
+                      {documentConflict && <p className="rounded-lg border border-amber-300/60 bg-amber-50 px-2 py-1.5 text-[11px] font-semibold text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300">{lang === "ml" ? `${pendingDocuments.length} ആവശ്യമായ രേഖകൾ കാത്തിരിക്കുന്നു; സ്ഥിരീകരണം പരിശോധിക്കുക.` : `${pendingDocuments.length} required document${pendingDocuments.length === 1 ? " is" : "s are"} pending; review document verification.`}</p>}
+                      {assisting && <p className="text-[11px] font-semibold text-muted-foreground dark:text-slate-400">{lang === "ml" ? "സഹായിച്ചത്:" : "Assisted By:"} <Link to="/admin/settings/user-details" search={{ userId: assisting.id }} className="text-foreground hover:text-primary hover:underline">{lang === "ml" ? assisting.nameMl || assisting.name : assisting.name}</Link> ({lang === "ml" ? assisting.designationMl || assisting.designationEn : assisting.designationEn})</p>}
+                      {followUp && <p className="rounded-lg border border-amber-300/60 bg-amber-50 px-2 py-1.5 text-[11px] font-semibold text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300">{lang === "ml" ? "തുടർനടപടി: അപേക്ഷയുടെ നില പരിശോധിക്കുക." : "Follow-up: Check the application status."} {assisting && <><Link to="/admin/settings/user-details" search={{ userId: assisting.id }} className="hover:underline">{lang === "ml" ? assisting.nameMl || assisting.name : assisting.name}</Link> · </>}{new Date(followUp.at).toLocaleString(lang === "ml" ? "ml-IN" : "en-IN", { dateStyle: "medium", timeStyle: "short" })}</p>}
+                      {mockProgress?.statusChanges.map((change, index) => <p key={`${change.at}-${index}`} className="text-[11px] text-muted-foreground dark:text-slate-400">{lang === "ml" ? "അപേക്ഷയുടെ നില പുതുക്കി:" : "Application Status Updated:"} {change.status} · {lang === "ml" ? "രേഖപ്പെടുത്തിയത്: ലഭ്യമല്ല" : "Recorded By: Not Available"} · {new Date(change.at).toLocaleString(lang === "ml" ? "ml-IN" : "en-IN", { dateStyle: "medium", timeStyle: "short" })}</p>)}
+                      <div className="relative pl-1 pr-2 py-1 space-y-4">
+                        {stages.map((stage, index) => {
+                          const event = [...events].reverse().find(item => item.stage === index);
+                          const performer = event ? previewUsers.find(user => user.id === event.userId) : undefined;
+                          const done = confirmed.includes(index);
+                          const active = index === current;
+                          const rejected = index === 5 && event?.status === "Rejected" && appStatus === "Rejected";
+                          return <div key={stage.en} className="relative flex items-start gap-3">
+                            {index < stages.length - 1 && <div className={cn("absolute left-[11px] top-6 bottom-[-16px] w-[2px]", done && confirmed.includes(index + 1) ? "bg-emerald-500 dark:bg-emerald-600" : "bg-slate-200 dark:bg-slate-700")} />}
+                            <div className={cn("relative z-10 flex h-5.5 w-5.5 items-center justify-center rounded-full shrink-0 border-2", done ? "border-emerald-500 bg-emerald-500 text-white" : rejected ? "border-red-500 text-red-600" : active ? "border-orange-500 bg-orange-500 text-white" : "border-slate-300 dark:border-slate-600 text-slate-400")}>
+                              {done ? <Check className="h-3 w-3 stroke-[3]" /> : rejected ? <XCircle className="h-3 w-3" /> : active ? <Clock3 className="h-3 w-3" /> : null}
+                            </div>
+                            <div className="min-w-0 flex-1 pt-0.5"><h4 className="text-xs font-extrabold text-foreground dark:text-white leading-snug">{lang === "ml" ? stage.ml : stage.en}{rejected && <span className="text-red-600 dark:text-red-400"> · {lang === "ml" ? "നിരസിച്ചു" : "Rejected"}</span>}</h4>
+                              {active && event && <p className="text-[11px] font-semibold text-orange-600 dark:text-orange-400">{followUp && appStatus === "In Review" ? (lang === "ml" ? "തുടർനടപടി ആവശ്യമാണ്" : "Follow-up required") : (lang === "ml" ? "നിലവിലെ ഘട്ടം" : "Current Step")}</p>}
+                              {event ? <p className="text-[11px] text-muted-foreground dark:text-slate-400 font-medium mt-0.5">{lang === "ml" ? "രേഖപ്പെടുത്തിയത്:" : "Recorded By:"} {performer ? <><Link to="/admin/settings/user-details" search={{ userId: performer.id }} className="text-foreground hover:text-primary hover:underline">{lang === "ml" ? performer.nameMl || performer.name : performer.name}</Link> ({lang === "ml" ? performer.designationMl || performer.designationEn : performer.designationEn})</> : (lang === "ml" ? "ലഭ്യമല്ല" : "Not Available")} · {new Date(event.at).toLocaleString(lang === "ml" ? "ml-IN" : "en-IN", { dateStyle: "medium", timeStyle: "short" })}{index === 3 && <> · {lang === "ml" ? "ട്രാക്കിംഗ് ഐഡി" : "Tracking ID"}: VK-{application.id}</>}</p> : !done && <p className="text-[11px] text-muted-foreground dark:text-slate-400 font-medium mt-0.5">{active && <span className="text-orange-600 dark:text-orange-400">{followUp && appStatus === "In Review" ? (lang === "ml" ? "തുടർനടപടി ആവശ്യമാണ്" : "Follow-up required") : (lang === "ml" ? "നിലവിലെ ഘട്ടം" : "Current Step")} · </span>}{lang === "ml" ? stage.actionMl : stage.actionEn}</p>}
+                            </div>
+                          </div>;
+                        })}
                       </div>
-                    </div>
-
-                    {/* Step 2 */}
-                    <div className="relative flex items-start gap-3">
-                      <div className="absolute left-[11px] top-6 bottom-[-20px] w-[2px] bg-emerald-500 dark:bg-emerald-600" />
-                      <div className="relative z-10 flex h-5.5 w-5.5 items-center justify-center rounded-full bg-emerald-500 text-white shrink-0 shadow-2xs">
-                        <Check className="h-3 w-3 stroke-[3]" />
-                      </div>
-                      <div className="min-w-0 flex-1 pt-0.5">
-                        <h4 className="text-xs font-extrabold text-foreground dark:text-white leading-snug">
-                          {lang === "ml" ? "രേഖകൾ പരിശോധിച്ചു" : "Documents checked"}
-                        </h4>
-                        <p className="text-[11px] text-muted-foreground dark:text-slate-400 font-medium mt-0.5">
-                          {application.reviewer || "Jayasurya"} · 24 Nov 2026 · 09:36 AM
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Step 3 */}
-                    <div className="relative flex items-start gap-3">
-                      <div className="absolute left-[11px] top-6 bottom-[-20px] w-[2px] bg-emerald-500 dark:bg-emerald-600" />
-                      <div className="relative z-10 flex h-5.5 w-5.5 items-center justify-center rounded-full bg-emerald-500 text-white shrink-0 shadow-2xs">
-                        <Check className="h-3 w-3 stroke-[3]" />
-                      </div>
-                      <div className="min-w-0 flex-1 pt-0.5">
-                        <h4 className="text-xs font-extrabold text-foreground dark:text-white leading-snug">
-                          {lang === "ml" ? "ഔദ്യോഗിക പോർട്ടലിൽ സ്കീം തുറന്നു" : "Apply Scheme opened on the official portal"}
-                        </h4>
-                        <p className="text-[11px] text-muted-foreground dark:text-slate-400 font-medium mt-0.5">
-                          {application.reviewer || "Jayasurya"} · 24 Nov 2026 · 09:36 AM
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Step 4 */}
-                    <div className="relative flex items-start gap-3">
-                      <div className="absolute left-[11px] top-6 bottom-[-20px] w-[2px] bg-emerald-500 dark:bg-emerald-600" />
-                      <div className="relative z-10 flex h-5.5 w-5.5 items-center justify-center rounded-full bg-emerald-500 text-white shrink-0 shadow-2xs">
-                        <Check className="h-3 w-3 stroke-[3]" />
-                      </div>
-                      <div className="min-w-0 flex-1 pt-0.5">
-                        <h4 className="text-xs font-extrabold text-foreground dark:text-white leading-snug">
-                          {lang === "ml" ? "ട്രാക്കിംഗ് ഐഡി ചേർത്തു" : "Tracking ID added"}
-                        </h4>
-                        <p className="text-[11px] text-muted-foreground dark:text-slate-400 font-medium mt-0.5">
-                          {application.reviewer || "Jayasurya"} · 24 Nov 2026 · 09:36 AM
-                        </p>
-                        {/* Notes Box matching attachment design */}
-                        <div className="mt-2 max-w-md rounded-xl border border-amber-200/80 bg-[#FFF9F2] p-2.5 dark:border-amber-700/60 dark:bg-amber-950/40">
-                          <span className="block text-[9px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-amber-400">
-                            {lang === "ml" ? "കുറിപ്പുകൾ" : "NOTES"}
-                          </span>
-                          <p className="mt-0.5 text-xs font-bold text-slate-800 dark:text-amber-100">
-                            Tracking ID: 5445454545
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Step 5 */}
-                    <div className="relative flex items-start gap-3">
-                      <div className="absolute left-[11px] top-6 bottom-[-20px] w-[2px] bg-emerald-500 dark:bg-emerald-600" />
-                      <div className="relative z-10 flex h-5.5 w-5.5 items-center justify-center rounded-full bg-emerald-500 text-white shrink-0 shadow-2xs">
-                        <Check className="h-3 w-3 stroke-[3]" />
-                      </div>
-                      <div className="min-w-0 flex-1 pt-0.5">
-                        <h4 className="text-xs font-extrabold text-foreground dark:text-white leading-snug">
-                          {lang === "ml" ? `തീരുമാനം രേഖപ്പെടുത്തി: ${appStatus}` : `Decision recorded: ${appStatus}`}
-                        </h4>
-                        <p className="text-[11px] text-muted-foreground dark:text-slate-400 font-medium mt-0.5">
-                          {application.reviewer || "Jayasurya"} · 24 Nov 2026 · 09:36 AM
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Step 6 */}
-                    <div className="relative flex items-start gap-3">
-                      <div className="relative z-10 flex h-5.5 w-5.5 items-center justify-center rounded-full border-2 border-orange-500 bg-orange-50 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400 shrink-0 shadow-2xs">
-                        <Clock3 className="h-3 w-3 stroke-[2.5]" />
-                      </div>
-                      <div className="min-w-0 flex-1 pt-0.5">
-                        <h4 className="text-xs font-extrabold text-orange-600 dark:text-orange-400 leading-snug">
-                          {lang === "ml" ? "വകുപ്പുതല പരിശോധനയും അംഗീകാരവും" : "Departmental Review & Approval"}
-                        </h4>
-                        <p className="text-[11px] text-muted-foreground dark:text-slate-400 font-medium mt-0.5">
-                          {appStatus === "Approved" ? (lang === "ml" ? "പൂർത്തിയായി" : "Completed") : (lang === "ml" ? "തീർപ്പുകൽപ്പിക്കാത്തത്" : "Pending")}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
+                    </>;
+                  })()}
                 </div>
               </div>
             )}

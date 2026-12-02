@@ -30,6 +30,7 @@ import {
   X,
   Calendar,
   ChevronLeft,
+  ArrowUpDown,
 } from "lucide-react";
 import { schemes, type Scheme } from "@/data/schemes";
 import { useLang } from "@/i18n/LanguageProvider";
@@ -108,16 +109,28 @@ type SchemeColumnKey =
 const SCHEME_COLUMNS: { key: SchemeColumnKey; en: string; ml: string }[] = [
   { key: "scheme", en: "Name", ml: "പേര്" },
   { key: "category", en: "Category", ml: "വിഭാഗം" },
-  { key: "portal", en: "Apply Link", ml: "പോർട്ടൽ തുറക്കുക" },
-  { key: "website", en: "Official Website", ml: "ഔദ്യോഗിക വെബ്‌സൈറ്റ്" },
-  { key: "status", en: "Status", ml: "സ്റ്റാറ്റസ്" },
   { key: "applications", en: "Applications", ml: "അപേക്ഷകൾ" },
   { key: "approved", en: "Approved", ml: "അംഗീകരിച്ചത്" },
   { key: "rejected", en: "Rejected", ml: "നിരസിച്ചത്" },
   { key: "inReview", en: "In Review", ml: "പരിശോധനയിൽ" },
   { key: "pending", en: "Pending", ml: "തീർപ്പുകൽപ്പിക്കാത്തത്" },
+  { key: "website", en: "Official Website", ml: "ഔദ്യോഗിക വെബ്‌സൈറ്റ്" },
   { key: "actions", en: "Actions", ml: "നടപടികൾ" },
+  { key: "portal", en: "Apply Link", ml: "പോർട്ടൽ തുറക്കുക" },
+  { key: "status", en: "Status", ml: "സ്റ്റാറ്റസ്" },
 ];
+
+const DEFAULT_VISIBLE_COLUMNS = new Set<SchemeColumnKey>([
+  "scheme",
+  "category",
+  "applications",
+  "approved",
+  "rejected",
+  "inReview",
+  "pending",
+  "website",
+  "actions",
+]);
 
 const CATEGORY_OPTIONS = [
   "Agriculture",
@@ -643,7 +656,7 @@ function SchemesDateFilter({
         }`;
 
   return (
-    <div className="hidden md:flex h-8 items-center rounded-xl sm:rounded-lg border border-border bg-white dark:bg-slate-800 p-0.5 shadow-2xs shrink-0">
+    <div className="hidden md:flex h-8 items-center rounded-lg border border-border bg-white dark:bg-slate-800 p-0.5 shadow-2xs shrink-0">
       <button
         type="button"
         onClick={() => stepAppliedMonth(-1)}
@@ -885,7 +898,7 @@ function SchemesPage() {
   const [deletedSchemeIds, setDeletedSchemeIds] = useState<Set<string>>(() => new Set());
   const [selectedSchemeIds, setSelectedSchemeIds] = useState<Set<string>>(() => new Set());
   const [visibleColumns, setVisibleColumns] = useState<Set<SchemeColumnKey>>(
-    () => new Set(SCHEME_COLUMNS.map((column) => column.key)),
+    () => new Set(DEFAULT_VISIBLE_COLUMNS),
   );
   const [columnOrder, setColumnOrder] = useState<SchemeColumnKey[]>(() =>
     SCHEME_COLUMNS.map((column) => column.key),
@@ -1178,10 +1191,10 @@ function SchemesPage() {
 
   return (
     <div className="w-full min-w-0 max-w-full space-y-3 pb-6 [font-family:'Instrument_Sans',sans-serif]">
-      {/* Merged Single Section Container */}
-      <div className="w-full max-w-full min-w-0 overflow-hidden rounded-2xl border border-border bg-card shadow-xs md:space-y-3 md:overflow-visible md:rounded-none md:border-0 md:bg-transparent md:shadow-none">
+      {/* Container separated like Applications List */}
+      <div className="rounded-2xl border border-border bg-card p-3 shadow-xs space-y-2.5 md:space-y-3 md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none">
         {/* Top Header Row with Title & Filter / Export / Import / Add Scheme Buttons */}
-        <div className="flex min-w-0 flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/80 p-3 sm:px-3 sm:py-2 md:border-0 md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+        <div className="flex min-w-0 flex-col sm:flex-row sm:items-center justify-between gap-3 border-b sm:border-b-0 border-border/80 pb-2 sm:pb-0 md:px-0 md:py-0">
           <div className="flex min-w-0 flex-wrap items-center gap-3 md:flex-1 md:flex-nowrap md:overflow-x-auto md:desktop-hide-scrollbar">
             <h2 className="font-display text-base font-bold text-foreground md:shrink-0 md:whitespace-nowrap">
               {lang === "ml"
@@ -1254,7 +1267,7 @@ function SchemesPage() {
               onClick={() => setIsManageColumnsOpen(true)}
               aria-label={lang === "ml" ? "നിരകൾ കൈകാര്യം ചെയ്യുക" : "Manage columns"}
               title={lang === "ml" ? "നിരകൾ കൈകാര്യം ചെയ്യുക" : "Manage columns"}
-              className="hidden md:inline-flex h-8 w-8 items-center justify-center rounded-xl sm:rounded-lg border border-border bg-background md:bg-white dark:md:bg-slate-800 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors shrink-0 cursor-pointer"
+              className="hidden md:inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-background md:bg-white dark:md:bg-slate-800 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors shrink-0 cursor-pointer"
             >
               <Columns3 className="h-4 w-4" />
             </button>
@@ -1295,7 +1308,7 @@ function SchemesPage() {
                 type="button"
                 onClick={() => setIsFilterOpen(true)}
                 className={cn(
-                  "inline-flex h-8 items-center gap-1.5 rounded-xl sm:rounded-lg border px-3.5 text-xs font-bold transition-colors shrink-0 cursor-pointer md:bg-white dark:md:bg-slate-800",
+                  "inline-flex h-8 items-center gap-1.5 rounded-lg border px-3.5 text-xs font-bold transition-colors shrink-0 cursor-pointer md:bg-white dark:md:bg-slate-800",
                   activeFilterCount > 0
                     ? "border-primary bg-primary/10 text-primary font-bold"
                     : "border-border bg-background text-foreground hover:bg-muted",
@@ -1315,7 +1328,7 @@ function SchemesPage() {
             <div className="flex items-center gap-2 shrink-0">
               <Link
                 to="/admin/schemes/new"
-                className="hidden sm:inline-flex h-8 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 px-3.5 text-xs font-bold shadow-xs items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+                className="hidden sm:inline-flex h-8 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 px-3.5 text-xs font-bold shadow-xs items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
               >
                 <Plus className="h-4 w-4" />
                 {lang === "ml" ? "പുതിയ പദ്ധതി ചേർക്കുക" : "Add scheme"}
@@ -1327,7 +1340,7 @@ function SchemesPage() {
                   <button
                     type="button"
                     aria-label={tr("More Options", "കൂടുതൽ ഓപ്ഷനുകൾ")}
-                    className="flex h-8 w-8 items-center justify-center rounded-xl sm:rounded-lg border border-border bg-background md:bg-white dark:md:bg-slate-800 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer shrink-0"
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background md:bg-white dark:md:bg-slate-800 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer shrink-0"
                   >
                     <MoreVertical className="h-4 w-4" />
                   </button>
@@ -1359,395 +1372,412 @@ function SchemesPage() {
           </div>
         </div>
 
-        {/* Cards View */}
-        {viewMode === "cards" && (
-          <div className="p-3 sm:p-4 md:p-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-2.5">
-            {paginatedFiltered.map((record) => {
-              const isSelected = selectedSchemeIds.has(record.id);
-              return (
-                <div
-                  key={record.id}
-                  onClick={() =>
-                    navigate({ to: "/admin/schemes/$schemeId", params: { schemeId: record.id } })
-                  }
-                  className={`rounded-xl border bg-card p-3.5 md:p-3 space-y-2.5 shadow-2xs hover:border-primary/40 hover:shadow-xs transition-all cursor-pointer ${
-                    isSelected ? "border-primary/50 bg-primary/[0.04]" : "border-border/80"
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2 border-b border-border/40 pb-2 md:pb-1.5">
-                    <div className="flex items-start gap-2.5 min-w-0">
-                      <div onClick={(e) => e.stopPropagation()} className="pt-0.5">
-                        <Checkbox
-                          checked={isSelected}
-                          onCheckedChange={(checked) => {
-                            setSelectedSchemeIds((prev) => {
-                              const next = new Set(prev);
-                              if (checked) next.add(record.id);
-                              else next.delete(record.id);
-                              return next;
-                            });
-                          }}
-                        />
-                      </div>
-                      <div className="space-y-0.5 min-w-0">
-                        <h4 className="font-bold text-sm text-foreground leading-snug">
-                          {record[lang]}
-                        </h4>
-                        <p className="text-[11px] text-muted-foreground font-medium truncate">
-                          {record.ministry[lang]} · {record.categoryDisplay}
-                        </p>
-                      </div>
-                    </div>
-                    <span
-                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-extrabold border shrink-0 ${
-                        record.status === "Active"
-                          ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
-                          : record.status === "Inactive"
-                            ? "bg-rose-500/10 text-rose-600 border-rose-500/20"
-                            : "bg-amber-500/10 text-amber-700 border-amber-500/20"
-                      }`}
-                    >
-                      {record.status}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2">
-                    <ModePill mode={record.mode} />
-                    <span className="font-mono font-bold text-xs text-foreground bg-muted px-2 py-0.5 rounded-md">
-                      {record.applications} apps
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between text-xs text-muted-foreground pt-2 border-t border-border/40">
-                    <span className="text-[11px]">
-                      {record.verifiedDays === 0
-                        ? "Verified today"
-                        : `Verified ${record.verifiedDays}d ago`}
-                    </span>
-                    <span className="font-semibold text-primary flex items-center gap-0.5">
-                      Manage scheme <ChevronRight className="h-3.5 w-3.5" />
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Data Table View */}
-        {viewMode === "table" && (
-          <div className="w-full max-w-full min-w-0 overflow-x-auto desktop-hide-scrollbar">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50/70 dark:bg-slate-900/70 font-bold text-muted-foreground border-b border-border">
-                <tr>
-                  <th className="p-3 w-10 text-center">
-                    <Checkbox
-                      checked={
-                        paginatedFiltered.length > 0 &&
-                        paginatedFiltered.every((record) => selectedSchemeIds.has(record.id))
-                      }
-                      onCheckedChange={(checked) => {
-                        if (checked) {
-                          setSelectedSchemeIds((prev) => {
-                            const next = new Set(prev);
-                            paginatedFiltered.forEach((r) => next.add(r.id));
-                            return next;
-                          });
-                        } else {
-                          setSelectedSchemeIds((prev) => {
-                            const next = new Set(prev);
-                            paginatedFiltered.forEach((r) => next.delete(r.id));
-                            return next;
-                          });
-                        }
-                      }}
-                    />
-                  </th>
-                  {columnOrder.map((colKey) => {
-                    if (!visibleColumns.has(colKey)) return null;
-                    switch (colKey) {
-                      case "scheme":
-                        return (
-                          <th key="scheme" className="p-3 whitespace-nowrap">
-                            {lang === "ml" ? "പേര്" : "NAME"}
-                          </th>
-                        );
-                      case "category":
-                        return (
-                          <th key="category" className="p-3 whitespace-nowrap">
-                            {lang === "ml" ? "വിഭാഗം" : "CATEGORY"}
-                          </th>
-                        );
-                      case "portal":
-                        return (
-                          <th key="portal" className="p-3 whitespace-nowrap">
-                            {lang === "ml" ? "പോർട്ടൽ തുറക്കുക" : "APPLY LINK"}
-                          </th>
-                        );
-                      case "website":
-                        return (
-                          <th key="website" className="p-3 whitespace-nowrap">
-                            {lang === "ml" ? "ഔദ്യോഗിക വെബ്‌സൈറ്റ്" : "OFFICIAL WEBSITE"}
-                          </th>
-                        );
-                      case "status":
-                        return (
-                          <th key="status" className="p-3 whitespace-nowrap">
-                            {lang === "ml" ? "സ്റ്റാറ്റസ്" : "STATUS"}
-                          </th>
-                        );
-                      case "applications":
-                        return (
-                          <th key="applications" className="p-3 whitespace-nowrap text-center">
-                            {lang === "ml" ? "അപേക്ഷകൾ" : "APPLICATIONS"}
-                          </th>
-                        );
-                      case "approved":
-                        return (
-                          <th key="approved" className="p-3 whitespace-nowrap text-center">
-                            {lang === "ml" ? "അംഗീകരിച്ചത്" : "APPROVED"}
-                          </th>
-                        );
-                      case "rejected":
-                        return (
-                          <th key="rejected" className="p-3 whitespace-nowrap text-center">
-                            {lang === "ml" ? "നിരസിച്ചത്" : "REJECTED"}
-                          </th>
-                        );
-                      case "inReview":
-                        return (
-                          <th key="inReview" className="p-3 whitespace-nowrap text-center">
-                            {lang === "ml" ? "പരിശോധനയിൽ" : "IN REVIEW"}
-                          </th>
-                        );
-                      case "pending":
-                        return (
-                          <th key="pending" className="p-3 whitespace-nowrap text-center">
-                            {lang === "ml" ? "തീർപ്പുകൽപ്പിക്കാത്തത്" : "PENDING"}
-                          </th>
-                        );
-                      case "actions":
-                        return (
-                          <th key="actions" className="p-3 whitespace-nowrap text-center">
-                            {lang === "ml" ? "നടപടികൾ" : "ACTIONS"}
-                          </th>
-                        );
-                      default:
-                        return null;
+        {/* Elevated Card Container for Table / Cards */}
+        <div className="md:rounded-2xl md:border md:border-border/80 md:bg-card md:overflow-hidden md:shadow-[0_4px_14px_rgba(15,23,42,0.1)] md:dark:shadow-[0_4px_16px_rgba(0,0,0,0.25)]">
+          {/* Cards View */}
+          {viewMode === "cards" && (
+            <div className="p-3 sm:p-4 md:p-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-2.5">
+              {paginatedFiltered.map((record) => {
+                const isSelected = selectedSchemeIds.has(record.id);
+                return (
+                  <div
+                    key={record.id}
+                    onClick={() =>
+                      navigate({ to: "/admin/schemes/$schemeId", params: { schemeId: record.id } })
                     }
-                  })}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/60 font-semibold">
-                {paginatedFiltered.map((record) => {
-                  const isSelected = selectedSchemeIds.has(record.id);
-                  return (
-                    <tr
-                      key={record.id}
-                      onClick={() =>
-                        navigate({ to: "/admin/schemes/$schemeId", params: { schemeId: record.id } })
-                      }
-                      className={`cursor-pointer transition-colors ${
-                        isSelected ? "bg-primary/[0.04] hover:bg-primary/[0.08]" : "hover:bg-muted/40"
-                      }`}
-                    >
-                      <td
-                        className="p-3 text-center w-10"
-                        onClick={(e) => e.stopPropagation()}
+                    className={`rounded-xl border bg-card p-3.5 md:p-3 space-y-2.5 shadow-2xs hover:border-primary/40 hover:shadow-xs transition-all cursor-pointer ${
+                      isSelected ? "border-primary/50 bg-primary/[0.04]" : "border-border/80"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2 border-b border-border/40 pb-2 md:pb-1.5">
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <div onClick={(e) => e.stopPropagation()} className="pt-0.5">
+                          <Checkbox
+                            checked={isSelected}
+                            onCheckedChange={(checked) => {
+                              setSelectedSchemeIds((prev) => {
+                                const next = new Set(prev);
+                                if (checked) next.add(record.id);
+                                else next.delete(record.id);
+                                return next;
+                              });
+                            }}
+                          />
+                        </div>
+                        <div className="space-y-0.5 min-w-0">
+                          <h4 className="font-bold text-sm text-foreground leading-snug">
+                            {record[lang]}
+                          </h4>
+                          <p className="text-[11px] text-muted-foreground font-medium truncate">
+                            {record.ministry[lang]} · {record.categoryDisplay}
+                          </p>
+                        </div>
+                      </div>
+                      <span
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-extrabold border shrink-0 ${
+                          record.status === "Active"
+                            ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
+                            : record.status === "Inactive"
+                              ? "bg-rose-500/10 text-rose-600 border-rose-500/20"
+                              : "bg-amber-500/10 text-amber-700 border-amber-500/20"
+                        }`}
                       >
-                        <Checkbox
-                          checked={isSelected}
-                          onCheckedChange={(checked) => {
+                        {record.status}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2">
+                      <ModePill mode={record.mode} />
+                      <span className="font-mono font-bold text-xs text-foreground bg-muted px-2 py-0.5 rounded-md">
+                        {record.applications} apps
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between text-xs text-muted-foreground pt-2 border-t border-border/40">
+                      <span className="text-[11px]">
+                        {record.verifiedDays === 0
+                          ? "Verified today"
+                          : `Verified ${record.verifiedDays}d ago`}
+                      </span>
+                      <span className="font-semibold text-primary flex items-center gap-0.5">
+                        Manage scheme <ChevronRight className="h-3.5 w-3.5" />
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Data Table View */}
+          {viewMode === "table" && (
+            <div className="w-full max-w-full min-w-0 overflow-x-auto desktop-hide-scrollbar">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50/70 dark:bg-slate-900/70 font-bold text-muted-foreground border-b border-border">
+                  <tr>
+                    <th className="p-3 w-10 text-center">
+                      <Checkbox
+                        checked={
+                          paginatedFiltered.length > 0 &&
+                          paginatedFiltered.every((record) => selectedSchemeIds.has(record.id))
+                        }
+                        onCheckedChange={(checked) => {
+                          if (checked) {
                             setSelectedSchemeIds((prev) => {
                               const next = new Set(prev);
-                              if (checked) next.add(record.id);
-                              else next.delete(record.id);
+                              paginatedFiltered.forEach((r) => next.add(r.id));
                               return next;
                             });
-                          }}
-                        />
-                      </td>
-                      {columnOrder.map((colKey) => {
-                        if (!visibleColumns.has(colKey)) return null;
-                        switch (colKey) {
-                          case "scheme":
-                            return (
-                              <td key="scheme" className="p-3">
-                                <div className="flex items-center gap-2.5">
-                                  <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-white p-1 shadow-2xs">
-                                    <img
-                                      src={schemeLogoUrls[record.id] ?? schemeLogoFallback}
-                                      alt=""
-                                      className="h-full w-full object-contain"
-                                      loading="lazy"
-                                      onError={(event) => {
-                                        event.currentTarget.onerror = null;
-                                        event.currentTarget.src = schemeLogoFallback;
-                                      }}
-                                    />
-                                  </span>
-                                  <div className="min-w-0 space-y-0.5">
-                                    <p className="font-bold leading-tight text-foreground hover:text-primary transition-colors">
-                                      {record[lang]}
-                                    </p>
-                                    <p className="text-[11px] font-medium leading-tight text-muted-foreground">
-                                      {record.ministry[lang]}
-                                    </p>
+                          } else {
+                            setSelectedSchemeIds((prev) => {
+                              const next = new Set(prev);
+                              paginatedFiltered.forEach((r) => next.delete(r.id));
+                              return next;
+                            });
+                          }
+                        }}
+                      />
+                    </th>
+                    {columnOrder.map((colKey) => {
+                      if (!visibleColumns.has(colKey)) return null;
+                      switch (colKey) {
+                        case "scheme":
+                          return (
+                            <th key="scheme" className="p-3 whitespace-nowrap">
+                              {lang === "ml" ? "പേര്" : "NAME"}
+                            </th>
+                          );
+                        case "category":
+                          return (
+                            <th key="category" className="p-3 whitespace-nowrap">
+                              {lang === "ml" ? "വിഭാഗം" : "CATEGORY"}
+                            </th>
+                          );
+                        case "portal":
+                          return (
+                            <th key="portal" className="p-3 whitespace-nowrap">
+                              {lang === "ml" ? "പോർട്ടൽ തുറക്കുക" : "APPLY LINK"}
+                            </th>
+                          );
+                        case "website":
+                          return (
+                            <th key="website" className="p-3 whitespace-nowrap">
+                              {lang === "ml" ? "ഔദ്യോഗിക വെബ്‌സൈറ്റ്" : "OFFICIAL WEBSITE"}
+                            </th>
+                          );
+                        case "status":
+                          return (
+                            <th key="status" className="p-3 whitespace-nowrap">
+                              {lang === "ml" ? "സ്റ്റാറ്റസ്" : "STATUS"}
+                            </th>
+                          );
+                        case "applications":
+                          return (
+                            <th key="applications" className="p-3 whitespace-nowrap text-center">
+                              <div className="inline-flex items-center justify-center gap-1">
+                                <span>{lang === "ml" ? "അപേക്ഷകൾ" : "APPLICATIONS"}</span>
+                                <ArrowUpDown className="h-3 w-3 text-slate-400 shrink-0" />
+                              </div>
+                            </th>
+                          );
+                        case "approved":
+                          return (
+                            <th key="approved" className="p-3 whitespace-nowrap text-center">
+                              <div className="inline-flex items-center justify-center gap-1">
+                                <span>{lang === "ml" ? "അംഗീകരിച്ചത്" : "APPROVED"}</span>
+                                <ArrowUpDown className="h-3 w-3 text-slate-400 shrink-0" />
+                              </div>
+                            </th>
+                          );
+                        case "rejected":
+                          return (
+                            <th key="rejected" className="p-3 whitespace-nowrap text-center">
+                              <div className="inline-flex items-center justify-center gap-1">
+                                <span>{lang === "ml" ? "നിരസിച്ചത്" : "REJECTED"}</span>
+                                <ArrowUpDown className="h-3 w-3 text-slate-400 shrink-0" />
+                              </div>
+                            </th>
+                          );
+                        case "inReview":
+                          return (
+                            <th key="inReview" className="p-3 whitespace-nowrap text-center">
+                              <div className="inline-flex items-center justify-center gap-1">
+                                <span>{lang === "ml" ? "പരിശോധനയിൽ" : "IN REVIEW"}</span>
+                                <ArrowUpDown className="h-3 w-3 text-slate-400 shrink-0" />
+                              </div>
+                            </th>
+                          );
+                        case "pending":
+                          return (
+                            <th key="pending" className="p-3 whitespace-nowrap text-center">
+                              <div className="inline-flex items-center justify-center gap-1">
+                                <span>{lang === "ml" ? "തീർപ്പുകൽപ്പിക്കാത്തത്" : "PENDING"}</span>
+                                <ArrowUpDown className="h-3 w-3 text-slate-400 shrink-0" />
+                              </div>
+                            </th>
+                          );
+                        case "actions":
+                          return (
+                            <th key="actions" className="p-3 whitespace-nowrap text-center">
+                              {lang === "ml" ? "നടപടികൾ" : "ACTIONS"}
+                            </th>
+                          );
+                        default:
+                          return null;
+                      }
+                    })}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/60 font-semibold">
+                  {paginatedFiltered.map((record) => {
+                    const isSelected = selectedSchemeIds.has(record.id);
+                    return (
+                      <tr
+                        key={record.id}
+                        onClick={() =>
+                          navigate({ to: "/admin/schemes/$schemeId", params: { schemeId: record.id } })
+                        }
+                        className={`cursor-pointer transition-colors ${
+                          isSelected ? "bg-primary/[0.04] hover:bg-primary/[0.08]" : "hover:bg-muted/40"
+                        }`}
+                      >
+                        <td
+                          className="p-3 text-center w-10"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <Checkbox
+                            checked={isSelected}
+                            onCheckedChange={(checked) => {
+                              setSelectedSchemeIds((prev) => {
+                                const next = new Set(prev);
+                                if (checked) next.add(record.id);
+                                else next.delete(record.id);
+                                return next;
+                              });
+                            }}
+                          />
+                        </td>
+                        {columnOrder.map((colKey) => {
+                          if (!visibleColumns.has(colKey)) return null;
+                          switch (colKey) {
+                            case "scheme":
+                              return (
+                                <td key="scheme" className="p-3">
+                                  <div className="flex items-center gap-2.5">
+                                    <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-white p-1 shadow-2xs">
+                                      <img
+                                        src={schemeLogoUrls[record.id] ?? schemeLogoFallback}
+                                        alt=""
+                                        className="h-full w-full object-contain"
+                                        loading="lazy"
+                                        onError={(event) => {
+                                          event.currentTarget.onerror = null;
+                                          event.currentTarget.src = schemeLogoFallback;
+                                        }}
+                                      />
+                                    </span>
+                                    <div className="min-w-0 space-y-0.5">
+                                      <p className="font-bold leading-tight text-foreground hover:text-primary transition-colors">
+                                        {record[lang]}
+                                      </p>
+                                      <p className="text-[11px] font-medium leading-tight text-muted-foreground">
+                                        {record.ministry[lang]}
+                                      </p>
+                                    </div>
                                   </div>
-                                </div>
-                              </td>
-                            );
-                          case "category":
-                            return (
-                              <td key="category" className="p-3 whitespace-nowrap">
-                                <CategoryTag category={record.category} lang={lang} />
-                              </td>
-                            );
-                          case "portal":
-                            return (
-                              <td key="portal" className="p-3 whitespace-nowrap">
-                                <a
-                                  href={`https://www.myscheme.gov.in/search?q=${encodeURIComponent(record.en)}`}
-                                  target="_blank"
-                                  rel="noreferrer"
+                                </td>
+                              );
+                            case "category":
+                              return (
+                                <td key="category" className="p-3 whitespace-nowrap">
+                                  <CategoryTag category={record.category} lang={lang} />
+                                </td>
+                              );
+                            case "portal":
+                              return (
+                                <td key="portal" className="p-3 whitespace-nowrap">
+                                  <a
+                                    href={`https://www.myscheme.gov.in/search?q=${encodeURIComponent(record.en)}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    onClick={(event) => event.stopPropagation()}
+                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
+                                  >
+                                    {lang === "ml" ? "പോർട്ടൽ തുറക്കുക" : "Apply Link"}
+                                    <ExternalLink className="h-3 w-3" />
+                                  </a>
+                                </td>
+                              );
+                            case "website":
+                              return (
+                                <td key="website" className="p-3 whitespace-nowrap">
+                                  <a
+                                    href={
+                                      record.id === "pmkisan"
+                                        ? "https://pmkisan.gov.in"
+                                        : record.id === "pmjjby" || record.id === "pmsby" || record.id === "apy"
+                                          ? "https://financialservices.gov.in"
+                                          : record.id === "pmay"
+                                            ? "https://pmaymis.gov.in"
+                                            : record.id === "ujjwala"
+                                              ? "https://pmuy.gov.in"
+                                              : record.id === "mudra"
+                                                ? "https://www.mudra.org.in"
+                                                : `https://www.india.gov.in/search?title=${encodeURIComponent(record.en)}`
+                                    }
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    onClick={(event) => event.stopPropagation()}
+                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
+                                  >
+                                    {lang === "ml" ? "ഔദ്യോഗിക വെബ്‌സൈറ്റ്" : "Official Website"}
+                                    <ExternalLink className="h-3 w-3" />
+                                  </a>
+                                </td>
+                              );
+                            case "status":
+                              return (
+                                <td key="status" className="p-3 whitespace-nowrap">
+                                  <span
+                                    className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-extrabold border ${
+                                      record.status === "Active"
+                                        ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
+                                        : record.status === "Inactive"
+                                          ? "bg-rose-500/10 text-rose-600 border-rose-500/20"
+                                          : "bg-amber-500/10 text-amber-700 border-amber-500/20"
+                                    }`}
+                                  >
+                                    {record.status}
+                                  </span>
+                                </td>
+                              );
+                            case "applications":
+                              return (
+                                <td key="applications" className="p-3 text-center whitespace-nowrap">
+                                  <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1 text-[11px] font-bold text-slate-800 dark:text-slate-100 bg-amber-500/10 dark:bg-amber-500/20 rounded-full">
+                                    {record.applications.toLocaleString()}
+                                  </span>
+                                </td>
+                              );
+                            case "approved":
+                              return (
+                                <td key="approved" className="p-3 text-center whitespace-nowrap">
+                                  <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1 text-[11px] font-bold text-white bg-[#00a651] dark:bg-emerald-600 rounded-full shadow-2xs">
+                                    {record.approved.toLocaleString()}
+                                  </span>
+                                </td>
+                              );
+                            case "rejected":
+                              return (
+                                <td key="rejected" className="p-3 text-center whitespace-nowrap">
+                                  <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1 text-[11px] font-bold text-white bg-[#e11d48] dark:bg-rose-600 rounded-full shadow-2xs">
+                                    {record.rejected.toLocaleString()}
+                                  </span>
+                                </td>
+                              );
+                            case "inReview":
+                              return (
+                                <td key="inReview" className="p-3 text-center whitespace-nowrap">
+                                  <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1 text-[11px] font-bold text-white bg-[#0284c7] dark:bg-sky-500 rounded-full shadow-2xs">
+                                    {record.inReview.toLocaleString()}
+                                  </span>
+                                </td>
+                              );
+                            case "pending":
+                              return (
+                                <td key="pending" className="p-3 text-center whitespace-nowrap">
+                                  <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1 text-[11px] font-bold text-white bg-[#d97706] dark:bg-amber-500 rounded-full shadow-2xs">
+                                    {record.pending.toLocaleString()}
+                                  </span>
+                                </td>
+                              );
+                            case "actions":
+                              return (
+                                <td
+                                  key="actions"
+                                  className="p-3 text-center whitespace-nowrap"
                                   onClick={(event) => event.stopPropagation()}
-                                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
                                 >
-                                  {lang === "ml" ? "പോർട്ടൽ തുറക്കുക" : "Apply Link"}
-                                  <ExternalLink className="h-3 w-3" />
-                                </a>
-                              </td>
-                            );
-                          case "website":
-                            return (
-                              <td key="website" className="p-3 whitespace-nowrap">
-                                <a
-                                  href={
-                                    record.id === "pmkisan"
-                                      ? "https://pmkisan.gov.in"
-                                      : record.id === "pmjjby" || record.id === "pmsby" || record.id === "apy"
-                                        ? "https://financialservices.gov.in"
-                                        : record.id === "pmay"
-                                          ? "https://pmaymis.gov.in"
-                                          : record.id === "ujjwala"
-                                            ? "https://pmuy.gov.in"
-                                            : record.id === "mudra"
-                                              ? "https://www.mudra.org.in"
-                                              : `https://www.india.gov.in/search?title=${encodeURIComponent(record.en)}`
-                                  }
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  onClick={(event) => event.stopPropagation()}
-                                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
-                                >
-                                  {lang === "ml" ? "ഔദ്യോഗിക വെബ്‌സൈറ്റ്" : "Official Website"}
-                                  <ExternalLink className="h-3 w-3" />
-                                </a>
-                              </td>
-                            );
-                          case "status":
-                            return (
-                              <td key="status" className="p-3 whitespace-nowrap">
-                                <span
-                                  className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-extrabold border ${
-                                    record.status === "Active"
-                                      ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
-                                      : record.status === "Inactive"
-                                        ? "bg-rose-500/10 text-rose-600 border-rose-500/20"
-                                        : "bg-amber-500/10 text-amber-700 border-amber-500/20"
-                                  }`}
-                                >
-                                  {record.status}
-                                </span>
-                              </td>
-                            );
-                          case "applications":
-                            return (
-                              <td key="applications" className="p-3 text-center whitespace-nowrap">
-                                <span className="inline-flex items-center justify-center min-w-[24px] h-6 px-2 text-xs font-mono font-bold text-foreground bg-amber-500/10 rounded-full">
-                                  {record.applications.toLocaleString()}
-                                </span>
-                              </td>
-                            );
-                          case "approved":
-                            return (
-                              <td key="approved" className="p-3 text-center whitespace-nowrap">
-                                <span className="inline-flex items-center justify-center min-w-[24px] h-6 px-2 text-xs font-mono font-bold text-emerald-600 bg-emerald-500/10 rounded-full">
-                                  {record.approved.toLocaleString()}
-                                </span>
-                              </td>
-                            );
-                          case "rejected":
-                            return (
-                              <td key="rejected" className="p-3 text-center whitespace-nowrap">
-                                <span className="inline-flex items-center justify-center min-w-[24px] h-6 px-2 text-xs font-mono font-bold text-rose-600 bg-rose-500/10 rounded-full">
-                                  {record.rejected.toLocaleString()}
-                                </span>
-                              </td>
-                            );
-                          case "inReview":
-                            return (
-                              <td key="inReview" className="p-3 text-center whitespace-nowrap">
-                                <span className="inline-flex items-center justify-center min-w-[24px] h-6 px-2 text-xs font-mono font-bold text-sky-600 bg-sky-500/10 rounded-full">
-                                  {record.inReview.toLocaleString()}
-                                </span>
-                              </td>
-                            );
-                          case "pending":
-                            return (
-                              <td key="pending" className="p-3 text-center whitespace-nowrap">
-                                <span className="inline-flex items-center justify-center min-w-[24px] h-6 px-2 text-xs font-mono font-bold text-amber-600 bg-amber-500/10 rounded-full">
-                                  {record.pending.toLocaleString()}
-                                </span>
-                              </td>
-                            );
-                          case "actions":
-                            return (
-                              <td
-                                key="actions"
-                                className="p-3 text-center whitespace-nowrap"
-                                onClick={(event) => event.stopPropagation()}
-                              >
-                                <div className="flex items-center justify-center gap-1.5 whitespace-nowrap">
-                                  <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                      <button
-                                        type="button"
-                                        aria-label={lang === "ml" ? "കൂടുതൽ നടപടികൾ" : "More actions"}
-                                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground hover:border-primary/30 hover:bg-primary/5 hover:text-primary transition-colors cursor-pointer"
-                                      >
-                                        <MoreVertical className="h-4 w-4" />
-                                      </button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end" className="w-48">
-                                      <DropdownMenuItem
-                                        onSelect={() =>
-                                          navigate({
-                                            to: "/admin/schemes/new",
-                                            search: { edit: record.id },
-                                          })
-                                        }
-                                        className="gap-2 cursor-pointer"
-                                      >
-                                        <Pencil className="h-4 w-4" />
-                                        {lang === "ml" ? "തിരുത്തുക" : "Edit"}
-                                      </DropdownMenuItem>
-                                      <DropdownMenuItem
-                                        onSelect={() => toggleSchemeEnabled(record)}
-                                        className="gap-2 cursor-pointer"
-                                      >
-                                        <Power className="h-4 w-4" />
-                                        {disabledSchemeIds.has(record.id)
-                                          ? lang === "ml"
-                                            ? "സജീവമാക്കുക"
-                                            : "Enable scheme"
-                                          : lang === "ml"
-                                            ? "നിർജ്ജീവമാക്കുക"
-                                            : "Disable scheme"}
-                                      </DropdownMenuItem>
-                                      <DropdownMenuItem
-                                        onSelect={() => void shareScheme(record)}
-                                        className="gap-2 cursor-pointer"
+                                  <div className="flex items-center justify-center gap-1.5 whitespace-nowrap">
+                                    <DropdownMenu>
+                                      <DropdownMenuTrigger asChild>
+                                        <button
+                                          type="button"
+                                          aria-label={lang === "ml" ? "കൂടുതൽ നടപടികൾ" : "More actions"}
+                                          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-muted-foreground hover:border-primary/30 hover:bg-primary/5 hover:text-primary transition-colors cursor-pointer"
+                                        >
+                                          <MoreVertical className="h-4 w-4" />
+                                        </button>
+                                      </DropdownMenuTrigger>
+                                      <DropdownMenuContent align="end" className="w-48">
+                                        <DropdownMenuItem
+                                          onSelect={() =>
+                                            navigate({
+                                              to: "/admin/schemes/new",
+                                              search: { edit: record.id },
+                                            })
+                                          }
+                                          className="gap-2 cursor-pointer"
+                                        >
+                                          <Pencil className="h-4 w-4" />
+                                          {lang === "ml" ? "തിരുത്തുക" : "Edit"}
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                          onSelect={() => toggleSchemeEnabled(record)}
+                                          className="gap-2 cursor-pointer"
+                                        >
+                                          <Power className="h-4 w-4" />
+                                          {disabledSchemeIds.has(record.id)
+                                            ? lang === "ml"
+                                              ? "സജീവമാക്കുക"
+                                              : "Enable scheme"
+                                            : lang === "ml"
+                                              ? "നിർജ്ജീവമാക്കുക"
+                                              : "Disable scheme"}
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                          onSelect={() => void shareScheme(record)}
+                                          className="gap-2 cursor-pointer"
                                       >
                                         <Share2 className="h-4 w-4" />
                                         {lang === "ml" ? "പങ്കിടുക" : "Share"}
@@ -1839,6 +1869,7 @@ function SchemesPage() {
             </div>
           </div>
         )}
+        </div>
       </div>
 
       {/* Right Side Popup Sheet for Scheme Filters */}

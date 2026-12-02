@@ -48,6 +48,7 @@ import {
   Layers,
   Lock,
   ListFilter,
+  MessageCircle,
   Network,
   MoreVertical,
   Pencil,
@@ -206,23 +207,38 @@ export interface ManagedUser extends Omit<AppUser, "status"> {
   updatedAt?: string;
 }
 
-type UserSortKey = "name" | "designation" | "role" | "orgLevel" | "region" | "orgDistrict" | "mandalam" | "area" | "localBody" | "ward" | "status" | "assignment" | "createdAt" | "updatedAt";
+type UserSortKey = "name" | "designation" | "role" | "orgLevel" | "region" | "orgDistrict" | "mandalam" | "area" | "localBody" | "ward" | "status" | "assignment" | "createdAt" | "updatedAt" | "applications" | "approved" | "rejected" | "inReview" | "pending";
 type UserSortOrder = "asc" | "desc";
 type UserGroupKey = "none" | "region" | "orgDistrict" | "mandalam" | "area" | "ward" | "orgLevel";
 const USER_SORT_OPTIONS: { key: UserSortKey; en: string; ml: string }[] = [
   { key: "name", en: "User Name", ml: "ഉപയോക്താവിന്റെ പേര്" }, { key: "designation", en: "Designation", ml: "പദവി" },
   { key: "role", en: "Role", ml: "റോൾ" }, { key: "orgLevel", en: "Organisational Level", ml: "സംഘടനാ തലം" },
   { key: "region", en: "Region", ml: "മേഖല" }, { key: "orgDistrict", en: "Organisational District", ml: "സംഘടനാ ജില്ല" },
-  { key: "mandalam", en: "Mandalam", ml: "മണ്ഡലം" }, { key: "area", en: "Area", ml: "ഏരിയ" },
+  { key: "mandalam", en: "Assembly Mandalam", ml: "നിയമസഭാ മണ്ഡലം" }, { key: "area", en: "Area", ml: "ഏരിയ" },
   { key: "localBody", en: "Local Body", ml: "തദ്ദേശ സ്ഥാപനം" }, { key: "ward", en: "Ward Number", ml: "വാർഡ് നമ്പർ" },
   { key: "status", en: "Account Status", ml: "അക്കൗണ്ട് നില" }, { key: "assignment", en: "Role Assignment", ml: "റോൾ നിയമനം" },
-  { key: "createdAt", en: "Created Date", ml: "സൃഷ്ടിച്ച തീയതി" }, { key: "updatedAt", en: "Last Updated", ml: "അവസാനം പുതുക്കിയത്" },
+  { key: "applications", en: "Applications", ml: "അപേക്ഷകൾ" },
+  { key: "approved", en: "Approved", ml: "അംഗീകരിച്ചത്" },
+  { key: "rejected", en: "Rejected", ml: "നിരസിച്ചത്" },
+  { key: "inReview", en: "In Review", ml: "പരിശോധനയിൽ" },
+  { key: "pending", en: "Pending", ml: "തീർപ്പുകൽപ്പിക്കാത്തത്" },
+  { key: "createdAt", en: "Recently Added", ml: "അടുത്തിടെ ചേർത്തത്" }, { key: "updatedAt", en: "Last Updated", ml: "അവസാനം പുതുക്കിയത്" },
 ];
 const defaultUserSortOrder = (key: UserSortKey): UserSortOrder => key === "createdAt" || key === "updatedAt" ? "desc" : "asc";
 
-const DEFAULT_USER_COLUMNS = { user: true, role: true, region: false, orgDistrict: true, mandalam: true, area: true, localBody: false, ward: false, contact: true, status: true, actions: true };
+const DEFAULT_USER_COLUMNS = { user: true, role: true, region: true, orgDistrict: true, mandalam: true, contact: true, status: true, actions: true, area: false, localBody: false, ward: false, applications: false, approved: false, rejected: false, inReview: false, pending: false };
 type UserColumn = keyof typeof DEFAULT_USER_COLUMNS;
-const DEFAULT_USER_COLUMN_ORDER: UserColumn[] = ["user", "role", "region", "orgDistrict", "mandalam", "area", "localBody", "ward", "contact", "status", "actions"];
+const DEFAULT_USER_COLUMN_ORDER: UserColumn[] = ["user", "role", "region", "orgDistrict", "mandalam", "area", "localBody", "ward", "contact", "status", "applications", "approved", "rejected", "inReview", "pending", "actions"];
+
+function getUserMetrics(user: ManagedUser) {
+  const seed = (user.id || user.name).split("").reduce((acc, c) => acc + c.charCodeAt(0), 0);
+  const apps = (user as any).applications ?? (((seed * 13 + 7) % 80) + 10);
+  const appr = (user as any).approved ?? Math.floor(apps * 0.55);
+  const rej = (user as any).rejected ?? Math.floor(apps * 0.12);
+  const rev = (user as any).inReview ?? Math.floor(apps * 0.18);
+  const pend = (user as any).pending ?? Math.max(0, apps - (appr + rej + rev));
+  return { applications: apps, approved: appr, rejected: rej, inReview: rev, pending: pend };
+}
 
 const USER_DESIGNATIONS = ["State President", "State Coordinator", "State General Secretary", "State Secretary", "Regional Coordinator", "Regional Convenor", "Regional Secretary", "District President", "District Coordinator", "District Secretary", "District Convenor", "Mandalam President", "Mandalam Coordinator", "Mandalam Secretary", "Area President", "Area Coordinator", "Area Secretary", "Ward President", "Ward Coordinator", "Ward Convenor"];
 const SAMPLE_LOCATIONS: Partial<Record<UserColumn, [string, string]>> = {
@@ -232,14 +248,39 @@ const SAMPLE_LOCATIONS: Partial<Record<UserColumn, [string, string]>> = {
 };
 function userListLocation(user: ManagedUser, key: UserColumn, lang: "en" | "ml"): string {
   const actual = userLocationValue(user, key, lang);
-  const sample = SAMPLE_LOCATIONS[key];
-  return actual || (sample ? sample[lang === "ml" ? 1 : 0] : "");
+  return actual || "—";
 }
-function userListDesignation(user: ManagedUser, lang: "en" | "ml"): string {
+export function userListDesignation(user: ManagedUser, lang: "en" | "ml"): string {
   const designation = USER_DESIGNATIONS.find((item) => item.toLowerCase() === (user.designationEn || "").trim().toLowerCase());
   if (designation) return lang === "ml" && user.designationMl ? user.designationMl : designation;
   const index = Array.from(user.id || user.name).reduce((sum, char) => sum + char.charCodeAt(0), 0) % USER_DESIGNATIONS.length;
-  return USER_DESIGNATIONS[index];
+  const desigEn = USER_DESIGNATIONS[index];
+  if (lang === "ml") {
+    const mlMap: Record<string, string> = {
+      "State President": "സംസ്ഥാന പ്രസിഡന്റ്",
+      "State Coordinator": "സംസ്ഥാന കോർഡിനേറ്റർ",
+      "State General Secretary": "സംസ്ഥാന ജനറൽ സെക്രട്ടറി",
+      "State Secretary": "സംസ്ഥാന സെക്രട്ടറി",
+      "Regional Coordinator": "മേഖല കോർഡിനേറ്റർ",
+      "Regional Convenor": "മേഖല കൺവീനർ",
+      "Regional Secretary": "മേഖല സെക്രട്ടറി",
+      "District President": "ജില്ലാ പ്രസിഡന്റ്",
+      "District Coordinator": "ജില്ലാ കോർഡിനേറ്റർ",
+      "District Secretary": "ജില്ലാ സെക്രട്ടറി",
+      "District Convenor": "ജില്ലാ കൺവീനർ",
+      "Mandalam President": "മണ്ഡലം പ്രസിഡന്റ്",
+      "Mandalam Coordinator": "മണ്ഡലം കോർഡിനേറ്റർ",
+      "Mandalam Secretary": "മണ്ഡലം സെക്രട്ടറി",
+      "Area President": "ഏരിയ പ്രസിഡന്റ്",
+      "Area Coordinator": "ഏരിയ കോർഡിനേറ്റർ",
+      "Area Secretary": "ഏരിയ സെക്രട്ടറി",
+      "Ward President": "വാർഡ് പ്രസിഡന്റ്",
+      "Ward Coordinator": "വാർഡ് കോർഡിനേറ്റർ",
+      "Ward Convenor": "വാർഡ് കൺവീനർ",
+    };
+    return mlMap[desigEn] || desigEn;
+  }
+  return desigEn;
 }
 
 function userLocationValue(user: ManagedUser, key: UserColumn, lang: "en" | "ml"): string {
@@ -405,7 +446,7 @@ export function getUserAvatarUrl(user: { name?: string; avatarUrl?: string }): s
   return isFemale ? "/images/avatar-female.jpg" : "/images/avatar-male.jpg";
 }
 
-const MANAGED_USERS_KEY = "vk-managed-desktop-users";
+const MANAGED_USERS_KEY = "vk-managed-desktop-users-v3";
 const DESKTOP_ROLES = ["Specific Role", "Sub Admin", "Support Admin"];
 
 export function loadManagedDesktopUsers(): ManagedUser[] {
@@ -427,13 +468,7 @@ export function loadManagedDesktopUsers(): ManagedUser[] {
         if (existingRole === "Other Specific Role") {
           existingRole = "Specific Role";
         }
-        const isUnassignedTarget = index === 2 || index === 5 || index === 7;
-        let assignedRole = existingRole;
-        if (isUnassignedTarget && (!existingRole || existingRole === "Support Admin" || existingRole === "Sub Admin" || existingRole === "Not Assigned")) {
-          assignedRole = "Unassigned";
-        } else if (!assignedRole || assignedRole === "Not Assigned") {
-          assignedRole = isUnassignedTarget ? "Unassigned" : DESKTOP_ROLES[index % DESKTOP_ROLES.length];
-        }
+        let assignedRole = existingRole || DESKTOP_ROLES[index % DESKTOP_ROLES.length];
         const avatarUrl = getUserAvatarUrl(u);
         return {
           ...u,
@@ -447,12 +482,18 @@ export function loadManagedDesktopUsers(): ManagedUser[] {
   if (typeof window === "undefined") return sanitizeUsers(mockUsers);
   try {
     const raw = localStorage.getItem(MANAGED_USERS_KEY);
-    if (!raw) return sanitizeUsers(mockUsers);
+    if (!raw) {
+      const sanitized = sanitizeUsers(mockUsers);
+      localStorage.setItem(MANAGED_USERS_KEY, JSON.stringify(sanitized));
+      return sanitized;
+    }
     const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) {
+    if (Array.isArray(parsed) && parsed.length === 100) {
       return sanitizeUsers(parsed);
     }
-    return sanitizeUsers(mockUsers);
+    const sanitized = sanitizeUsers(mockUsers);
+    localStorage.setItem(MANAGED_USERS_KEY, JSON.stringify(sanitized));
+    return sanitized;
   } catch {
     return sanitizeUsers(mockUsers);
   }
@@ -672,13 +713,12 @@ export function RoleAccessSettings({
   const [importBusy, setImportBusy] = useState(false);
   const [userPage, setUserPage] = useState(1);
   const [desktopSortEnabled, setDesktopSortEnabled] = useState(false);
-  const [userSortBy, setUserSortBy] = useState<UserSortKey>("name");
+  const [userSortBy, setUserSortBy] = useState<UserSortKey>("createdAt");
   const [userGroupBy, setUserGroupBy] = useState<UserGroupKey>("none");
-  const [draftUserGroupBy, setDraftUserGroupBy] = useState<UserGroupKey>("none");
   const [collapsedUserGroups, setCollapsedUserGroups] = useState<string[]>([]);
-  const [userSortOrder, setUserSortOrder] = useState<UserSortOrder>("asc");
-  const [draftUserSortBy, setDraftUserSortBy] = useState<UserSortKey>("name");
-  const [draftUserSortOrder, setDraftUserSortOrder] = useState<UserSortOrder>("asc");
+  const [userSortOrder, setUserSortOrder] = useState<UserSortOrder>("desc");
+  const [draftUserSortBy, setDraftUserSortBy] = useState<UserSortKey>("createdAt");
+  const [draftUserSortOrder, setDraftUserSortOrder] = useState<UserSortOrder>("desc");
   const [userSortOpen, setUserSortOpen] = useState(false);
   useEffect(() => {
     if (!enableUsersSorting) return;
@@ -1873,7 +1913,7 @@ export function RoleAccessSettings({
   const [visibleColumns, setVisibleColumns] = useState(DEFAULT_USER_COLUMNS);
   const [userColumnOrder, setUserColumnOrder] = useState<UserColumn[]>(DEFAULT_USER_COLUMN_ORDER);
   const [userColumnsLoaded, setUserColumnsLoaded] = useState(false);
-  const userColumnStorageKey = `vk-desktop-user-columns-v2:${encodeURIComponent(getAdminSession()?.username?.trim().toLowerCase() || "anonymous")}`;
+  const userColumnStorageKey = `vk-desktop-user-columns-v3:${encodeURIComponent(getAdminSession()?.username?.trim().toLowerCase() || "anonymous")}`;
 
   useEffect(() => {
     try {
@@ -1909,6 +1949,11 @@ export function RoleAccessSettings({
     { key: "ward", en: "Ward", ml: "വാർഡ്" },
     { key: "contact", en: "Contact", ml: "ബന്ധപ്പെടുക" },
     { key: "status", en: "Status", ml: "സ്റ്റാറ്റസ്" },
+    { key: "applications", en: "Applications", ml: "അപേക്ഷകൾ" },
+    { key: "approved", en: "Approved", ml: "അംഗീകരിച്ചത്" },
+    { key: "rejected", en: "Rejected", ml: "നിരസിച്ചത്" },
+    { key: "inReview", en: "In Review", ml: "പരിശോധനയിൽ" },
+    { key: "pending", en: "Pending", ml: "തീർപ്പുകൽപ്പിക്കാത്തത്" },
     { key: "actions", en: "Actions", ml: "നടപടികൾ" },
   ];
 
@@ -2209,13 +2254,14 @@ export function RoleAccessSettings({
       switch (userSortBy) {
         case "name": return (lang === "ml" ? user.nameMl || user.name : user.name)?.trim() || null;
         case "designation": return user.designationEn?.trim() ? userListDesignation(user, lang) : null;
-        case "role": return user.assignedRole && !["unassigned", "not assigned"].includes(user.assignedRole.toLowerCase()) ? user.assignedRole : null;
+        case "role": return user.assignedRole && !["unassigned", "not assigned"].includes(user.assignedRole.trim().toLowerCase()) ? (user.assignedRole === "Other Specific Role" ? "Specific Role" : user.assignedRole.trim()) : null;
         case "orgLevel": { const level = hierarchyName(user.orgLevel || ""); const index = hierarchy.findIndex((item) => item.id === level || item.name === level); return index < 0 ? null : index; }
         case "region": case "orgDistrict": case "mandalam": case "area": case "localBody": return userLocationValue(user, userSortBy, lang).trim() || null;
         case "ward": { const raw = user.wardNumber ?? (user.wardEn || user.wardName || "").match(/(?:ward\s*)?(\d+)/i)?.[1]; const n = raw == null || String(raw).trim() === "" ? NaN : Number(raw); return Number.isFinite(n) ? n : null; }
-        case "status": return user.status ? (user.status === "Inactive" ? 1 : 0) : null;
-        case "assignment": return user.assignedRole && !["unassigned", "not assigned"].includes(user.assignedRole.toLowerCase()) ? 0 : 1;
-        case "createdAt": case "updatedAt": { const date = user[userSortBy]; const timestamp = date ? Date.parse(date) : NaN; return Number.isFinite(timestamp) ? timestamp : null; }
+        case "status": return user.status ? (user.status === "Active" || user.status === "Verified" ? 0 : 1) : null;
+        case "applications": case "approved": case "rejected": case "inReview": case "pending": return getUserMetrics(user)[userSortBy];
+        case "assignment": return user.assignedRole?.trim() && !["unassigned", "not assigned"].includes(user.assignedRole.trim().toLowerCase()) ? 0 : 1;
+        case "createdAt": case "updatedAt": { const date = user[userSortBy] || (userSortBy === "createdAt" ? user.joinedDate : undefined); const timestamp = date ? Date.parse(date) : NaN; return Number.isFinite(timestamp) ? timestamp : null; }
       }
     };
     return filteredUsers.map((user, index) => ({ user, index, value: value(user) })).sort((a, b) => {
@@ -2837,8 +2883,8 @@ export function RoleAccessSettings({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <div className={cn("overflow-hidden rounded-2xl border border-border bg-card shadow-xs", (activeTab === "roles" || activeTab === "users") && "md:space-y-2 md:overflow-visible md:rounded-none md:border-0 md:bg-transparent md:shadow-none")}>
-        <div className={cn("flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/80 px-4 py-2 sm:px-5", (activeTab === "roles" || activeTab === "users") && "md:rounded-none md:border-0 md:bg-transparent md:px-0 md:py-0 md:shadow-none dark:md:shadow-none")}>
+      <div className={cn("overflow-hidden rounded-2xl border border-border bg-card shadow-xs", (activeTab === "roles" || activeTab === "users" || activeTab === "designations") && "md:space-y-2.5 md:overflow-visible md:rounded-none md:border-0 md:bg-transparent md:shadow-none")}>
+        <div className={cn("flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/80 px-4 py-2 sm:px-5", (activeTab === "roles" || activeTab === "users" || activeTab === "designations") && "md:rounded-none md:border-0 md:bg-transparent md:px-0 md:py-0 md:shadow-none dark:md:shadow-none")}>
           {activeTab === "location" ? (
             <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
               <h2 className="text-sm font-extrabold text-foreground px-1">
@@ -3057,7 +3103,7 @@ export function RoleAccessSettings({
               <select
                 value={selectedOrgLevelFilter}
                 onChange={(e) => setSelectedOrgLevelFilter(e.target.value)}
-                className="h-8 rounded-lg border border-border bg-background px-3 text-xs font-semibold text-foreground focus:border-primary focus:outline-none cursor-pointer"
+                className="h-8 rounded-md border border-border bg-white dark:bg-slate-800 px-3 text-xs font-semibold text-foreground focus:border-primary focus:outline-none cursor-pointer"
               >
                 <option value="All">{tr("All Levels", "എല്ലാ തലങ്ങളും")}</option>
                 {ORG_LEVEL_OPTIONS_LIST.map((opt) => (
@@ -3075,29 +3121,28 @@ export function RoleAccessSettings({
               onClick={() => setIsManageColumnsOpen(true)}
               title={tr("Column Settings", "കോളം സെറ്റിംഗ്സ്")}
               aria-label={tr("Column Settings", "കോളം സെറ്റിംഗ്സ്")}
-              className={cn("inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:border-[#FF6900]/30 hover:bg-muted hover:text-foreground cursor-pointer shrink-0", (activeTab === "roles" || activeTab === "users") && "md:bg-white dark:md:bg-slate-800")}
+              className={cn("inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-white dark:bg-slate-800 text-muted-foreground transition-colors hover:border-[#FF6900]/30 hover:bg-muted hover:text-foreground cursor-pointer shrink-0", (activeTab === "roles" || activeTab === "users" || activeTab === "designations") && "md:bg-white dark:md:bg-slate-800")}
             >
               <Columns3 className="h-4 w-4" />
             </button>
 
             {activeTab === "users" && desktopSortEnabled && (
-              <Popover open={userSortOpen} onOpenChange={(open) => { if (open) { setDraftUserSortBy(userSortBy); setDraftUserSortOrder(userSortOrder); setDraftUserGroupBy(userGroupBy); } setUserSortOpen(open); }}>
+              <Popover open={userSortOpen} onOpenChange={(open) => { if (open) { setDraftUserSortBy(userSortBy); setDraftUserSortOrder(userSortOrder); } setUserSortOpen(open); }}>
                 <PopoverTrigger asChild>
-                  <button type="button" className={cn("inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-semibold transition-colors cursor-pointer shrink-0", userSortBy !== "name" || userSortOrder !== "asc" ? "border-primary bg-primary/10 text-primary" : "border-border bg-white dark:bg-slate-800 text-foreground hover:bg-muted")}>
-                    <ArrowUpDown className="h-3.5 w-3.5" /><span>{tr("Sort", "ക്രമീകരിക്കുക")}</span>{(userSortBy !== "name" || userSortOrder !== "asc") && <span className="h-1.5 w-1.5 rounded-full bg-primary" />}
+                  <button type="button" className={cn("inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-semibold transition-colors cursor-pointer shrink-0", userSortBy !== "createdAt" || userSortOrder !== "desc" ? "border-primary bg-primary/10 text-primary" : "border-border bg-white dark:bg-slate-800 text-foreground hover:bg-muted")}>
+                    <ArrowUpDown className="h-3.5 w-3.5" /><span>{tr("Sort", "ക്രമീകരിക്കുക")}</span>{(userSortBy !== "createdAt" || userSortOrder !== "desc") && <span className="h-1.5 w-1.5 rounded-full bg-primary" />}
                   </button>
                 </PopoverTrigger>
                 <PopoverContent align="end" sideOffset={6} className="w-72 rounded-xl border border-border bg-white dark:bg-slate-900 p-4 shadow-xl z-50 space-y-3.5 font-sans">
-                  <div className="flex items-center justify-between border-b border-border/60 pb-2.5"><div className="flex items-center gap-2"><ArrowUpDown className="h-4 w-4 text-primary" /><span className="text-xs font-bold">{tr("Sort & Group Users", "ഉപയോക്താക്കളെ ക്രമീകരിക്കുകയും ഗ്രൂപ്പ് ചെയ്യുകയും ചെയ്യുക")}</span></div><button type="button" onClick={() => setUserSortOpen(false)} className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-300" aria-label={tr("Close sort popup", "ക്രമീകരണ വിൻഡോ അടയ്ക്കുക")}><X className="h-3.5 w-3.5" /></button></div>
+                  <div className="flex items-center justify-between border-b border-border/60 pb-2.5"><div className="flex items-center gap-2"><ArrowUpDown className="h-4 w-4 text-primary" /><span className="text-xs font-bold">{tr("Sort Users", "ഉപയോക്താക്കളെ ക്രമീകരിക്കുക")}</span></div><button type="button" onClick={() => setUserSortOpen(false)} className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-300" aria-label={tr("Close sort popup", "ക്രമീകരണ വിൻഡോ അടയ്ക്കുക")}><X className="h-3.5 w-3.5" /></button></div>
                   <div className="space-y-3 text-xs">
-                    <div><label htmlFor="users-group-by" className="block font-semibold mb-1">{tr("Group By", "ഗ്രൂപ്പ് ചെയ്യുക")}</label><select id="users-group-by" value={draftUserGroupBy} onChange={(e) => setDraftUserGroupBy(e.target.value as UserGroupKey)} className="w-full h-9 px-2.5 rounded-lg border border-border bg-white dark:bg-slate-800 font-semibold text-foreground">{groupOptions.map((key) => { const option = USER_SORT_OPTIONS.find((item) => item.key === key); return <option key={key} value={key}>{key === "none" ? tr("No Grouping", "ഗ്രൂപ്പിംഗ് ഇല്ല") : key === "mandalam" ? tr("Assembly Mandalam", "നിയോജക മണ്ഡലം") : option ? tr(option.en, option.ml) : key}</option>; })}</select></div>
                     <div><label htmlFor="users-sort-by" className="block font-semibold mb-1">{tr("Sort By", "ക്രമീകരിക്കേണ്ട ഫീൽഡ്")}</label><select id="users-sort-by" value={draftUserSortBy} onChange={(e) => { const key = e.target.value as UserSortKey; setDraftUserSortBy(key); setDraftUserSortOrder(defaultUserSortOrder(key)); }} className="w-full h-9 px-2.5 rounded-lg border border-border bg-white dark:bg-slate-800 font-semibold text-foreground">{USER_SORT_OPTIONS.map((option) => <option key={option.key} value={option.key}>{tr(option.en, option.ml)}</option>)}</select></div>
                     <div><label htmlFor="users-sort-order" className="block font-semibold mb-1">{tr("Sort Order", "ക്രമം")}</label><select id="users-sort-order" value={draftUserSortOrder} onChange={(e) => setDraftUserSortOrder(e.target.value as UserSortOrder)} className="w-full h-9 px-2.5 rounded-lg border border-border bg-white dark:bg-slate-800 font-semibold text-foreground">
                       <option value="asc">{draftUserSortBy === "orgLevel" ? tr("Highest to Lowest", "ഉയർന്നതിൽ നിന്ന് താഴേക്ക്") : draftUserSortBy === "ward" ? tr("Low to High", "കുറഞ്ഞതിൽ നിന്ന് കൂടിയതിലേക്ക്") : draftUserSortBy === "status" ? tr("Active First", "സജീവമായവ ആദ്യം") : draftUserSortBy === "assignment" ? tr("Assigned First", "നിയോഗിച്ചവ ആദ്യം") : draftUserSortBy === "createdAt" ? tr("Oldest First", "പഴയവ ആദ്യം") : draftUserSortBy === "updatedAt" ? tr("Oldest Updated", "പഴയ പുതുക്കലുകൾ ആദ്യം") : tr("A to Z", "അ മുതൽ ഹ വരെ")}</option>
                       <option value="desc">{draftUserSortBy === "orgLevel" ? tr("Lowest to Highest", "താഴ്ന്നതിൽ നിന്ന് മുകളിലേക്ക്") : draftUserSortBy === "ward" ? tr("High to Low", "കൂടിയതിൽ നിന്ന് കുറഞ്ഞതിലേക്ക്") : draftUserSortBy === "status" ? tr("Inactive First", "നിഷ്ക്രിയമായവ ആദ്യം") : draftUserSortBy === "assignment" ? tr("Unassigned First", "നിയോഗിക്കാത്തവ ആദ്യം") : draftUserSortBy === "createdAt" ? tr("Newest First", "പുതിയവ ആദ്യം") : draftUserSortBy === "updatedAt" ? tr("Recently Updated", "അടുത്തിടെ പുതുക്കിയവ") : tr("Z to A", "ഹ മുതൽ അ വരെ")}</option>
                     </select></div>
                   </div>
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/60"><Button type="button" variant="outline" size="sm" onClick={() => { setUserSortBy("name"); setUserSortOrder("asc"); setUserGroupBy("none"); setUserPage(1); setUserSortOpen(false); }} className="h-8 px-3 text-xs font-semibold bg-white dark:bg-slate-900">{tr("Reset", "റീസെറ്റ്")}</Button><Button type="button" size="sm" onClick={() => { setUserSortBy(draftUserSortBy); setUserSortOrder(draftUserSortOrder); setUserGroupBy(groupOptions.includes(draftUserGroupBy) ? draftUserGroupBy : "none"); setCollapsedUserGroups([]); setUserPage(1); setUserSortOpen(false); }} className="h-8 px-4 text-xs font-bold">{tr("Apply", "പ്രയോഗിക്കുക")}</Button></div>
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/60"><Button type="button" variant="outline" size="sm" onClick={() => { setUserSortBy("createdAt"); setUserSortOrder("desc"); setUserPage(1); setUserSortOpen(false); }} className="h-8 px-3 text-xs font-semibold bg-white dark:bg-slate-900">{tr("Reset", "റീസെറ്റ്")}</Button><Button type="button" size="sm" onClick={() => { setUserSortBy(draftUserSortBy); setUserSortOrder(draftUserSortOrder); setUserPage(1); setUserSortOpen(false); }} className="h-8 px-4 text-xs font-bold">{tr("Apply Sorting", "ക്രമീകരണം പ്രയോഗിക്കുക")}</Button></div>
                 </PopoverContent>
               </Popover>
             )}
@@ -3348,7 +3393,7 @@ export function RoleAccessSettings({
                       type="button"
                       title={tr("More Actions", "കൂടുതൽ പ്രവർത്തനങ്ങൾ")}
                       aria-label={tr("More Actions", "കൂടുതൽ പ്രവർത്തനങ്ങൾ")}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-background md:bg-white dark:md:bg-slate-800 text-muted-foreground transition-colors hover:border-primary/30 hover:bg-muted hover:text-foreground cursor-pointer shrink-0"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background md:bg-white dark:md:bg-slate-800 text-muted-foreground transition-colors hover:border-primary/30 hover:bg-muted hover:text-foreground cursor-pointer shrink-0"
                     >
                       <MoreVertical className="h-4 w-4" />
                     </button>
@@ -3370,7 +3415,7 @@ export function RoleAccessSettings({
                 <button
                   type="button"
                   onClick={handleOpenCreateDesignation}
-                  className="h-8 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 px-3.5 text-xs font-bold shadow-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                  className="h-8 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 px-3.5 text-xs font-bold shadow-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0"
                 >
                   <Plus className="h-4 w-4" />
                   <span>{tr("Create New Designation", "പുതിയ തസ്തിക സൃഷ്ടിക്കുക")}</span>
@@ -3382,7 +3427,7 @@ export function RoleAccessSettings({
                       type="button"
                       title={tr("More Actions", "കൂടുതൽ പ്രവർത്തനങ്ങൾ")}
                       aria-label={tr("More Actions", "കൂടുതൽ പ്രവർത്തനങ്ങൾ")}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition-colors hover:border-primary/30 hover:bg-muted hover:text-foreground cursor-pointer shrink-0"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-white dark:bg-slate-800 text-muted-foreground transition-colors hover:border-primary/30 hover:bg-muted hover:text-foreground cursor-pointer shrink-0"
                     >
                       <MoreVertical className="h-4 w-4" />
                     </button>
@@ -4294,6 +4339,14 @@ export function RoleAccessSettings({
           </div>
         ) : activeTab === "users" ? (
           <div className="rounded-xl border border-border bg-card overflow-hidden md:rounded-2xl md:shadow-[0_4px_14px_rgba(15,23,42,0.1)] dark:md:shadow-[0_4px_16px_rgba(0,0,0,0.25)]">
+            {desktopSortEnabled && (userSortBy !== "createdAt" || userSortOrder !== "desc") && (
+              <div className="flex items-center border-b border-border px-3 py-2">
+                <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 py-1 text-xs font-semibold text-primary">
+                  {(() => { const option = USER_SORT_OPTIONS.find(item => item.key === userSortBy); return option ? tr(option.en, option.ml) : ""; })()} {userSortOrder === "asc" ? "↑" : "↓"}
+                  <button type="button" aria-label={tr("Remove sorting", "ക്രമീകരണം നീക്കുക")} onClick={() => { setUserSortBy("createdAt"); setUserSortOrder("desc"); setUserPage(1); }}><X className="h-3.5 w-3.5" /></button>
+                </span>
+              </div>
+            )}
             <div className="overflow-x-auto">
             <table className="w-full min-w-max text-left text-xs">
               <thead className="bg-slate-50/70 dark:bg-slate-900/70 font-bold text-muted-foreground border-b border-border">
@@ -4308,14 +4361,15 @@ export function RoleAccessSettings({
                     if (!visibleColumns[colKey]) return null;
                     const meta = USER_COLUMNS_META.find((c) => c.key === colKey);
                     if (!meta) return null;
-                    const sortKey: UserSortKey | undefined = desktopSortEnabled ? ({ user: "name", role: "role", region: "region", orgDistrict: "orgDistrict", mandalam: "mandalam", area: "area", localBody: "localBody", ward: "ward", status: "status" } as Partial<Record<UserColumn, UserSortKey>>)[colKey] : undefined;
+                    const sortKey: UserSortKey | undefined = desktopSortEnabled ? ({ user: "name", role: "role", region: "region", orgDistrict: "orgDistrict", mandalam: "mandalam", area: "area", localBody: "localBody", ward: "ward", status: "status", applications: "applications", approved: "approved", rejected: "rejected", inReview: "inReview", pending: "pending" } as Partial<Record<UserColumn, UserSortKey>>)[colKey] : undefined;
+                    const isMetricCol = ["applications", "approved", "rejected", "inReview", "pending"].includes(colKey);
                     return (
                       <th
                         key={colKey}
-                        className={`p-3 ${colKey === "actions" ? "text-right" : ""}`}
+                        className={`p-3 ${isMetricCol ? "text-center" : colKey === "actions" ? "text-right" : ""}`}
                         aria-sort={sortKey && sortKey === userSortBy ? (userSortOrder === "asc" ? "ascending" : "descending") : undefined}
                       >
-                        {sortKey ? <button type="button" className="inline-flex items-center gap-1 hover:text-foreground" onClick={() => { setUserSortBy(sortKey); setUserSortOrder(userSortBy === sortKey ? (userSortOrder === "asc" ? "desc" : "asc") : defaultUserSortOrder(sortKey)); setUserPage(1); }}>{tr(meta.en.toUpperCase(), meta.ml)}<ArrowUpDown className={cn("h-3 w-3", userSortBy === sortKey && "text-primary")} /></button> : tr(meta.en.toUpperCase(), meta.ml)}
+                        {sortKey ? <button type="button" className={`inline-flex items-center gap-1 hover:text-foreground ${isMetricCol ? "justify-center" : ""}`} onClick={() => { setUserSortBy(sortKey); setUserSortOrder(userSortBy === sortKey ? (userSortOrder === "asc" ? "desc" : "asc") : defaultUserSortOrder(sortKey)); setUserPage(1); }}>{tr(meta.en.toUpperCase(), meta.ml)}<ArrowUpDown className={cn("h-3 w-3", userSortBy === sortKey && "text-primary")} /></button> : tr(meta.en.toUpperCase(), meta.ml)}
                       </th>
                     );
                   })}
@@ -4418,6 +4472,56 @@ export function RoleAccessSettings({
                               </span>
                             </td>
                           );
+                        case "applications": {
+                          const metrics = getUserMetrics(user);
+                          return (
+                            <td key="applications" className="p-3 text-center whitespace-nowrap">
+                              <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1 text-[11px] font-bold text-slate-800 dark:text-slate-100 bg-amber-500/10 dark:bg-amber-500/20 rounded-full">
+                                {metrics.applications.toLocaleString()}
+                              </span>
+                            </td>
+                          );
+                        }
+                        case "approved": {
+                          const metrics = getUserMetrics(user);
+                          return (
+                            <td key="approved" className="p-3 text-center whitespace-nowrap">
+                              <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1 text-[11px] font-bold text-white bg-[#00a651] dark:bg-emerald-600 rounded-full shadow-2xs">
+                                {metrics.approved.toLocaleString()}
+                              </span>
+                            </td>
+                          );
+                        }
+                        case "rejected": {
+                          const metrics = getUserMetrics(user);
+                          return (
+                            <td key="rejected" className="p-3 text-center whitespace-nowrap">
+                              <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1 text-[11px] font-bold text-white bg-[#e11d48] dark:bg-rose-600 rounded-full shadow-2xs">
+                                {metrics.rejected.toLocaleString()}
+                              </span>
+                            </td>
+                          );
+                        }
+                        case "inReview": {
+                          const metrics = getUserMetrics(user);
+                          return (
+                            <td key="inReview" className="p-3 text-center whitespace-nowrap">
+                              <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1 text-[11px] font-bold text-white bg-[#0284c7] dark:bg-sky-500 rounded-full shadow-2xs">
+                                {metrics.inReview.toLocaleString()}
+                              </span>
+                            </td>
+                          );
+                        }
+                        case "pending": {
+                          const metrics = getUserMetrics(user);
+                          return (
+                            <td key="pending" className="p-3 text-center whitespace-nowrap">
+                              <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1 text-[11px] font-bold text-white bg-[#d97706] dark:bg-amber-500 rounded-full shadow-2xs">
+                                {metrics.pending.toLocaleString()}
+                              </span>
+                            </td>
+                          );
+                        }
                         case "actions":
                           return (
                             <td key="actions" className="p-3 text-right whitespace-nowrap">
@@ -4432,56 +4536,80 @@ export function RoleAccessSettings({
                                       <MoreVertical className="h-4 w-4" />
                                     </button>
                                   </DropdownMenuTrigger>
-                                  <DropdownMenuContent align="end" className="w-44">
-                                <DropdownMenuItem
-                                  onClick={() => openEditUser(user)}
-                                  className="cursor-pointer gap-2 text-xs font-medium"
-                                >
-                                  <Pencil className="h-3.5 w-3.5" />
-                                  {tr("Edit", "തിരുത്തുക")}
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  onClick={() =>
-                                    void navigate({
-                                      to: "/admin/settings/user-details",
-                                      search: { userId: user.id },
-                                    })
-                                  }
-                                  className="cursor-pointer gap-2 text-xs font-medium"
-                                >
-                                  <Eye className="h-3.5 w-3.5" />
-                                  {tr("View", "കാണുക")}
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  onClick={() =>
-                                    void navigate({
-                                      to: "/admin/settings/assign-role",
-                                      search: { userId: user.id },
-                                    })
-                                  }
-                                  className="cursor-pointer gap-2 text-xs font-medium"
-                                >
-                                  <UserPlus className="h-3.5 w-3.5 text-primary" />
-                                  {tr("Assign Role", "റോൾ നൽകുക")}
-                                </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onClick={() => handleToggleUserStatus(user)}
-                              className="cursor-pointer gap-2 text-xs font-medium"
-                            >
-                              <Power className="h-3.5 w-3.5 text-amber-600" />
-                              {user.status === "Active" || user.status === "Verified"
-                                ? tr("Deactivate", "നിർജ്ജീവമാക്കുക")
-                                : tr("Activate", "സജീവമാക്കുക")}
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              onClick={() => handleDeleteUser(user)}
-                              className="cursor-pointer gap-2 text-xs font-medium text-destructive focus:text-destructive"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                              {tr("Delete", "ഡിലീറ്റ് ചെയ്യുക")}
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
+                                  <DropdownMenuContent align="end" className="w-52 shadow-md">
+                                    <DropdownMenuItem
+                                      onClick={() =>
+                                        void navigate({
+                                          to: "/admin/settings/user-details",
+                                          search: { userId: user.id },
+                                        })
+                                      }
+                                      className="cursor-pointer gap-2.5 text-xs font-semibold"
+                                    >
+                                      <Eye className="h-3.5 w-3.5 text-slate-600 dark:text-slate-400" />
+                                      {tr("View User Details", "ഉപയോക്താവിന്റെ വിവരങ്ങൾ കാണുക")}
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      onClick={() => openEditUser(user)}
+                                      className="cursor-pointer gap-2.5 text-xs font-semibold"
+                                    >
+                                      <Pencil className="h-3.5 w-3.5 text-slate-600 dark:text-slate-400" />
+                                      {tr("Edit User", "ഉപയോക്താവിനെ തിരുത്തുക")}
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      onClick={() =>
+                                        void navigate({
+                                          to: "/admin/settings/assign-role",
+                                          search: { userId: user.id },
+                                        })
+                                      }
+                                      className="cursor-pointer gap-2.5 text-xs font-semibold"
+                                    >
+                                      <UserPlus className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                                      {tr("Assign Role", "റോൾ നൽകുക")}
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      onClick={() => {
+                                        const cleanMobile = user.mobile ? user.mobile.replace(/[^0-9]/g, "").slice(-10) : "";
+                                        void navigate({
+                                          to: "/admin/whatsapp",
+                                          search: cleanMobile ? { phone: cleanMobile } : undefined,
+                                        });
+                                      }}
+                                      className="cursor-pointer gap-2.5 text-xs font-semibold"
+                                    >
+                                      <MessageCircle className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                                      {tr("Message", "സന്ദേശം")}
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      onClick={() => {
+                                        const rawDigits = user.mobile?.replace(/[^0-9]/g, "") || "9447012345";
+                                        const formattedPhone = rawDigits.length === 10 ? `91${rawDigits}` : rawDigits;
+                                        window.open(`https://wa.me/${formattedPhone}`, "_blank");
+                                      }}
+                                      className="cursor-pointer gap-2.5 text-xs font-semibold"
+                                    >
+                                      <MessageCircle className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                                      {tr("WhatsApp", "വാട്ട്സ്ആപ്പ്")}
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      onClick={() => handleToggleUserStatus(user)}
+                                      className="cursor-pointer gap-2.5 text-xs font-semibold"
+                                    >
+                                      <Power className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                                      {user.status === "Active" || user.status === "Verified"
+                                        ? tr("Deactivate user", "ഉപയോക്താവിനെ നിർജ്ജീവമാക്കുക")
+                                        : tr("Activate user", "ഉപയോക്താവിനെ സജീവമാക്കുക")}
+                                    </DropdownMenuItem>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem
+                                      onClick={() => handleDeleteUser(user)}
+                                      className="cursor-pointer gap-2.5 text-xs font-semibold text-destructive focus:text-destructive"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                      {tr("Delete User", "ഉപയോക്താവിനെ ഡിലീറ്റ് ചെയ്യുക")}
+                                    </DropdownMenuItem>
+                                  </DropdownMenuContent>
                         </DropdownMenu>
                       </div>
                     </td>
@@ -4553,7 +4681,7 @@ export function RoleAccessSettings({
           )}
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
             <div className="overflow-x-auto desktop-hide-scrollbar">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50/70 dark:bg-slate-900/70 font-bold text-muted-foreground border-b border-border">
@@ -4675,7 +4803,7 @@ export function RoleAccessSettings({
                                 return (
                                   <td key="actions" className="p-3 text-right">
                                     <div className="flex items-center justify-end gap-1.5">
-                                      <div className="inline-flex items-center gap-0.5 border border-border/70 rounded-md p-0.5 bg-background">
+                                      <div className="inline-flex items-center gap-0.5 border border-border/70 rounded-full p-0.5 bg-white dark:bg-slate-800">
                                         <Button
                                           type="button"
                                           size="icon"
@@ -4683,7 +4811,7 @@ export function RoleAccessSettings({
                                           disabled={!canMoveUp}
                                           onClick={() => handleMoveDesignationUp(realIndex)}
                                           title={tr("Move Up in Rank", "മുകളിലേക്ക് നീക്കുക")}
-                                          className="h-6 w-6 text-muted-foreground hover:text-foreground disabled:opacity-30 cursor-pointer"
+                                          className="h-6 w-6 rounded-full text-muted-foreground hover:text-foreground disabled:opacity-30 cursor-pointer"
                                         >
                                           <ChevronUp className="h-3.5 w-3.5" />
                                         </Button>
@@ -4694,7 +4822,7 @@ export function RoleAccessSettings({
                                           disabled={!canMoveDown}
                                           onClick={() => handleMoveDesignationDown(realIndex)}
                                           title={tr("Move Down in Rank", "താഴേക്ക് നീക്കുക")}
-                                          className="h-6 w-6 text-muted-foreground hover:text-foreground disabled:opacity-30 cursor-pointer"
+                                          className="h-6 w-6 rounded-full text-muted-foreground hover:text-foreground disabled:opacity-30 cursor-pointer"
                                         >
                                           <ChevronDown className="h-3.5 w-3.5" />
                                         </Button>
@@ -4702,14 +4830,13 @@ export function RoleAccessSettings({
 
                                       <DropdownMenu>
                                         <DropdownMenuTrigger asChild>
-                                          <Button
+                                          <button
                                             type="button"
-                                            size="icon"
-                                            variant="ghost"
-                                            className="h-8 w-8 text-muted-foreground hover:text-foreground cursor-pointer"
+                                            aria-label={tr("More actions", "കൂടുതൽ നടപടികൾ")}
+                                            className="h-7 w-7 inline-flex items-center justify-center rounded-full border border-orange-200/70 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-foreground hover:bg-orange-100/70 dark:hover:bg-slate-700 transition-colors cursor-pointer"
                                           >
                                             <MoreVertical className="h-4 w-4" />
-                                          </Button>
+                                          </button>
                                         </DropdownMenuTrigger>
                                         <DropdownMenuContent align="end" className="w-44 text-xs">
                                           <DropdownMenuItem

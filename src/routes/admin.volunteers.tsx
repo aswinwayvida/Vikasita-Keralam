@@ -7,5 +7,5 @@ export const Route = createFileRoute("/admin/volunteers")({
 });
 
 function UsersPage() {
-  return <RoleAccessSettings defaultTab="users" />;
+  return <RoleAccessSettings defaultTab="users" enableUsersSorting />;
 }
