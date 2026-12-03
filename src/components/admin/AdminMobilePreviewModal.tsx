@@ -26384,7 +26384,27 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                               <button
                                 key={opt.id}
                                 type="button"
-                                onClick={() => setApplicantPendingSchemeStatus(opt.id as MobileApplicantSchemeStatusFilter)}
+                                onClick={() => {
+                                  setApplicantPendingSchemeStatus(opt.id as MobileApplicantSchemeStatusFilter);
+                                  if (opt.id !== "all") {
+                                    if (draftApplicantListSort === "count_asc") setDraftApplicantListSort("count_desc");
+                                  } else {
+                                    const hasOtherFilter =
+                                      applicantPendingScheme !== "all" ||
+                                      applicantPendingCategory !== "all" ||
+                                      applicantPendingDepartment !== "all" ||
+                                      applicantPendingDistrict !== "all" ||
+                                      applicantPendingRegion !== "all" ||
+                                      applicantPendingOrgDistrict !== "all" ||
+                                      applicantPendingMandalam !== "all" ||
+                                      applicantPendingArea !== "all" ||
+                                      applicantPendingWard !== "all" ||
+                                      applicantPendingLocationLevel !== "state" ||
+                                      (applicantPendingWorkView === "team" && (draftApplicantDesignation !== "all" || draftApplicantTeamMember !== "all")) ||
+                                      draftApplicantGroupBy !== "none";
+                                    if (!hasOtherFilter && draftApplicantListSort === "count_desc") setDraftApplicantListSort("count_asc");
+                                  }
+                                }}
                                 className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left transition-all cursor-pointer ${
                                   isSelected
                                     ? "bg-orange-50/80 dark:bg-orange-950/40 text-[#ff5500] font-extrabold"
@@ -26887,6 +26907,28 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                   <button
                     type="button"
                     onClick={() => {
+                      const willHaveFilter =
+                        applicantPendingSchemeStatus !== "all" ||
+                        applicantPendingScheme !== "all" ||
+                        applicantPendingCategory !== "all" ||
+                        applicantPendingDepartment !== "all" ||
+                        applicantPendingDistrict !== "all" ||
+                        applicantPendingRegion !== "all" ||
+                        applicantPendingOrgDistrict !== "all" ||
+                        applicantPendingMandalam !== "all" ||
+                        applicantPendingArea !== "all" ||
+                        applicantPendingWard !== "all" ||
+                        applicantPendingLocationLevel !== "state" ||
+                        (applicantPendingWorkView === "team" && (draftApplicantDesignation !== "all" || draftApplicantTeamMember !== "all")) ||
+                        draftApplicantGroupBy !== "none";
+
+                      let finalSort = draftApplicantListSort;
+                      if (willHaveFilter && draftApplicantListSort === "count_asc") {
+                        finalSort = "count_desc";
+                      } else if (!willHaveFilter && draftApplicantListSort === "count_desc") {
+                        finalSort = "count_asc";
+                      }
+
                       setApplicantWorkView(applicantPendingWorkView);
                       setApplicantExplicitLevel(draftApplicantExplicitLevel);
                       if (!applicantGroupingKeys(applicantPendingLocationLevel, draftApplicantExplicitLevel).includes(draftApplicantGroupBy)) setApplicantGroupBy("none");
@@ -26907,8 +26949,8 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                       setApplicantDepartmentFilter(applicantPendingDepartment);
                       setApplicantSchemeFilter(applicantPendingScheme);
                       setApplicantSchemeStatusFilter(applicantPendingSchemeStatus);
-                      setApplicantListSort(draftApplicantListSort);
-                      setApplicantSortApplied(true);
+                      setApplicantListSort(finalSort);
+                      setApplicantSortApplied(willHaveFilter || finalSort !== "count_asc");
                       setIsApplicantFilterOpen(false);
                     }}
                     className="flex-1 flex items-center justify-center rounded-lg bg-[#ff5500] hover:bg-orange-600 text-white font-extrabold text-xs py-2.5 px-6 shadow-md cursor-pointer transition-all min-w-[140px]"
