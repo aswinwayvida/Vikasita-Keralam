@@ -19,12 +19,14 @@ import {
   ClipboardList,
   Copy,
   Eye,
+  FileCheck,
   FileText,
   Filter,
   GitFork,
   Headset,
   HelpCircle,
   Home,
+  Hourglass,
   Inbox,
   Landmark,
   Layers,
@@ -872,6 +874,53 @@ export function MobileCreatePartyWorkerFlow({
   const [assistedStatusFilter, setAssistedStatusFilter] = useState<string>("all");
   const [assistedFilterOpen, setAssistedFilterOpen] = useState(false);
   const [datePickerOpen, setDatePickerOpen] = useState(false);
+  const [listDatePickerOpen, setListDatePickerOpen] = useState(false);
+  const [workerDate, setWorkerDate] = useState<Date>(new Date(2026, 9, 1)); // October 2026
+  const [workerPeriodText, setWorkerPeriodText] = useState<string>("");
+  const [workerDateRangePreset, setWorkerDateRangePreset] = useState<string>("this_month");
+
+  const stepWorkerDate = (direction: number) => {
+    setWorkerDate((prevDate) => {
+      const newDate = new Date(prevDate);
+      newDate.setMonth(newDate.getMonth() + direction);
+      return newDate;
+    });
+    setWorkerPeriodText("");
+  };
+
+  const displayMonthYearText = useMemo(() => {
+    if (workerPeriodText) return workerPeriodText;
+    const monthNamesEn = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const monthNamesMl = ["ജനുവരി", "ഫെബ്രുവരി", "മാർച്ച്", "ഏപ്രിൽ", "മേയ്", "ജൂൺ", "ജൂലൈ", "ഓഗസ്റ്റ്", "സെപ്റ്റംബർ", "ഒക്ടോബർ", "നവംബർ", "ഡിസംബർ"];
+    const month = workerDate.getMonth();
+    const year = workerDate.getFullYear();
+    return lang === "ml" ? `${monthNamesMl[month]} ${year}` : `${monthNamesEn[month]} ${year}`;
+  }, [workerDate, workerPeriodText, lang]);
+
+  const getPeriodPresetLabel = (preset: string, language: "en" | "ml") => {
+    switch (preset) {
+      case "all_time":
+        return language === "ml" ? "എല്ലാ സമയവും" : "All time";
+      case "today":
+        return language === "ml" ? "ഇന്ന്" : "Today";
+      case "yesterday":
+        return language === "ml" ? "ഇന്നലെ" : "Yesterday";
+      case "this_week":
+        return language === "ml" ? "ഈ ആഴ്ച" : "This week";
+      case "last_week":
+        return language === "ml" ? "കഴിഞ്ഞ ആഴ്ച" : "Last week";
+      case "this_month":
+        return language === "ml" ? "ഒക്ടോബർ 2026" : "October 2026";
+      case "last_month":
+        return language === "ml" ? "സെപ്റ്റംബർ 2026" : "September 2026";
+      case "this_year":
+        return language === "ml" ? "2026" : "2026";
+      case "last_year":
+        return language === "ml" ? "2025" : "2025";
+      default:
+        return preset;
+    }
+  };
   const [selectedAssistedApp, setSelectedAssistedApp] = useState<any | null>(null);
   const [openCardMenuId, setOpenCardMenuId] = useState<string | null>(null);
   const [copiedTrackingId, setCopiedTrackingId] = useState(false);
@@ -5885,42 +5934,6 @@ export function MobileCreatePartyWorkerFlow({
                 >
                   <Search className={`h-3.5 w-3.5 stroke-[2.2] ${workerSearchOpen ? "text-white" : "text-[#ff5500] dark:text-orange-400"}`} />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => { setDraftWorkerSort(workerSortOption); setDraftWorkerGroup(workerGroup); setWorkerGroupPickerOpen(false); setWorkerSortSheetOpen(true); }}
-                  className={`relative flex h-7 w-7 items-center justify-center rounded-full border transition-colors active:scale-95 shadow-2xs ${
-                    workerSortOption !== "name_asc"
-                      ? "bg-[#ff5500] text-white border-orange-600"
-                      : "bg-white text-[#ff5500] border-slate-200 hover:bg-slate-50 dark:bg-slate-800 dark:text-orange-400 dark:border-slate-700"
-                  }`}
-                  aria-label={tr("Sort users", "ഉപയോക്താക്കളെ ക്രമീകരിക്കുക")}
-                >
-                  <ArrowUpDown className={`h-3.5 w-3.5 stroke-[2.2] ${workerSortOption !== "name_asc" ? "text-white" : "text-[#ff5500] dark:text-orange-400"}`} />
-                </button>
-                <button
-                  type="button"
-                  onClick={openWorkerFilters}
-                  className={`relative flex h-7 w-7 items-center justify-center rounded-full border transition-colors active:scale-95 shadow-2xs ${
-                    appliedWorkerFilterCount > 0
-                      ? "bg-[#ff5500] text-white border-orange-600"
-                      : "bg-white text-[#ff5500] border-slate-200 hover:bg-slate-50 dark:bg-slate-800 dark:text-orange-400 dark:border-slate-700"
-                  }`}
-                  aria-label={
-                    appliedWorkerFilterCount > 0
-                      ? tr(
-                          `Filter users, ${appliedWorkerFilterCount} applied`,
-                          `ഉപയോക്താക്കളെ ഫിൽട്ടർ ചെയ്യുക, ${appliedWorkerFilterCount} പ്രയോഗിച്ചു`,
-                        )
-                      : tr("Filter users", "ഉപയോക്താക്കളെ ഫിൽട്ടർ ചെയ്യുക")
-                  }
-                >
-                  <Filter className={`h-3.5 w-3.5 stroke-[2.2] ${appliedWorkerFilterCount > 0 ? "text-white" : "text-[#ff5500] dark:text-orange-400"}`} />
-                  {appliedWorkerFilterCount > 0 ? (
-                    <span className="absolute -right-1 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[#ff5500] px-1 text-[8px] font-black leading-none text-white ring-1.5 ring-white dark:ring-slate-900">
-                      {appliedWorkerFilterCount}
-                    </span>
-                  ) : null}
-                </button>
               </div>
             ) : phase === "profile" ? (
               <div ref={profileMenuRef} className="relative z-20 shrink-0">
@@ -5994,6 +6007,95 @@ export function MobileCreatePartyWorkerFlow({
           </div>
         </div>
       )}
+
+      {/* Date, Sort & Filter Section above User Cards (Decreased height/padding per user request) */}
+      {phase === "list" && (
+        <div className="flex items-center justify-between border-b border-slate-200/80 bg-white px-3 py-1 text-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 shrink-0 shadow-2xs">
+          <div className="flex items-center gap-1 min-w-0">
+            <span className="truncate font-display text-[12px] font-bold text-[#0F172A] dark:text-white">
+              {displayMonthYearText}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => stepWorkerDate(-1)}
+              className="flex h-6.5 w-6.5 items-center justify-center rounded-full bg-[#FFF5EC] text-[#FF5500] transition-colors hover:bg-orange-100 active:scale-95 dark:bg-slate-800 dark:text-orange-400 dark:hover:bg-slate-700"
+              title={tr("Previous Period", "മുൻപത്തെ കാലയളവ്")}
+            >
+              <ChevronLeft className="h-3.5 w-3.5 stroke-[2.2]" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => stepWorkerDate(1)}
+              className="flex h-6.5 w-6.5 items-center justify-center rounded-full bg-[#FFF5EC] text-[#FF5500] transition-colors hover:bg-orange-100 active:scale-95 dark:bg-slate-800 dark:text-orange-400 dark:hover:bg-slate-700"
+              title={tr("Next Period", "അടുത്ത കാലയളവ്")}
+            >
+              <ChevronRight className="h-3.5 w-3.5 stroke-[2.2]" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setListDatePickerOpen(true)}
+              className={`flex h-6.5 w-6.5 items-center justify-center rounded-full border transition-colors active:scale-95 shadow-2xs ${
+                workerDateRangePreset !== "this_month" || workerPeriodText
+                  ? "bg-[#ff5500] text-white border-orange-600"
+                  : "border-slate-200 bg-white text-[#ff5500] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-orange-400"
+              }`}
+              title={tr("Select Date", "തീയതി തിരഞ്ഞെടുക്കുക")}
+            >
+              <Calendar className="h-3 w-3 stroke-[2.2]" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setDraftWorkerSort(workerSortOption);
+                setDraftWorkerGroup(workerGroup);
+                setWorkerGroupPickerOpen(false);
+                setWorkerSortSheetOpen(true);
+              }}
+              className={`relative flex h-6.5 w-6.5 items-center justify-center rounded-full border transition-colors active:scale-95 shadow-2xs ${
+                workerSortOption !== "name_asc"
+                  ? "bg-[#ff5500] text-white border-orange-600"
+                  : "border-slate-200 bg-white text-[#ff5500] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-orange-400"
+              }`}
+              aria-label={tr("Sort users", "ഉപയോക്താക്കളെ ക്രമീകരിക്കുക")}
+              title={tr("Sort users", "ഉപയോക്താക്കളെ ക്രമീകരിക്കുക")}
+            >
+              <ArrowUpDown className={`h-3 w-3 stroke-[2.2] ${workerSortOption !== "name_asc" ? "text-white" : "text-[#ff5500] dark:text-orange-400"}`} />
+            </button>
+
+            <button
+              type="button"
+              onClick={openWorkerFilters}
+              className={`relative flex h-6.5 w-6.5 items-center justify-center rounded-full border transition-colors active:scale-95 shadow-2xs ${
+                appliedWorkerFilterCount > 0
+                  ? "bg-[#ff5500] text-white border-orange-600"
+                  : "border-slate-200 bg-white text-[#ff5500] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-orange-400"
+              }`}
+              aria-label={
+                appliedWorkerFilterCount > 0
+                  ? tr(
+                      `Filter users, ${appliedWorkerFilterCount} applied`,
+                      `ഉപയോക്താക്കളെ ഫിൽട്ടർ ചെയ്യുക, ${appliedWorkerFilterCount} പ്രയോഗിച്ചു`,
+                    )
+                  : tr("Filter users", "ഉപയോക്താക്കളെ ഫിൽട്ടർ ചെയ്യുക")
+              }
+              title={tr("Filter users", "ഉപയോക്താക്കളെ ഫിൽട്ടർ ചെയ്യുക")}
+            >
+              <Filter className={`h-3 w-3 stroke-[2.2] ${appliedWorkerFilterCount > 0 ? "text-white" : "text-[#ff5500] dark:text-orange-400"}`} />
+              {appliedWorkerFilterCount > 0 ? (
+                <span className="absolute -right-1 -top-1 flex h-3 min-w-3 items-center justify-center rounded-full bg-[#ff5500] px-1 text-[7.5px] font-black leading-none text-white ring-1.5 ring-white dark:ring-slate-900">
+                  {appliedWorkerFilterCount}
+                </span>
+              ) : null}
+            </button>
+          </div>
+        </div>
+      )}
       <div
         ref={bodyRef}
         className={`flex-1 overflow-y-auto pb-[max(1.5rem,env(safe-area-inset-bottom))] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden ${phase === "list" ? "px-2.5 py-2" : "px-3.5 py-3"} ${
@@ -6046,6 +6148,22 @@ export function MobileCreatePartyWorkerFlow({
       {renderAccessSheet()}
       {renderWorkerFilters()}
       {renderWorkerSortSheet()}
+
+      <DatePickerModal
+        isOpen={listDatePickerOpen}
+        onClose={() => setListDatePickerOpen(false)}
+        selectedPeriod={workerDateRangePreset}
+        onSelectPeriod={(period, customLabel) => {
+          setWorkerDateRangePreset(period);
+          if (customLabel) {
+            setWorkerPeriodText(customLabel);
+          } else {
+            setWorkerPeriodText(getPeriodPresetLabel(period, lang));
+          }
+          setListDatePickerOpen(false);
+        }}
+        inlineInApp={true}
+      />
 
       {/* Application Details View Screen Overlay (Matching image media_1795239859823_d55f80fb.png) */}
       {selectedAssistedApp && (

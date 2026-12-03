@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { masterLocationIdToReport } from "./mobileLocationIdAdapter";
 import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
-import { X, Smartphone, Wifi, Battery, Signal, ChevronRight, ChevronLeft, ArrowLeft, ArrowRight, ArrowUpDown, Users, Users2, HeartHandshake, Database, Layers, Sparkles, MessageSquare, Clock3, Clock, UserCheck, LayoutDashboard, Sliders, SlidersHorizontal, Calendar, FileText, XCircle, CheckCircle2, Hourglass, MapPin, Mail, PhoneCall, Trophy, AlertTriangle, Activity, Globe, Map as MapIcon, Network, Store, ShieldCheck, ChevronDown, Filter, Search, SearchCheck, Megaphone, CalendarDays, BellRing, Phone, RotateCcw, GraduationCap, Sprout, LayoutGrid, MoreVertical, AlertCircle, Star, Zap, Headphones, Edit, Upload, FileCheck, Loader2, SearchX, RefreshCw, Check, Minus, Lock, User, Eye, Send, Info, Plus, Inbox, FileSearch, FileX, HandCoins, UserRound, ClipboardList, Headset, Copy, Pencil, Download, FileImage, ExternalLink, CloudUpload, Home, Building2, Flame, HelpCircle, UserPlus, Trash2, Accessibility, Briefcase, Percent, BookOpen, Share2, Navigation, Facebook, Instagram, Twitter } from "lucide-react";
+import { X, Smartphone, Wifi, Battery, Signal, ChevronRight, ChevronLeft, ArrowLeft, ArrowRight, ArrowDown, ArrowUp, ArrowUpDown, Users, Users2, HeartHandshake, Database, Layers, Sparkles, MessageSquare, Clock3, Clock, UserCheck, LayoutDashboard, Sliders, SlidersHorizontal, Calendar, FileText, XCircle, CheckCircle2, Hourglass, MapPin, Mail, PhoneCall, Trophy, AlertTriangle, Activity, Globe, Map as MapIcon, Network, Store, ShieldCheck, ChevronDown, Filter, Search, SearchCheck, Megaphone, CalendarDays, BellRing, Phone, RotateCcw, GraduationCap, Sprout, LayoutGrid, MoreVertical, AlertCircle, Star, Zap, Headphones, Edit, Upload, FileCheck, Loader2, SearchX, RefreshCw, Check, Minus, Lock, User, Eye, Send, Info, Plus, Inbox, FileSearch, FileX, HandCoins, UserRound, ClipboardList, Headset, Copy, Pencil, Download, FileImage, ExternalLink, CloudUpload, Home, Building2, Flame, HelpCircle, UserPlus, Trash2, Accessibility, Briefcase, Percent, BookOpen, Share2, Navigation, Facebook, Instagram, Twitter } from "lucide-react";
 import { useLang } from "@/i18n/LanguageProvider";
 import { helpdeskLocations, helpdeskDistricts } from "@/data/helpdesk-locations";
 import officialLotus from "@/assets/bjp-official-lotus.png";
@@ -876,6 +876,7 @@ type MobileApplicantSchemeStatusFilter =
   | MobileApplicationRecord["status"]
   | "application_received"
   | "document_verification_completed"
+  | "pending"
   | "applied"
   | "review"
   | "beneficiary";
@@ -6847,6 +6848,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
   const [userSearchQuery, setUserSearchQuery] = useState<string>("");
   const [isApplicantFilterOpen, setIsApplicantFilterOpen] = useState<boolean>(false);
   const [applicantListSortOpen, setApplicantListSortOpen] = useState(false);
+  const [applicantFilterTab, setApplicantFilterTab] = useState<"status" | "view_as" | "location" | "group_sort" | "scheme">("status");
   const [applicantGroupBy, setApplicantGroupBy] = useState<"none" | "mandalam" | "region" | "org_district" | "area" | "ward" | "org_level">("none");
   const [draftApplicantGroupBy, setDraftApplicantGroupBy] = useState<typeof applicantGroupBy>("none");
   const [applicantExplicitLevel, setApplicantExplicitLevel] = useState(false);
@@ -6855,17 +6857,17 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
   useEffect(() => {
     if (mobileSubPage === "applicants") setExpandedApplicantGroups(null);
   }, [mobileSubPage]);
-  const [applicantListSort, setApplicantListSort] = useState("count_desc");
+  const [applicantListSort, setApplicantListSort] = useState("count_asc");
   const [applicantSortApplied, setApplicantSortApplied] = useState(false);
-  const [draftApplicantListSort, setDraftApplicantListSort] = useState("count_desc");
+  const [draftApplicantListSort, setDraftApplicantListSort] = useState("count_asc");
   const [applicantWorkView, setApplicantWorkView] = useState<"my_work" | "team">("my_work");
   const [applicantDesignation, setApplicantDesignation] = useState("all");
   const [applicantTeamMember, setApplicantTeamMember] = useState("all");
   const [draftApplicantDesignation, setDraftApplicantDesignation] = useState("all");
   const [draftApplicantTeamMember, setDraftApplicantTeamMember] = useState("all");
   const [applicantPendingWorkView, setApplicantPendingWorkView] = useState<"my_work" | "team">("my_work");
-  const [applicantLocationLevel, setApplicantLocationLevel] = useState<"state" | "region" | "org_district" | "mandalam" | "area" | "ward">("state");
-  const [applicantPendingLocationLevel, setApplicantPendingLocationLevel] = useState<"state" | "region" | "org_district" | "mandalam" | "area" | "ward">("state");
+  const [applicantLocationLevel, setApplicantLocationLevel] = useState<"state" | "region" | "org_district" | "mandalam" | "area" | "local_body" | "ward" | "booth">("state");
+  const [applicantPendingLocationLevel, setApplicantPendingLocationLevel] = useState<"state" | "region" | "org_district" | "mandalam" | "area" | "local_body" | "ward" | "booth">("state");
   const [applicantOrgDistrictFilter, setApplicantOrgDistrictFilter] = useState<string>("all");
   const [applicantPendingOrgDistrict, setApplicantPendingOrgDistrict] = useState<string>("all");
   const [applicantAreaFilter, setApplicantAreaFilter] = useState<string>("all");
@@ -6882,8 +6884,11 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
   const [applicantPendingCategory, setApplicantPendingCategory] = useState<string>("all");
   const [applicantDepartmentFilter, setApplicantDepartmentFilter] = useState<string>("all");
   const [applicantPendingDepartment, setApplicantPendingDepartment] = useState<string>("all");
+  const [applicantBoothFilter, setApplicantBoothFilter] = useState<string>("all");
+  const [applicantPendingBooth, setApplicantPendingBooth] = useState<string>("all");
 
-  const openApplicantFilterModal = () => {
+  const openApplicantFilterModal = (tab: "status" | "view_as" | "location" | "group_sort" | "scheme" = "status") => {
+    setApplicantFilterTab(tab);
     setDraftApplicantExplicitLevel(applicantExplicitLevel);
     setDraftApplicantDesignation(applicantDesignation);
     setDraftApplicantTeamMember(applicantTeamMember);
@@ -6893,12 +6898,16 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
     setApplicantPendingOrgDistrict(applicantOrgDistrictFilter);
     setApplicantPendingMandalam(applicantMandalamFilter);
     setApplicantPendingArea(applicantAreaFilter);
+    setApplicantPendingLocalBody(applicantLocalBodyFilter);
     setApplicantPendingWard(applicantWardFilter);
+    setApplicantPendingBooth(applicantBoothFilter);
     setApplicantPendingDistrict(applicantDistrictFilter);
     setApplicantPendingCategory(applicantCategoryFilter);
     setApplicantPendingDepartment(applicantDepartmentFilter);
     setApplicantPendingScheme(applicantSchemeFilter);
     setApplicantPendingSchemeStatus(applicantSchemeStatusFilter);
+    setDraftApplicantGroupBy(applicantGroupBy);
+    setDraftApplicantListSort(applicantListSort);
     setIsApplicantFilterOpen(true);
   };
   const [applicantMandalamFilter, setApplicantMandalamFilter] = useState<string>("all");
@@ -11313,6 +11322,50 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
       });
       });
 
+    const subhashiniApp: MobileApplicationRecord = {
+      ref: "APP-SUBHASHINI-01",
+      schemeNameEn: "Karunya Arogya Suraksha Padhathi",
+      schemeNameMl: "കാരുണ്യ ആരോഗ്യ സുരക്ഷാ പദ്ധതി",
+      categoryEn: "Healthcare",
+      categoryMl: "ആരോഗ്യം",
+      applicantNameEn: "Subhashini V",
+      applicantNameMl: "സുഭാഷിണി വി",
+      locationEn: "Thrissur Town, Thrissur",
+      locationMl: "തൃശ്ശൂർ ടൗൺ, തൃശ്ശൂർ",
+      appliedDate: "2026-10-15",
+      trackingId: "KASP-2026-8841",
+      phone: "+91 98471 23456",
+      workflowStatus: "review",
+      status: "in_review",
+      currentStep: 2,
+      pendingDocs: [],
+      nextActionEn: "Verification Underway",
+      nextActionMl: "പരിശോധന പുരോഗമിക്കുന്നു",
+      auditLog: [],
+    };
+
+    const gokulApp: MobileApplicationRecord = {
+      ref: "APP-GOKULDAS-01",
+      schemeNameEn: "Kshema Pension",
+      schemeNameMl: "ക്ഷേമ പെൻഷൻ",
+      categoryEn: "Pension",
+      categoryMl: "പെൻഷൻ",
+      applicantNameEn: "Gokul Das",
+      applicantNameMl: "ഗോകുൽ ദാസ്",
+      locationEn: "Kochi, Ernakulam",
+      locationMl: "കൊച്ചി, എറണാകുളം",
+      appliedDate: "2026-10-18",
+      trackingId: "KSM-2026-9912",
+      phone: "+91 98472 34567",
+      workflowStatus: "review",
+      status: "in_review",
+      currentStep: 2,
+      pendingDocs: [],
+      nextActionEn: "Verification Underway",
+      nextActionMl: "പരിശോധന പുരോഗമിക്കുന്നു",
+      auditLog: [],
+    };
+
     const noAppUsers = [
       {
         id: "subhashini v",
@@ -11321,10 +11374,10 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
         locationEn: "Thrissur Town, Thrissur",
         locationMl: "തൃശ്ശൂർ ടൗൺ, തൃശ്ശൂർ",
         phone: "+91 98471 23456",
-        schemeNames: [],
-        schemeStatuses: [],
-        applicationCount: 0,
-        applications: [],
+        schemeNames: ["Karunya Arogya Suraksha Padhathi"],
+        schemeStatuses: ["in_review" as const],
+        applicationCount: 1,
+        applications: [subhashiniApp],
       },
       {
         id: "gokul das",
@@ -11333,10 +11386,10 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
         locationEn: "Kochi, Ernakulam",
         locationMl: "കൊച്ചി, എറണാകുളം",
         phone: "+91 98472 34567",
-        schemeNames: [],
-        schemeStatuses: [],
-        applicationCount: 0,
-        applications: [],
+        schemeNames: ["Kshema Pension"],
+        schemeStatuses: ["in_review" as const],
+        applicationCount: 1,
+        applications: [gokulApp],
       },
     ];
 
@@ -11560,17 +11613,25 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
       const matches = user.applications.some((app) => {
         const wst = (app.workflowStatus || "").toLowerCase();
         const st = (app.status || "").toLowerCase();
+        if (applicantSchemeStatusFilter === "pending") {
+          return (
+            wst === "application_received" ||
+            st === "application_received" ||
+            wst === "document_verification_completed" ||
+            wst === "document_verified" ||
+            st === "document_verification_completed" ||
+            wst === "pending" ||
+            st === "pending"
+          );
+        }
         if (applicantSchemeStatusFilter === "application_received") {
           return wst === "application_received" || st === "application_received";
         }
         if (applicantSchemeStatusFilter === "document_verification_completed") {
           return wst === "document_verification_completed" || wst === "document_verified" || st === "document_verification_completed";
         }
-        if (applicantSchemeStatusFilter === "applied") {
-          return wst === "applied" || st === "applied";
-        }
-        if (applicantSchemeStatusFilter === "review") {
-          return wst === "review" || wst === "in_review" || st === "in_review" || st === "review";
+        if (applicantSchemeStatusFilter === "applied" || applicantSchemeStatusFilter === "review") {
+          return wst === "applied" || st === "applied" || wst === "review" || wst === "in_review" || st === "in_review" || st === "review";
         }
         if (applicantSchemeStatusFilter === "beneficiary") {
           return wst === "beneficiary" || wst === "approved" || st === "beneficiary" || st === "approved";
@@ -18018,17 +18079,26 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                               >
                                 <Calendar className="h-3.5 w-3.5 stroke-[2.2]" />
                               </button>
-<button type="button" title={lang === "ml" ? "ക്രമീകരിക്കുക" : "Sort"} onClick={() => { setDraftApplicantListSort(applicantListSort); setDraftApplicantGroupBy(applicantGroupOptions.some(option => option.value === applicantGroupBy) ? applicantGroupBy : "none"); setApplicantListSortOpen(true); }} className="flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-[#ff5500] dark:bg-slate-900 dark:border-slate-800"><ArrowUpDown className="h-3.5 w-3.5" /></button>
-                              <button type="button" title={lang === "ml" ? "ഫിൽട്ടർ ചെയ്യുക" : "Filter"} onClick={openApplicantFilterModal} className="relative flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-[#ff5500] dark:bg-slate-900 dark:border-slate-800"><Filter className="h-3.5 w-3.5" />{applicantActiveFilterCount > 0 && <span className="absolute -top-1 -right-1 rounded-full bg-[#ff5500] px-1 text-[9px] font-bold text-white">{applicantActiveFilterCount}</span>}</button>
+                              <button
+                                type="button"
+                                title={lang === "ml" ? "ഫിൽട്ടറും ക്രമീകരണവും" : "Filter & Sort"}
+                                onClick={() => openApplicantFilterModal("status")}
+                                className="relative flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-[#ff5500] dark:bg-slate-900 dark:border-slate-800 transition-all hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                              >
+                                <Filter className="h-3.5 w-3.5 stroke-[2.2]" />
+                                {(applicantActiveFilterCount > 0 || applicantSortApplied) && (
+                                  <span className="absolute -top-1 -right-1 rounded-full bg-[#ff5500] px-1 text-[9px] font-bold text-white">
+                                    {applicantActiveFilterCount + (applicantSortApplied ? 1 : 0)}
+                                  </span>
+                                )}
+                              </button>
                             </div>
                           </div>
                         </div>
-
-{applicantListSortOpen && typeof document !== "undefined" && document.querySelector("[data-mobile-preview-shell]") && createPortal(<div className="absolute inset-0 z-[120] flex items-end bg-slate-950/60" onClick={() => setApplicantListSortOpen(false)}><div role="dialog" aria-modal="true" aria-label="Sort applicants" onClick={event => event.stopPropagation()} className="flex max-h-[85%] w-full flex-col overflow-hidden rounded-t-[24px] border-t border-slate-200 bg-white p-4 shadow-2xl dark:border-slate-800 dark:bg-slate-900"><div className="mx-auto mb-3 h-1 w-10 shrink-0 rounded-full bg-slate-300 dark:bg-slate-700" /><div className="mb-2 flex shrink-0 items-center justify-between border-b border-slate-100 pb-2 dark:border-slate-800"><h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900 dark:text-white"><ArrowUpDown className="h-4 w-4 text-[#ff5500]" />{lang === "ml" ? "ക്രമീകരിക്കുക" : "Sort By"}</h2><button type="button" aria-label="Close" onClick={() => setApplicantListSortOpen(false)} className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300"><X className="h-4 w-4" /></button></div><div className="min-h-0 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"><div className="px-3 pt-2"><label htmlFor="applicant-group-by" className="block pb-1 text-[10px] font-bold text-slate-500 dark:text-slate-400">{lang === "ml" ? "ഗ്രൂപ്പ് ചെയ്യുക" : "Group By"}</label><MobileFilterPicker label={lang === "ml" ? "ഗ്രൂപ്പ് ചെയ്യുക" : "Group By"} value={draftApplicantGroupBy} options={applicantGroupOptions} onChange={value => setDraftApplicantGroupBy(value as typeof applicantGroupBy)} searchLabel={lang === "ml" ? "തിരയുക..." : "Search..."} /></div><p className="px-3 pb-1 pt-2 text-[10px] font-bold text-slate-500 dark:text-slate-400">{lang === "ml" ? "ക്രമീകരിക്കേണ്ട മാനദണ്ഡം" : "Sort By"}</p><div className="px-3"><MobileFilterPicker label={lang === "ml" ? "ക്രമീകരിക്കുക" : "Sort By"} value={draftApplicantListSort.slice(0, draftApplicantListSort.lastIndexOf("_"))} options={[{ value: "name", label: lang === "ml" ? "അപേക്ഷകന്റെ പേര്" : "Applicant Name" }, { value: "count", label: lang === "ml" ? "അപേക്ഷകൾ" : "Applications" }, { value: "beneficiary", label: lang === "ml" ? "ഗുണഭോക്താക്കൾ" : "Beneficiaries" }, { value: "pending", label: lang === "ml" ? "തീർപ്പാക്കാത്ത അപേക്ഷകൾ" : "Pending Applications" }, { value: "review", label: lang === "ml" ? "പരിശോധനയിൽ" : "In Review" }, { value: "rejected", label: lang === "ml" ? "നിരസിച്ച അപേക്ഷകൾ" : "Rejected Applications" }, { value: "recent", label: lang === "ml" ? "അടുത്തിടെ ചേർത്തത്" : "Recently Added" }]} onChange={value => setDraftApplicantListSort(value + (value === "name" ? "_asc" : "_desc"))} searchLabel={lang === "ml" ? "തിരയുക..." : "Search..."} /></div><p className="px-3 pb-1 pt-3 text-[10px] font-bold text-slate-500 dark:text-slate-400">{lang === "ml" ? "ക്രമം" : "Sort Order"}</p><div role="radiogroup" aria-label="Sort Order" className="mx-3 flex rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-800/70">{(draftApplicantListSort.startsWith("name_") ? [{ value: "asc", label: "A to Z" }, { value: "desc", label: "Z to A" }] : draftApplicantListSort.startsWith("recent_") ? [{ value: "desc", label: "Newest First" }, { value: "asc", label: "Oldest First" }] : [{ value: "desc", label: "High to Low" }, { value: "asc", label: "Low to High" }]).map(option => { const [metric, direction] = draftApplicantListSort.split("_"); const selected = direction === option.value; return <button key={option.value} type="button" role="radio" aria-checked={selected} onClick={() => setDraftApplicantListSort(metric + "_" + option.value)} className={`flex min-w-0 flex-1 items-center justify-center gap-1 rounded-lg px-2 py-2 text-center text-xs font-semibold ${selected ? "bg-white text-orange-700 shadow-sm dark:bg-slate-700 dark:text-orange-300" : "text-slate-500 dark:text-slate-400"}`}>{option.label}</button>; })}</div><p className="px-3 pt-2 text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">{draftApplicantListSort.startsWith("recent_") ? (draftApplicantListSort.endsWith("desc") ? "Applicants will be sorted by date added, newest first." : "Applicants will be sorted by date added, oldest first.") : "Applicants will be sorted by the selected criterion and order."}</p></div><button type="button" onClick={() => { setApplicantListSort(draftApplicantListSort); setApplicantSortApplied(true); if (draftApplicantGroupBy !== applicantGroupBy) setExpandedApplicantGroups(null); setApplicantGroupBy(draftApplicantGroupBy); setApplicantListSortOpen(false); }} className="mt-3 shrink-0 rounded-lg bg-[#ff5500] py-2.5 text-xs font-extrabold text-white">{lang === "ml" ? "പ്രയോഗിക്കുക" : "Apply"}</button></div></div>, document.querySelector("[data-mobile-preview-shell]")!)}
                         {(applicantActiveFilterCount > 0 || applicantSortApplied) && (
                           <div className="!mt-0 flex min-w-0 items-center border-b border-slate-200/70 bg-[#FAF7F2]/90 dark:border-slate-800 dark:bg-slate-900/80 shrink-0">
                             <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto px-2.5 py-1.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden whitespace-nowrap">
-                              {applicantSortApplied && <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"><button type="button" aria-label="Reverse sort order" onClick={() => setApplicantListSort(current => { const [metric, direction] = current.split("_"); return `${metric}_${direction === "asc" ? "desc" : "asc"}`; })}>{(() => { const [metric, direction] = applicantListSort.split("_"); const labels: Record<string, [string, string]> = { name: ["Applicant Name", "അപേക്ഷകന്റെ പേര്"], count: ["Applications", "അപേക്ഷകൾ"], beneficiary: ["Beneficiaries", "ഗുണഭോക്താക്കൾ"], pending: ["Pending Applications", "തീർപ്പാക്കാത്ത അപേക്ഷകൾ"], review: ["In Review", "പരിശോധനയിൽ"], rejected: ["Rejected Applications", "നിരസിച്ച അപേക്ഷകൾ"], recent: ["Recently Added", "അടുത്തിടെ ചേർത്തത്"] }; const order = metric === "name" ? (direction === "asc" ? "A to Z" : "Z to A") : metric === "recent" ? (direction === "desc" ? "Newest First" : "Oldest First") : (direction === "desc" ? "High to Low" : "Low to High"); return `${labels[metric]?.[lang === "ml" ? 1 : 0] ?? metric} · ${order}`; })()}</button><button type="button" aria-label="Clear sort" onClick={() => { setApplicantListSort("count_desc"); setApplicantSortApplied(false); }}><X className="h-3 w-3" /></button></span>}
+                              {applicantSortApplied && <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"><button type="button" aria-label="Reverse sort order" onClick={() => setApplicantListSort(current => { const [metric, direction] = current.split("_"); return `${metric}_${direction === "asc" ? "desc" : "asc"}`; })}>{(() => { const [metric, direction] = applicantListSort.split("_"); const labels: Record<string, [string, string]> = { name: ["Applicant Name", "അപേക്ഷകന്റെ പേര്"], count: ["Applications", "അപേക്ഷകൾ"], beneficiary: ["Beneficiaries", "ഗുണഭോക്താക്കൾ"], pending: ["Pending Applications", "തീർപ്പാക്കാത്ത അപേക്ഷകൾ"], review: ["In Review", "പരിശോധനയിൽ"], rejected: ["Rejected Applications", "നിരസിച്ച അപേക്ഷകൾ"], recent: ["Recently Added", "അടുത്തിടെ ചേർത്തത്"] }; const order = metric === "name" ? (direction === "asc" ? "A to Z" : "Z to A") : metric === "recent" ? (direction === "desc" ? "Newest First" : "Oldest First") : (direction === "desc" ? "High to Low" : "Low to High"); return `${labels[metric]?.[lang === "ml" ? 1 : 0] ?? metric} · ${order}`; })()}</button><button type="button" aria-label="Clear sort" onClick={() => { setApplicantListSort("count_asc"); setApplicantSortApplied(false); }}><X className="h-3 w-3" /></button></span>}
                               {[
                                 ["Designation", applicantWorkView === "team" && applicantDesignation !== "all" ? (DESIGNATION_OPTIONS_BY_LEVEL[applicantLocationLevel] || DESIGNATION_OPTIONS_BY_LEVEL.state).find(item => item.id === applicantDesignation)?.[lang] || applicantDesignation : "", () => setApplicantDesignation("all")],
                                 ["Team Member", applicantWorkView === "team" && applicantTeamMember !== "all" ? (TEAM_MEMBER_OPTIONS.find(item => item.id === applicantTeamMember)?.name || (applicantTeamMember === "unassigned" ? (lang === "ml" ? "ചുമതലപ്പെടുത്താത്തവ" : "Unassigned") : applicantTeamMember)) : "", () => setApplicantTeamMember("all")],
@@ -18050,7 +18120,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                                 type="button"
                                 className="text-[10.5px] font-bold text-orange-600 hover:text-orange-700 dark:text-orange-400 hover:underline transition-colors cursor-pointer whitespace-nowrap"
                                 onClick={() => {
-                                  setApplicantListSort("count_desc");
+                                  setApplicantListSort("count_asc");
                                   setApplicantSortApplied(false);
                                   setApplicantGroupBy("none");
                                   setApplicantExplicitLevel(false);
@@ -18112,7 +18182,18 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
 
                                 <div className="relative shrink-0 flex items-center gap-1.5">
                                     <div className="flex items-center justify-end gap-1">
-                                      {applicantBadgeKeys.map((statusKey) => {
+                                      {(applicantSchemeStatusFilter === "all"
+                                        ? applicantBadgeKeys
+                                        : applicantSchemeStatusFilter === "pending" || applicantSchemeStatusFilter === "application_received" || applicantSchemeStatusFilter === "document_verification_completed"
+                                        ? (["applied"] as const)
+                                        : applicantSchemeStatusFilter === "review"
+                                        ? (["in_review"] as const)
+                                        : applicantSchemeStatusFilter === "beneficiary"
+                                        ? (["approved"] as const)
+                                        : applicantSchemeStatusFilter === "rejected"
+                                        ? (["rejected"] as const)
+                                        : applicantBadgeKeys
+                                      ).map((statusKey) => {
                                         const sc = user.statusCounts.find((status) => status.key === statusKey);
                                         const count = demoCounts ? demoCounts[statusKey] : statusKey === "total" ? user.applications.length : sc?.count || 0;
                                         const cfg = {
@@ -18149,6 +18230,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                                         }[statusKey];
 
                                         if (count === 0) {
+                                          if (applicantSchemeStatusFilter !== "all") return null;
                                           return (
                                             <span
                                               key={statusKey}
@@ -26151,7 +26233,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
             </div>
           )}
 
-          {/* Applicants filter bottom sheet (refer Attachment 1 & 2) */}
+          {/* Applicants unified Filter & Sort bottom sheet (Swiggy-style layout) */}
           {isApplicantFilterOpen && (mobileSubPage === "users" || mobileSubPage === "applicants") && (
             <div
               className="absolute inset-0 z-50 flex flex-col justify-end rounded-[36px] bg-black/60 transition-opacity animate-in fade-in duration-200 overflow-hidden h-full w-full"
@@ -26160,485 +26242,679 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
               onTouchMove={(e) => e.stopPropagation()}
             >
               <div
-                className="w-full max-h-[88%] overflow-hidden rounded-t-[20px] border-t border-slate-100 bg-white px-3.5 pb-4 pt-2.5 shadow-2xl dark:border-slate-800 dark:bg-slate-900 flex flex-col"
+                className="w-full min-h-[65%] max-h-[85%] h-auto overflow-hidden rounded-t-[24px] border-t border-slate-100 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 flex flex-col transition-all duration-200"
                 onClick={(event) => event.stopPropagation()}
               >
-                <div className="mx-auto mb-2 h-1 w-9 rounded-full bg-slate-200 dark:bg-slate-700 shrink-0" />
+                <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-700 shrink-0" />
 
-                {/* Header with Filter icon and close button */}
-                <div className="mb-2 flex items-center justify-between pb-1.5 border-b border-slate-100 dark:border-slate-800 shrink-0">
-                  <div className="flex items-center gap-2">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-orange-50 text-[#ff5500] dark:bg-orange-950/40 dark:text-orange-300">
-                      <Filter className="h-3 w-3 stroke-[2.2]" />
-                    </span>
-                    <div>
-                      <p className="text-[13px] font-extrabold text-[#0F172A] dark:text-white">
-                        {lang === "ml" ? "അപേക്ഷക ഫിൽട്ടർ" : "Applicants Filter"}
-                      </p>
-                      {userRole === "party_worker" && (
-                        <p className="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 leading-none mt-0.5">
-                          {lang === "ml" ? "ലെവൽ: ഏരിയ (കഴക്കൂട്ടം ഏരിയ)" : "Level: Area (Kazhakkoottam Area)"}
-                        </p>
-                      )}
+                {/* Header */}
+                <div className="px-4 pt-2 pb-2 border-b border-slate-100 dark:border-slate-800 shrink-0">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[#ff5500]">
+                        <SlidersHorizontal className="h-4 w-4 stroke-[2.2]" />
+                      </span>
+                      <h2 className="text-base font-extrabold text-[#0F172A] dark:text-white">
+                        {lang === "ml" ? "ഫിൽട്ടറും ക്രമീകരണവും" : "Filter & Sort"}
+                      </h2>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsApplicantFilterOpen(false)}
+                      className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 cursor-pointer"
+                      title={lang === "ml" ? "അടയ്ക്കുക" : "Close"}
+                    >
+                      <X className="h-4 w-4 stroke-[2.2]" />
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setIsApplicantFilterOpen(false)}
-                    className="flex h-6.5 w-6.5 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition-colors hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 cursor-pointer"
-                    title={lang === "ml" ? "അടയ്ക്കുക" : "Close"}
-                  >
-                    <X className="h-3.5 w-3.5 stroke-[2.2]" />
-                  </button>
                 </div>
 
-                <div className="flex-1 overflow-y-auto min-h-0 pr-1 space-y-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-                  {/* Segmented View Toggle: My View / Team */}
-                  <div>
-                    <div className="grid grid-cols-2 gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/60 p-0.5">
-                      <button
-                        type="button"
-                        onClick={() => setApplicantPendingWorkView("my_work")}
-                        className={`flex items-center justify-center gap-1.5 rounded-md py-1.5 text-[11px] font-bold transition-all cursor-pointer ${
-                          applicantPendingWorkView === "my_work"
-                            ? "bg-[#FFF9F2] dark:bg-orange-950/40 border border-orange-300 dark:border-orange-600 text-[#EA580C] dark:text-orange-400 shadow-2xs"
-                            : "border border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-                        }`}
-                      >
-                        <Inbox className="h-3.5 w-3.5 shrink-0 stroke-[2.2]" />
-                        <span>{lang === "ml" ? "എന്റെ കാഴ്ച" : "My View"}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setApplicantPendingWorkView("team")}
-                        className={`flex items-center justify-center gap-1.5 rounded-md py-1.5 text-[11px] font-bold transition-all cursor-pointer ${
-                          applicantPendingWorkView === "team"
-                            ? "bg-[#FFF9F2] dark:bg-orange-950/40 border border-orange-300 dark:border-orange-600 text-[#EA580C] dark:text-orange-400 shadow-2xs"
-                            : "border border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-                        }`}
-                      >
-                        <Users className="h-3.5 w-3.5 shrink-0 stroke-[2.2]" />
-                        <span>{lang === "ml" ? "ടീം" : "Team"}</span>
-                      </button>
-                    </div>
+                {/* Main 2-Column Area */}
+                <div className="flex-1 flex min-h-0 overflow-hidden">
+                  {/* Left Column: Category Navigation (~33% width) */}
+                  <div className="w-[33%] bg-slate-50 dark:bg-slate-800/40 border-r border-slate-200/80 dark:border-slate-800 flex flex-col shrink-0">
+                    {/* Category 1: Status */}
+                    <button
+                      type="button"
+                      onClick={() => setApplicantFilterTab("status")}
+                      className={`w-full text-left px-3 py-3 border-b border-slate-100 dark:border-slate-800 transition-colors cursor-pointer flex items-center gap-1.5 ${
+                        applicantFilterTab === "status"
+                          ? "bg-white dark:bg-slate-900 border-l-4 border-l-[#ff5500] font-bold text-[#ff5500]"
+                          : "text-slate-600 dark:text-slate-400 hover:bg-slate-100/60 dark:hover:bg-slate-800/60 border-l-4 border-l-transparent"
+                      }`}
+                    >
+                      <CheckCircle2 className={`h-3.5 w-3.5 shrink-0 ${applicantFilterTab === "status" ? "text-[#ff5500]" : "text-slate-400"}`} />
+                      <span className="text-xs font-bold">{lang === "ml" ? "നില" : "Status"}</span>
+                    </button>
+
+                    {/* Category 2: View By */}
+                    <button
+                      type="button"
+                      onClick={() => setApplicantFilterTab("view_as")}
+                      className={`w-full text-left px-3 py-3 border-b border-slate-100 dark:border-slate-800 transition-colors cursor-pointer flex items-center gap-1.5 ${
+                        applicantFilterTab === "view_as"
+                          ? "bg-white dark:bg-slate-900 border-l-4 border-l-[#ff5500] font-bold text-[#ff5500]"
+                          : "text-slate-600 dark:text-slate-400 hover:bg-slate-100/60 dark:hover:bg-slate-800/60 border-l-4 border-l-transparent"
+                      }`}
+                    >
+                      <Eye className={`h-3.5 w-3.5 shrink-0 ${applicantFilterTab === "view_as" ? "text-[#ff5500]" : "text-slate-400"}`} />
+                      <span className="text-xs font-bold">{lang === "ml" ? "കാഴ്ച" : "View By"}</span>
+                    </button>
+
+                    {/* Category 3: Location */}
+                    <button
+                      type="button"
+                      onClick={() => setApplicantFilterTab("location")}
+                      className={`w-full text-left px-3 py-3 border-b border-slate-100 dark:border-slate-800 transition-colors cursor-pointer flex items-center gap-1.5 ${
+                        applicantFilterTab === "location"
+                          ? "bg-white dark:bg-slate-900 border-l-4 border-l-[#ff5500] font-bold text-[#ff5500]"
+                          : "text-slate-600 dark:text-slate-400 hover:bg-slate-100/60 dark:hover:bg-slate-800/60 border-l-4 border-l-transparent"
+                      }`}
+                    >
+                      <MapPin className={`h-3.5 w-3.5 shrink-0 ${applicantFilterTab === "location" ? "text-[#ff5500]" : "text-slate-400"}`} />
+                      <span className="text-xs font-bold">{lang === "ml" ? "ലൊക്കേഷൻ" : "Location"}</span>
+                    </button>
+
+                    {/* Category 4: Sort */}
+                    <button
+                      type="button"
+                      onClick={() => setApplicantFilterTab("group_sort")}
+                      className={`w-full text-left px-3 py-3 border-b border-slate-100 dark:border-slate-800 transition-colors cursor-pointer flex items-center gap-1.5 ${
+                        applicantFilterTab === "group_sort"
+                          ? "bg-white dark:bg-slate-900 border-l-4 border-l-[#ff5500] font-bold text-[#ff5500]"
+                          : "text-slate-600 dark:text-slate-400 hover:bg-slate-100/60 dark:hover:bg-slate-800/60 border-l-4 border-l-transparent"
+                      }`}
+                    >
+                      <ArrowUpDown className={`h-3.5 w-3.5 shrink-0 ${applicantFilterTab === "group_sort" ? "text-[#ff5500]" : "text-slate-400"}`} />
+                      <span className="text-xs font-bold">{lang === "ml" ? "ക്രമീകരണം" : "Sort"}</span>
+                    </button>
+
+                    {/* Category 5: Scheme */}
+                    <button
+                      type="button"
+                      onClick={() => setApplicantFilterTab("scheme")}
+                      className={`w-full text-left px-3 py-3 border-b border-slate-100 dark:border-slate-800 transition-colors cursor-pointer flex items-center gap-1.5 ${
+                        applicantFilterTab === "scheme"
+                          ? "bg-white dark:bg-slate-900 border-l-4 border-l-[#ff5500] font-bold text-[#ff5500]"
+                          : "text-slate-600 dark:text-slate-400 hover:bg-slate-100/60 dark:hover:bg-slate-800/60 border-l-4 border-l-transparent"
+                      }`}
+                    >
+                      <FileText className={`h-3.5 w-3.5 shrink-0 ${applicantFilterTab === "scheme" ? "text-[#ff5500]" : "text-slate-400"}`} />
+                      <span className="text-xs font-bold">{lang === "ml" ? "പദ്ധതി" : "Scheme"}</span>
+                    </button>
                   </div>
 
-                  {/* 1. Select Location Level (Admin view only) */}
-                  {userRole === "state_admin" && (
-                    <PickerButton
-                      label={lang === "ml" ? "ലൊക്കേഷൻ ലെവൽ തിരഞ്ഞെടുക്കുക" : "Select Location Level"}
-                      value={getLocationLevelLabel(applicantPendingLocationLevel)}
-                      onClick={() =>
-                        openCustomPicker(
-                          lang === "ml" ? "ലൊക്കേഷൻ ലെവൽ തിരഞ്ഞെടുക്കുക" : "Select Location Level",
-                          [
-                            { id: "ward", label: lang === "ml" ? "വാർഡ്" : "Ward" },
-                            { id: "area", label: lang === "ml" ? "ഏരിയ" : "Area" },
-                            { id: "mandalam", label: lang === "ml" ? "അസംബ്ലി മണ്ഡലം" : "Assembly Mandalam" },
-                            { id: "org_district", label: lang === "ml" ? "ഓർഗ്. ജില്ല" : "Org District" },
-                            { id: "region", label: lang === "ml" ? "മേഖല" : "Region" },
-                            { id: "state", label: lang === "ml" ? "സംസ്ഥാനം" : "State" },
-                          ],
-                          applicantPendingLocationLevel,
-                          (id) => {
-                            setApplicantPendingLocationLevel(id as any);
-                            setDraftApplicantExplicitLevel(true);
-                            if (id !== "region") setApplicantPendingRegion("all");
-                            if (id === "state" || id === "region") setApplicantPendingOrgDistrict("all");
-                            if (["state", "region", "org_district"].includes(id)) setApplicantPendingMandalam("all");
-                            if (["state", "region", "org_district", "mandalam"].includes(id)) setApplicantPendingArea("all");
-                            if (id !== "ward") setApplicantPendingWard("all");
-                          }
-                        )
-                      }
-                    />
-                  )}
-
-                  {/* Cascading Location Selectors for Admin View */}
-                  {userRole === "state_admin" && (
-                    <>
-                      {/* 2. Select Region */}
-                      {applicantPendingLocationLevel === "region" && (
-                        <PickerButton
-                          label={lang === "ml" ? "മേഖല തിരഞ്ഞെടുക്കുക" : "Select Region"}
-                          value={getRegionLabel(applicantPendingRegion)}
-                          onClick={() =>
-                            openCustomPicker(
-                              lang === "ml" ? "മേഖല തിരഞ്ഞെടുക്കുക" : "Select Region",
-                              [
-                                { id: "all", label: lang === "ml" ? "എല്ലാ മേഖലകളും" : "All Regions" },
-                                { id: "reg-north", label: lang === "ml" ? "വടക്കൻ മേഖല" : "Northern Region" },
-                                { id: "reg-central", label: lang === "ml" ? "മധ്യ മേഖല" : "Central Region" },
-                                { id: "reg-south", label: lang === "ml" ? "തെക്കൻ മേഖല" : "Southern Region" },
-                              ],
-                              applicantPendingRegion,
-                              (id) => {
-                                setApplicantPendingRegion(id);
-                                setApplicantPendingOrgDistrict("all");
-                                setApplicantPendingMandalam("all");
-                                setApplicantPendingArea("all");
-                                setApplicantPendingWard("all");
-                              }
-                            )
-                          }
-                        />
-                      )}
-
-                      {/* 3. Org District */}
-                      {applicantPendingLocationLevel !== "state" && applicantPendingLocationLevel !== "region" && (
-                        <PickerButton
-                          label={lang === "ml" ? "ഓർഗനൈസേഷൻ ജില്ല" : "Org District"}
-                          value={getOrgDistrictLabel(applicantPendingOrgDistrict)}
-                          onClick={() =>
-                            openCustomPicker(
-                              lang === "ml" ? "ഓർഗനൈസേഷൻ ജില്ല" : "Org District",
-                              [
-                                { id: "all", label: lang === "ml" ? "എല്ലാ ഓർഗ് ജില്ലകളും" : "All Org Districts" },
-                                ...organisationalDistricts
-                                  .map((od) => ({ id: od.id, label: od[lang] })),
-                              ],
-                              applicantPendingOrgDistrict,
-                              (id) => {
-                                setApplicantPendingOrgDistrict(id);
-                                setApplicantPendingMandalam("all");
-                                setApplicantPendingArea("all");
-                                setApplicantPendingWard("all");
-                              }
-                            )
-                          }
-                        />
-                      )}
-
-                      {/* 4. Assembly Mandalam */}
-                      {(applicantPendingLocationLevel === "mandalam" ||
-                        applicantPendingLocationLevel === "area" ||
-                        applicantPendingLocationLevel === "ward") && (
-                        <PickerButton
-                          label={lang === "ml" ? "അസംബ്ലി മണ്ഡലം" : "Assembly Mandalam"}
-                          value={getMandalamLabel(applicantPendingMandalam)}
-                          onClick={() =>
-                            openCustomPicker(
-                              lang === "ml" ? "അസംബ്ലി മണ്ഡലം" : "Assembly Mandalam",
-                              [
-                                { id: "all", label: lang === "ml" ? "എല്ലാ മണ്ഡലങ്ങളും" : "All Mandalams" },
-                                ...getAvailableMandalams(applicantPendingRegion, applicantPendingOrgDistrict).map((c) => ({
-                                  id: c.id,
-                                  label: c[lang],
-                                })),
-                              ],
-                              applicantPendingMandalam,
-                              (id) => {
-                                setApplicantPendingMandalam(id);
-                                setApplicantPendingArea("all");
-                                setApplicantPendingWard("all");
-                              }
-                            )
-                          }
-                        />
-                      )}
-
-                      {/* 5. Area */}
-                      {(applicantPendingLocationLevel === "area" || applicantPendingLocationLevel === "ward") && (
-                        <PickerButton
-                          label={lang === "ml" ? "ഏരിയ" : "Area"}
-                          value={getAreaLabel(applicantPendingArea)}
-                          onClick={() =>
-                            openCustomPicker(
-                              lang === "ml" ? "ഏരിയ" : "Area",
-                              [
-                                { id: "all", label: lang === "ml" ? "എല്ലാ ഏരിയകളും" : "All Areas" },
-                                { id: "area-kazh-main", label: lang === "ml" ? "കഴക്കൂട്ടം" : "Kazhakkoottam Area" },
-                                { id: "area-kariavattom", label: lang === "ml" ? "കാര്യവട്ടം" : "Kariavattom Area" },
-                                { id: "area-technopark", label: lang === "ml" ? "ടെക്നോപാർക്ക്" : "Technopark Area" },
-                                { id: "area-chanthavila", label: lang === "ml" ? "ചന്തവിള" : "Chanthavila Area" },
-                                { id: "area-menamkulam", label: lang === "ml" ? "മേനംകുളം" : "Menamkulam Area" },
-                              ],
-                              applicantPendingArea,
-                              (id) => {
-                                setApplicantPendingArea(id);
-                                setApplicantPendingWard("all");
-                              }
-                            )
-                          }
-                        />
-                      )}
-                    </>
-                  )}
-
-                  {/* 6. Select Ward / Booth (Dependent selection box - shown for User View or when Admin selects Ward level) */}
-                  {(userRole === "party_worker" || applicantPendingLocationLevel === "ward") && (
-                    <PickerButton
-                      label={lang === "ml" ? "വാർഡ് / ബൂത്ത് തിരഞ്ഞെടുക്കുക" : "Select Ward / Booth"}
-                      value={getWardLabel(applicantPendingWard)}
-                      onClick={() =>
-                        openCustomPicker(
-                          lang === "ml" ? "വാർഡ് / ബൂത്ത് തിരഞ്ഞെടുക്കുക" : "Select Ward / Booth",
-                          [
-                            { id: "all", label: lang === "ml" ? "എല്ലാ വാർഡുകളും / ബൂത്തുകളും" : "All Wards / Booths" },
-                            { id: "Ward 1", label: "Ward 1" },
-                            { id: "Ward 2", label: "Ward 2" },
-                            { id: "Ward 3", label: "Ward 3" },
-                            { id: "Ward 4", label: "Ward 4" },
-                            { id: "Ward 5", label: "Ward 5" },
-                            { id: "Booth 101", label: "Booth 101" },
-                            { id: "Booth 102", label: "Booth 102" },
-                            { id: "Booth 103", label: "Booth 103" },
-                          ],
-                          applicantPendingWard,
-                          (id) => setApplicantPendingWard(id)
-                        )
-                      }
-                    />
-                  )}
-
-                  {/* 7. Designations & Team Member Selection (when Team tab is active) */}
-                  {applicantPendingWorkView === "team" && (
-                    <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                      <PickerButton
-                        label={lang === "ml" ? "പദവി തിരഞ്ഞെടുക്കുക (Designation)" : "Select Designation"}
-                        value={(() => {
-                          const levelDesignations = DESIGNATION_OPTIONS_BY_LEVEL[applicantPendingLocationLevel] || DESIGNATION_OPTIONS_BY_LEVEL.state;
-                          const current = levelDesignations.find((d) => d.id === draftApplicantDesignation);
-                          return current ? (lang === "ml" ? current.ml : current.en) : (lang === "ml" ? "എല്ലാ പദവികളും" : "All Designations");
-                        })()}
-                        onClick={() => {
-                          const levelDesignations = DESIGNATION_OPTIONS_BY_LEVEL[applicantPendingLocationLevel] || DESIGNATION_OPTIONS_BY_LEVEL.state;
-                          openCustomPicker(
-                            lang === "ml" ? "പദവി തിരഞ്ഞെടുക്കുക" : "Select Designation",
-                            levelDesignations.map((d) => ({ id: d.id, label: lang === "ml" ? d.ml : d.en })),
-                            draftApplicantDesignation,
-                            (id) => {
-                              setDraftApplicantDesignation(id);
-                              setDraftApplicantTeamMember("all");
+                  {/* Right Column: Configuration Panel (~67% width) */}
+                  <div className="w-[67%] flex-1 overflow-y-auto p-3.5 space-y-3.5 min-h-0 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+                    {applicantFilterTab === "status" && (
+                      <div className="space-y-1.5">
+                        <h3 className="text-xs font-normal text-slate-800 dark:text-slate-100 opacity-50 px-1 mb-2.5">
+                          {lang === "ml" ? "അപേക്ഷാ നില" : "Application Status"}
+                        </h3>
+                        <div className="space-y-0.5">
+                          {[
+                            {
+                              id: "all",
+                              label: lang === "ml" ? "എല്ലാ അപേക്ഷകളും" : "All Statuses",
+                              color: "bg-[#1b255a] dark:bg-[#334155]",
+                            },
+                            {
+                              id: "pending",
+                              label: lang === "ml" ? "തീർപ്പുകൽപ്പിക്കാത്തവ" : "Pending",
+                              color: "bg-[#ff5500]",
+                            },
+                            {
+                              id: "review",
+                              label: lang === "ml" ? "പരിശോധനയിൽ" : "In Review",
+                              color: "bg-[#3b82f6]",
+                            },
+                            {
+                              id: "beneficiary",
+                              label: lang === "ml" ? "അംഗീകരിച്ചവ (ഗുണഭോക്താവ്)" : "Beneficiaries",
+                              color: "bg-[#10b981]",
+                            },
+                            {
+                              id: "rejected",
+                              label: lang === "ml" ? "നിരസിച്ചവ" : "Rejected",
+                              color: "bg-[#ef4444]",
+                            },
+                          ].map((opt) => {
+                            const isSelected = applicantPendingSchemeStatus === opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => setApplicantPendingSchemeStatus(opt.id as MobileApplicantSchemeStatusFilter)}
+                                className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left transition-all cursor-pointer ${
+                                  isSelected
+                                    ? "bg-orange-50/80 dark:bg-orange-950/40 text-[#ff5500] font-extrabold"
+                                    : "text-slate-700 dark:text-slate-200 font-medium hover:bg-slate-100/60 dark:hover:bg-slate-800/50"
+                                }`}
+                              >
+                                <span className="flex items-center gap-2.5 min-w-0">
+                                  <span className={`h-2.5 w-2.5 rounded-full shrink-0 ${opt.color}`} />
+                                  <span className="text-[11.5px] leading-snug truncate">{opt.label}</span>
+                                </span>
+                                {isSelected ? (
+                                  <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#ff5500] text-white">
+                                    <Check className="h-2.5 w-2.5 stroke-[3]" />
+                                  </span>
+                                ) : (
+                                  <span className="h-4 w-4 shrink-0 rounded-full border border-slate-300 dark:border-slate-600" />
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                    {applicantFilterTab === "location" && (
+                      <div className="space-y-3">
+                        {/* Location Level */}
+                        {userRole === "state_admin" && (
+                          <PickerButton
+                            label={lang === "ml" ? "ലൊക്കേഷൻ ലെവൽ" : "Location Level"}
+                            value={getLocationLevelLabel(applicantPendingLocationLevel)}
+                            onClick={() =>
+                              openCustomPicker(
+                                lang === "ml" ? "ലൊക്കേഷൻ ലെവൽ തിരഞ്ഞെടുക്കുക" : "Select Location Level",
+                                [
+                                  { id: "ward", label: lang === "ml" ? "വാർഡ്" : "Ward" },
+                                  { id: "area", label: lang === "ml" ? "ഏരിയ" : "Area" },
+                                  { id: "mandalam", label: lang === "ml" ? "അസംബ്ലി മണ്ഡലം" : "Assembly Mandalam" },
+                                  { id: "org_district", label: lang === "ml" ? "ഓർഗ്. ജില്ല" : "Org District" },
+                                  { id: "region", label: lang === "ml" ? "മേഖല" : "Region" },
+                                  { id: "state", label: lang === "ml" ? "സംസ്ഥാനം" : "State" },
+                                ],
+                                applicantPendingLocationLevel,
+                                (id) => {
+                                  setApplicantPendingLocationLevel(id as any);
+                                  setDraftApplicantExplicitLevel(true);
+                                  if (id !== "region") setApplicantPendingRegion("all");
+                                  if (id === "state" || id === "region") setApplicantPendingOrgDistrict("all");
+                                  if (["state", "region", "org_district"].includes(id)) setApplicantPendingMandalam("all");
+                                  if (["state", "region", "org_district", "mandalam"].includes(id)) setApplicantPendingArea("all");
+                                  if (id !== "ward") setApplicantPendingWard("all");
+                                }
+                              )
                             }
-                          );
-                        }}
-                      />
+                          />
+                        )}
 
-                      <PickerButton
-                        label={lang === "ml" ? "ടീം അംഗത്തെ തിരഞ്ഞെടുക്കുക (Team Member)" : "Select Team Member"}
-                        value={(() => {
-                          if (draftApplicantTeamMember === "all") return lang === "ml" ? "എല്ലാ പ്രവർത്തകരും" : "All Workers";
-                          if (draftApplicantTeamMember === "unassigned") return lang === "ml" ? "ചുമതലപ്പെടുത്താത്തവ" : "Unassigned";
-                          const members = getFilteredTeamMembers(applicantPendingLocationLevel, draftApplicantDesignation);
-                          const match = members.find((m) => m.id === draftApplicantTeamMember) || TEAM_MEMBER_OPTIONS.find((m) => m.id === draftApplicantTeamMember);
-                          return match ? `${match.name} (${lang === "ml" ? match.designationMl : match.designationEn})` : draftApplicantTeamMember;
-                        })()}
-                        onClick={() => {
-                          const filteredMembers = getFilteredTeamMembers(applicantPendingLocationLevel, draftApplicantDesignation);
-                          const options = [
-                            { id: "all", label: lang === "ml" ? "എല്ലാ പ്രവർത്തകരും" : "All Workers" },
-                            { id: "unassigned", label: lang === "ml" ? "ചുമതലപ്പെടുത്താത്തവ (Unassigned)" : "Unassigned" },
-                            ...filteredMembers.map((m) => ({
-                              id: m.id,
-                              label: `${m.name} (${lang === "ml" ? m.designationMl : m.designationEn})`,
-                            })),
-                          ];
-                          openCustomPicker(
-                            lang === "ml" ? "ടീം അംഗത്തെ തിരഞ്ഞെടുക്കുക" : "Select Team Member",
-                            options,
-                            draftApplicantTeamMember,
-                            (id) => setDraftApplicantTeamMember(id)
-                          );
-                        }}
-                      />
-                    </div>
-                  )}
+                        {/* Dependent Location Selectors */}
+                        {userRole === "state_admin" && (
+                          <>
+                            {applicantPendingLocationLevel === "region" && (
+                              <PickerButton
+                                label={lang === "ml" ? "മേഖല" : "Region"}
+                                value={getRegionLabel(applicantPendingRegion)}
+                                onClick={() =>
+                                  openCustomPicker(
+                                    lang === "ml" ? "മേഖല തിരഞ്ഞെടുക്കുക" : "Select Region",
+                                    [
+                                      { id: "all", label: lang === "ml" ? "എല്ലാ മേഖലകളും" : "All Regions" },
+                                      { id: "reg-north", label: lang === "ml" ? "വടക്കൻ മേഖല" : "Northern Region" },
+                                      { id: "reg-central", label: lang === "ml" ? "മധ്യ മേഖല" : "Central Region" },
+                                      { id: "reg-south", label: lang === "ml" ? "തെക്കൻ മേഖല" : "Southern Region" },
+                                    ],
+                                    applicantPendingRegion,
+                                    (id) => {
+                                      setApplicantPendingRegion(id);
+                                      setApplicantPendingOrgDistrict("all");
+                                      setApplicantPendingMandalam("all");
+                                      setApplicantPendingArea("all");
+                                      setApplicantPendingWard("all");
+                                    }
+                                  )
+                                }
+                              />
+                            )}
 
-                  {/* Application Status, Sort By, Scheme Category, Department & Scheme Selection (below Location Level) */}
-                  <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                    {/* Application Status (Above Sort By) */}
-                    <PickerButton
-                      label={lang === "ml" ? "അപേക്ഷാ നില (Application Status)" : "Application Status"}
-                      value={
-                        {
-                          all: lang === "ml" ? "എല്ലാ അപേക്ഷകളും" : "All Statuses",
-                          application_received: lang === "ml" ? "ലഭിച്ച അപേക്ഷകൾ" : "Application Received",
-                          document_verification_completed: lang === "ml" ? "രേഖാ പരിശോധന പൂർത്തിയായി" : "Document Verified",
-                          applied: lang === "ml" ? "അപേക്ഷിച്ചു" : "Applied",
-                          review: lang === "ml" ? "പരിശോധനയിൽ" : "In Review",
-                          beneficiary: lang === "ml" ? "അംഗീകരിച്ചവ (ഗുണഭോക്താവ്)" : "Beneficiary",
-                          rejected: lang === "ml" ? "നിരസിച്ചവ" : "Rejected",
-                        }[applicantPendingSchemeStatus] || (lang === "ml" ? "എല്ലാ അപേക്ഷകളും" : "All Statuses")
-                      }
-                      onClick={() =>
-                        openCustomPicker(
-                          lang === "ml" ? "അപേക്ഷാ നില" : "Application Status",
-                          [
-                            { id: "all", label: lang === "ml" ? "എല്ലാ അപേക്ഷകളും" : "All Statuses" },
-                            { id: "application_received", label: lang === "ml" ? "ലഭിച്ച അപേക്ഷകൾ" : "Application Received" },
-                            { id: "document_verification_completed", label: lang === "ml" ? "രേഖാ പരിശോധന പൂർത്തിയായി" : "Document Verified" },
-                            { id: "applied", label: lang === "ml" ? "അപേക്ഷിച്ചു" : "Applied" },
-                            { id: "review", label: lang === "ml" ? "പരിശോധനയിൽ" : "In Review" },
-                            { id: "beneficiary", label: lang === "ml" ? "അംഗീകരിച്ചവ (ഗുണഭോക്താവ്)" : "Beneficiary" },
-                            { id: "rejected", label: lang === "ml" ? "നിരസിച്ചവ" : "Rejected" },
-                          ],
-                          applicantPendingSchemeStatus,
-                          (id) => setApplicantPendingSchemeStatus(id as MobileApplicantSchemeStatusFilter),
-                          false
-                        )
-                      }
-                    />
+                            {applicantPendingLocationLevel === "org_district" && (
+                              <PickerButton
+                                label={lang === "ml" ? "ഓർഗനൈസേഷൻ ജില്ല" : "Org District"}
+                                value={getOrgDistrictLabel(applicantPendingOrgDistrict)}
+                                onClick={() =>
+                                  openCustomPicker(
+                                    lang === "ml" ? "ഓർഗനൈസേഷൻ ജില്ല" : "Org District",
+                                    [
+                                      { id: "all", label: lang === "ml" ? "എല്ലാ ഓർഗ് ജില്ലകളും" : "All Org Districts" },
+                                      ...organisationalDistricts.map((od) => ({ id: od.id, label: od[lang] })),
+                                    ],
+                                    applicantPendingOrgDistrict,
+                                    (id) => {
+                                      setApplicantPendingOrgDistrict(id);
+                                      setApplicantPendingMandalam("all");
+                                      setApplicantPendingArea("all");
+                                      setApplicantPendingWard("all");
+                                    }
+                                  )
+                                }
+                              />
+                            )}
 
-                    {/* Scheme Category */}
-                    <PickerButton
-                      label={lang === "ml" ? "പദ്ധതി വിഭാഗം (Category)" : "Scheme Category"}
-                      value={
-                        applicantPendingCategory === "all" || !applicantPendingCategory
-                          ? (lang === "ml" ? "എല്ലാ വിഭാഗങ്ങളും" : "All Categories")
-                          : {
-                              agriculture: lang === "ml" ? "കൃഷി & കർഷകക്ഷേമം" : "Agriculture",
-                              healthcare: lang === "ml" ? "ആരോഗ്യം & മെഡിക്കൽ" : "Health & Medical",
-                              housing: lang === "ml" ? "ഭവനനിർമ്മാണം & പാർപ്പിടം" : "Housing & Shelter",
-                              pension: lang === "ml" ? "പെൻഷൻ & സാമൂഹിക ക്ഷേമം" : "Pension & Welfare",
-                              education: lang === "ml" ? "വിദ്യാഭ്യാസം & സ്കോളർഷിപ്പ്" : "Education & Scholarship",
-                            }[applicantPendingCategory] || applicantPendingCategory
-                      }
-                      onClick={() =>
-                        openCustomPicker(
-                          lang === "ml" ? "പദ്ധതി വിഭാഗം" : "Scheme Category",
-                          [
-                            { id: "all", label: lang === "ml" ? "എല്ലാ വിഭാഗങ്ങളും" : "All Categories" },
-                            { id: "agriculture", label: lang === "ml" ? "കൃഷി & കർഷകക്ഷേമം" : "Agriculture" },
-                            { id: "healthcare", label: lang === "ml" ? "ആരോഗ്യം & മെഡിക്കൽ" : "Health & Medical" },
-                            { id: "housing", label: lang === "ml" ? "ഭവനനിർമ്മാണം & പാർപ്പിടം" : "Housing & Shelter" },
-                            { id: "pension", label: lang === "ml" ? "പെൻഷൻ & സാമൂഹിക ക്ഷേമം" : "Pension & Welfare" },
-                            { id: "education", label: lang === "ml" ? "വിദ്യാഭ്യാസം & സ്കോളർഷിപ്പ്" : "Education & Scholarship" },
-                          ],
-                          applicantPendingCategory || "all",
-                          (id) => setApplicantPendingCategory(id)
-                        )
-                      }
-                    />
+                            {(applicantPendingLocationLevel === "mandalam" ||
+                              applicantPendingLocationLevel === "area" ||
+                              applicantPendingLocationLevel === "ward") && (
+                              <PickerButton
+                                label={lang === "ml" ? "അസംബ്ലി മണ്ഡലം" : "Assembly Mandalam"}
+                                value={getMandalamLabel(applicantPendingMandalam)}
+                                onClick={() =>
+                                  openCustomPicker(
+                                    lang === "ml" ? "അസംബ്ലി മണ്ഡലം" : "Assembly Mandalam",
+                                    [
+                                      { id: "all", label: lang === "ml" ? "എല്ലാ മണ്ഡലങ്ങളും" : "All Mandalams" },
+                                      ...getAvailableMandalams(applicantPendingRegion, applicantPendingOrgDistrict).map((c) => ({
+                                        id: c.id,
+                                        label: c[lang],
+                                      })),
+                                    ],
+                                    applicantPendingMandalam,
+                                    (id) => {
+                                      setApplicantPendingMandalam(id);
+                                      setApplicantPendingArea("all");
+                                      setApplicantPendingWard("all");
+                                    }
+                                  )
+                                }
+                              />
+                            )}
 
-                    {/* Department Filter (Below Scheme Category) */}
-                    <PickerButton
-                      label={lang === "ml" ? "വകുപ്പ് (Department)" : "Department"}
-                      value={
-                        {
-                          all: lang === "ml" ? "എല്ലാ വകുപ്പുകളും" : "All Departments",
-                          agriculture: lang === "ml" ? "കൃഷി & കർഷകക്ഷേമ വകുപ്പ്" : "Agriculture & Farmers Welfare",
-                          health: lang === "ml" ? "ആരോഗ്യ & കുടുംബക്ഷേമ വകുപ്പ്" : "Health & Family Welfare",
-                          social_justice: lang === "ml" ? "സാമൂഹിക നീതി വകുപ്പ്" : "Social Justice & Welfare",
-                          revenue: lang === "ml" ? "റവന്യൂ & ദുരന്തനിവാരണ വകുപ്പ്" : "Revenue & Disaster Management",
-                          lsgd: lang === "ml" ? "തദ്ദേശ സ്വയംഭരണ വകുപ്പ്" : "Local Self Government (LSGD)",
-                          education: lang === "ml" ? "പൊതുവിദ്യാഭ്യാസ വകുപ്പ്" : "General Education",
-                          finance: lang === "ml" ? "ധനകാര്യ വകുപ്പ്" : "Financial Services & Pension",
-                        }[applicantPendingDepartment] || (lang === "ml" ? "എല്ലാ വകുപ്പുകളും" : "All Departments")
-                      }
-                      onClick={() =>
-                        openCustomPicker(
-                          lang === "ml" ? "വകുപ്പ് (Department)" : "Select Department",
-                          [
-                            { id: "all", label: lang === "ml" ? "എല്ലാ വകുപ്പുകളും" : "All Departments" },
-                            { id: "agriculture", label: lang === "ml" ? "കൃഷി & കർഷകക്ഷേമ വകുപ്പ്" : "Agriculture & Farmers Welfare" },
-                            { id: "health", label: lang === "ml" ? "ആരോഗ്യ & കുടുംബക്ഷേമ വകുപ്പ്" : "Health & Family Welfare" },
-                            { id: "social_justice", label: lang === "ml" ? "സാമൂഹിക നീതി വകുപ്പ്" : "Social Justice & Welfare" },
-                            { id: "revenue", label: lang === "ml" ? "റവന്യൂ & ദുരന്തനിവാരണ വകുപ്പ്" : "Revenue & Disaster Management" },
-                            { id: "lsgd", label: lang === "ml" ? "തദ്ദേശ സ്വയംഭരണ വകുപ്പ്" : "Local Self Government (LSGD)" },
-                            { id: "education", label: lang === "ml" ? "പൊതുവിദ്യാഭ്യാസ വകുപ്പ്" : "General Education" },
-                            { id: "finance", label: lang === "ml" ? "ധനകാര്യ വകുപ്പ്" : "Financial Services & Pension" },
-                          ],
-                          applicantPendingDepartment,
-                          (id) => setApplicantPendingDepartment(id)
-                        )
-                      }
-                    />
+                            {(applicantPendingLocationLevel === "area" || applicantPendingLocationLevel === "ward") && (
+                              <PickerButton
+                                label={lang === "ml" ? "ഏരിയ" : "Area"}
+                                value={getAreaLabel(applicantPendingArea)}
+                                onClick={() =>
+                                  openCustomPicker(
+                                    lang === "ml" ? "ഏരിയ" : "Area",
+                                    [
+                                      { id: "all", label: lang === "ml" ? "എല്ലാ ഏരിയകളും" : "All Areas" },
+                                      { id: "area-kazh-main", label: lang === "ml" ? "കഴക്കൂട്ടം" : "Kazhakkoottam Area" },
+                                      { id: "area-kariavattom", label: lang === "ml" ? "കാര്യവട്ടം" : "Kariavattom Area" },
+                                      { id: "area-technopark", label: lang === "ml" ? "ടെക്നോപാർക്ക്" : "Technopark Area" },
+                                      { id: "area-chanthavila", label: lang === "ml" ? "ചന്തവിള" : "Chanthavila Area" },
+                                      { id: "area-menamkulam", label: lang === "ml" ? "മേനംകുളം" : "Menamkulam Area" },
+                                    ],
+                                    applicantPendingArea,
+                                    (id) => {
+                                      setApplicantPendingArea(id);
+                                      setApplicantPendingWard("all");
+                                    }
+                                  )
+                                }
+                              />
+                            )}
+                          </>
+                        )}
 
-                    {/* Scheme Selection (Below Department) */}
-                    <PickerButton
-                      label={lang === "ml" ? "പദ്ധതി തിരഞ്ഞെടുപ്പ് (Scheme)" : "Scheme Selection"}
-                      value={
-                        applicantPendingScheme === "all" || !applicantPendingScheme
-                          ? (lang === "ml" ? "എല്ലാ പദ്ധതികളും" : "All Schemes")
-                          : {
-                              pmkisan: lang === "ml" ? "പിഎം കിസാൻ സമ്മാൻ നിധി" : "PM Kisan Samman Nidhi",
-                              pmfby: lang === "ml" ? "പിഎം ഫസൽ ഭീമ യോജന" : "PM Fasal Bima Yojana",
-                              ayushman: lang === "ml" ? "ആയുഷ്മാൻ ഭാരത് — PMJAY" : "Ayushman Bharat — PMJAY",
-                            }[applicantPendingScheme] || applicantPendingScheme
-                      }
-                      onClick={() =>
-                        openCustomPicker(
-                          lang === "ml" ? "പദ്ധതി തിരഞ്ഞെടുപ്പ്" : "Scheme Selection",
-                          [
-                            { id: "all", label: lang === "ml" ? "എല്ലാ പദ്ധതികളും" : "All Schemes" },
-                            { id: "pmkisan", label: lang === "ml" ? "പിഎം കിസാൻ സമ്മാൻ നിധി" : "PM Kisan Samman Nidhi" },
-                            { id: "pmfby", label: lang === "ml" ? "പിഎം ഫസൽ ഭീമ യോജന" : "PM Fasal Bima Yojana" },
-                            { id: "ayushman", label: lang === "ml" ? "ആയുഷ്മാൻ ഭാരത് — PMJAY" : "Ayushman Bharat — PMJAY" },
-                          ],
-                          applicantPendingScheme || "all",
-                          (id) => setApplicantPendingScheme(id)
-                        )
-                      }
-                    />
+                        {(userRole === "party_worker" || applicantPendingLocationLevel === "ward") && (
+                          <PickerButton
+                            label={lang === "ml" ? "വാർഡ് / ബൂത്ത്" : "Ward / Booth"}
+                            value={getWardLabel(applicantPendingWard)}
+                            onClick={() =>
+                              openCustomPicker(
+                                lang === "ml" ? "വാർഡ് / ബൂത്ത് തിരഞ്ഞെടുക്കുക" : "Select Ward / Booth",
+                                [
+                                  { id: "all", label: lang === "ml" ? "എല്ലാ വാർഡുകളും / ബൂത്തുകളും" : "All Wards / Booths" },
+                                  { id: "Ward 1", label: "Ward 1" },
+                                  { id: "Ward 2", label: "Ward 2" },
+                                  { id: "Ward 3", label: "Ward 3" },
+                                  { id: "Ward 4", label: "Ward 4" },
+                                  { id: "Ward 5", label: "Ward 5" },
+                                  { id: "Booth 101", label: "Booth 101" },
+                                  { id: "Booth 102", label: "Booth 102" },
+                                  { id: "Booth 103", label: "Booth 103" },
+                                ],
+                                applicantPendingWard,
+                                (id) => setApplicantPendingWard(id)
+                              )
+                            }
+                          />
+                        )}
+                      </div>
+                    )}
+
+                    {applicantFilterTab === "view_as" && (
+                      <div className="space-y-3">
+                        {/* View Mode / View Scope Dropdown Picker */}
+                        <PickerButton
+                          label={lang === "ml" ? "കാഴ്ച തിരഞ്ഞെടുക്കുക" : "Select View"}
+                          value={applicantPendingWorkView === "team" ? (lang === "ml" ? "ടീം" : "Team") : (lang === "ml" ? "എന്റെ കാഴ്ച" : "My View")}
+                          onClick={() =>
+                            openCustomPicker(
+                              lang === "ml" ? "കാഴ്ച തിരഞ്ഞെടുക്കുക" : "Select View",
+                              [
+                                { id: "my_work", label: lang === "ml" ? "എന്റെ കാഴ്ച" : "My View" },
+                                { id: "team", label: lang === "ml" ? "ടീം" : "Team" },
+                              ],
+                              applicantPendingWorkView,
+                              (id) => setApplicantPendingWorkView(id as "my_work" | "team"),
+                              false
+                            )
+                          }
+                        />
+
+                        {/* Team Member and Designation pickers when Team is selected */}
+                        {applicantPendingWorkView === "team" && (
+                          <div className="space-y-3 pt-1 border-t border-slate-100 dark:border-slate-800">
+                            <PickerButton
+                              label={lang === "ml" ? "പദവി (Designation)" : "Select Designation"}
+                              value={(() => {
+                                const levelDesignations = DESIGNATION_OPTIONS_BY_LEVEL[applicantPendingLocationLevel as SchemeLocationLevel] || DESIGNATION_OPTIONS_BY_LEVEL.state;
+                                const current = levelDesignations.find((d: { id: string; ml: string; en: string }) => d.id === draftApplicantDesignation);
+                                return current ? (lang === "ml" ? current.ml : current.en) : (lang === "ml" ? "എല്ലാ പദവികളും" : "All Designations");
+                              })()}
+                              onClick={() => {
+                                const levelDesignations = DESIGNATION_OPTIONS_BY_LEVEL[applicantPendingLocationLevel as SchemeLocationLevel] || DESIGNATION_OPTIONS_BY_LEVEL.state;
+                                openCustomPicker(
+                                  lang === "ml" ? "പദവി തിരഞ്ഞെടുക്കുക" : "Select Designation",
+                                  levelDesignations.map((d: { id: string; ml: string; en: string }) => ({ id: d.id, label: lang === "ml" ? d.ml : d.en })),
+                                  draftApplicantDesignation,
+                                  (id) => {
+                                    setDraftApplicantDesignation(id);
+                                    setDraftApplicantTeamMember("all");
+                                  }
+                                );
+                              }}
+                            />
+
+                            <PickerButton
+                              label={lang === "ml" ? "ടീം അംഗം (Team Member)" : "Select Team Member"}
+                              value={(() => {
+                                if (draftApplicantTeamMember === "all") return lang === "ml" ? "എല്ലാ പ്രവർത്തകരും" : "All Workers";
+                                if (draftApplicantTeamMember === "unassigned") return lang === "ml" ? "ചുമതലപ്പെടുത്താത്തവ" : "Unassigned";
+                                const members = getFilteredTeamMembers(applicantPendingLocationLevel as SchemeLocationLevel, draftApplicantDesignation);
+                                const match = members.find((m) => m.id === draftApplicantTeamMember) || TEAM_MEMBER_OPTIONS.find((m) => m.id === draftApplicantTeamMember);
+                                return match ? `${match.name} (${lang === "ml" ? match.designationMl : match.designationEn})` : draftApplicantTeamMember;
+                              })()}
+                              onClick={() => {
+                                const filteredMembers = getFilteredTeamMembers(applicantPendingLocationLevel as SchemeLocationLevel, draftApplicantDesignation);
+                                const options = [
+                                  { id: "all", label: lang === "ml" ? "എല്ലാ പ്രവർത്തകരും" : "All Workers" },
+                                  { id: "unassigned", label: lang === "ml" ? "ചുമതലപ്പെടുത്താത്തവ (Unassigned)" : "Unassigned" },
+                                  ...filteredMembers.map((m) => ({
+                                    id: m.id,
+                                    label: `${m.name} (${lang === "ml" ? m.designationMl : m.designationEn})`,
+                                  })),
+                                ];
+                                openCustomPicker(
+                                  lang === "ml" ? "ടീം അംഗത്തെ തിരഞ്ഞെടുക്കുക" : "Select Team Member",
+                                  options,
+                                  draftApplicantTeamMember,
+                                  (id) => setDraftApplicantTeamMember(id)
+                                );
+                              }}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {applicantFilterTab === "scheme" && (
+                      <div className="space-y-3">
+                        <PickerButton
+                          label={lang === "ml" ? "പദ്ധതി വിഭാഗം (Scheme Category)" : "Scheme Category"}
+                          value={
+                            applicantPendingCategory === "all" || !applicantPendingCategory
+                              ? (lang === "ml" ? "എല്ലാ വിഭാഗങ്ങളും" : "All Categories")
+                              : {
+                                  agriculture: lang === "ml" ? "കൃഷി & കർഷകക്ഷേമം" : "Agriculture",
+                                  healthcare: lang === "ml" ? "ആരോഗ്യം & മെഡിക്കൽ" : "Health & Medical",
+                                  housing: lang === "ml" ? "ഭവനനിർമ്മാണം & പാർപ്പിടം" : "Housing & Shelter",
+                                  pension: lang === "ml" ? "പെൻഷൻ & സാമൂഹിക ക്ഷേമം" : "Pension & Welfare",
+                                  education: lang === "ml" ? "വിദ്യാഭ്യാസം & സ്കോളർഷിപ്പ്" : "Education & Scholarship",
+                                }[applicantPendingCategory] || applicantPendingCategory
+                          }
+                          onClick={() =>
+                            openCustomPicker(
+                              lang === "ml" ? "പദ്ധതി വിഭാഗം" : "Scheme Category",
+                              [
+                                { id: "all", label: lang === "ml" ? "എല്ലാ വിഭാഗങ്ങളും" : "All Categories" },
+                                { id: "agriculture", label: lang === "ml" ? "കൃഷി & കർഷകക്ഷേമം" : "Agriculture" },
+                                { id: "healthcare", label: lang === "ml" ? "ആരോഗ്യം & മെഡിക്കൽ" : "Health & Medical" },
+                                { id: "housing", label: lang === "ml" ? "ഭവനനിർമ്മാണം & പാർപ്പിടം" : "Housing & Shelter" },
+                                { id: "pension", label: lang === "ml" ? "പെൻഷൻ & സാമൂഹിക ക്ഷേമം" : "Pension & Welfare" },
+                                { id: "education", label: lang === "ml" ? "വിദ്യാഭ്യാസം & സ്കോളർഷിപ്പ്" : "Education & Scholarship" },
+                              ],
+                              applicantPendingCategory || "all",
+                              (id) => setApplicantPendingCategory(id)
+                            )
+                          }
+                        />
+
+                        <PickerButton
+                          label={lang === "ml" ? "വകുപ്പ് (Department)" : "Department"}
+                          value={
+                            {
+                              all: lang === "ml" ? "എല്ലാ വകുപ്പുകളും" : "All Departments",
+                              agriculture: lang === "ml" ? "കൃഷി & കർഷകക്ഷേമ വകുപ്പ്" : "Agriculture & Farmers Welfare",
+                              health: lang === "ml" ? "ആരോഗ്യ & കുടുംബക്ഷേമ വകുപ്പ്" : "Health & Family Welfare",
+                              social_justice: lang === "ml" ? "സാമൂഹിക നീതി വകുപ്പ്" : "Social Justice & Welfare",
+                              revenue: lang === "ml" ? "റവന്യൂ & ദുരന്തനിവാരണ വകുപ്പ്" : "Revenue & Disaster Management",
+                              lsgd: lang === "ml" ? "തദ്ദേശ സ്വയംഭരണ വകുപ്പ്" : "Local Self Government (LSGD)",
+                              education: lang === "ml" ? "പൊതുവിദ്യാഭ്യാസ വകുപ്പ്" : "General Education",
+                              finance: lang === "ml" ? "ധനകാര്യ വകുപ്പ്" : "Financial Services & Pension",
+                            }[applicantPendingDepartment] || (lang === "ml" ? "എല്ലാ വകുപ്പുകളും" : "All Departments")
+                          }
+                          onClick={() =>
+                            openCustomPicker(
+                              lang === "ml" ? "വകുപ്പ് (Department)" : "Select Department",
+                              [
+                                { id: "all", label: lang === "ml" ? "എല്ലാ വകുപ്പുകളും" : "All Departments" },
+                                { id: "agriculture", label: lang === "ml" ? "കൃഷി & കർഷകക്ഷേമ വകുപ്പ്" : "Agriculture & Farmers Welfare" },
+                                { id: "health", label: lang === "ml" ? "ആരോഗ്യ & കുടുംബക്ഷേമ വകുപ്പ്" : "Health & Family Welfare" },
+                                { id: "social_justice", label: lang === "ml" ? "സാമൂഹിക നീതി വകുപ്പ്" : "Social Justice & Welfare" },
+                                { id: "revenue", label: lang === "ml" ? "റവന്യൂ & ദുരന്തനിവാരണ വകുപ്പ്" : "Revenue & Disaster Management" },
+                                { id: "lsgd", label: lang === "ml" ? "തദ്ദേശ സ്വയംഭരണ വകുപ്പ്" : "Local Self Government (LSGD)" },
+                                { id: "education", label: lang === "ml" ? "പൊതുവിദ്യാഭ്യാസ വകുപ്പ്" : "General Education" },
+                                { id: "finance", label: lang === "ml" ? "ധനകാര്യ വകുപ്പ്" : "Financial Services & Pension" },
+                              ],
+                              applicantPendingDepartment,
+                              (id) => setApplicantPendingDepartment(id)
+                            )
+                          }
+                        />
+
+                        <PickerButton
+                          label={lang === "ml" ? "പദ്ധതി തിരഞ്ഞെടുപ്പ് (Scheme)" : "Scheme Selection"}
+                          value={
+                            applicantPendingScheme === "all" || !applicantPendingScheme
+                              ? (lang === "ml" ? "എല്ലാ പദ്ധതികളും" : "All Schemes")
+                              : {
+                                  pmkisan: lang === "ml" ? "പിഎം കിസാൻ സമ്മാൻ നിധി" : "PM Kisan Samman Nidhi",
+                                  pmfby: lang === "ml" ? "പിഎം ഫസൽ ഭീമ യോജന" : "PM Fasal Bima Yojana",
+                                  ayushman: lang === "ml" ? "ആയുഷ്മാൻ ഭാരത് — PMJAY" : "Ayushman Bharat — PMJAY",
+                                }[applicantPendingScheme] || applicantPendingScheme
+                          }
+                          onClick={() =>
+                            openCustomPicker(
+                              lang === "ml" ? "പദ്ധതി തിരഞ്ഞെടുപ്പ്" : "Scheme Selection",
+                              [
+                                { id: "all", label: lang === "ml" ? "എല്ലാ പദ്ധതികളും" : "All Schemes" },
+                                { id: "pmkisan", label: lang === "ml" ? "പിഎം കിസാൻ സമ്മാൻ നിധി" : "PM Kisan Samman Nidhi" },
+                                { id: "pmfby", label: lang === "ml" ? "പിഎം ഫസൽ ഭീമ യോജന" : "PM Fasal Bima Yojana" },
+                                { id: "ayushman", label: lang === "ml" ? "ആയുഷ്മാൻ ഭാരത് — PMJAY" : "Ayushman Bharat — PMJAY" },
+                              ],
+                              applicantPendingScheme || "all",
+                              (id) => setApplicantPendingScheme(id)
+                            )
+                          }
+                        />
+                      </div>
+                    )}
+
+                    {applicantFilterTab === "group_sort" && (
+                      <div className="space-y-3.5">
+                        {/* Group By Dropdown */}
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                            {lang === "ml" ? "ഗ്രൂപ്പ് ചെയ്യുക" : "Group By"}
+                          </label>
+                          <MobileFilterPicker
+                            label={lang === "ml" ? "ഗ്രൂപ്പ് ചെയ്യുക" : "Group By"}
+                            value={draftApplicantGroupBy}
+                            options={applicantGroupOptions}
+                            onChange={(value) => setDraftApplicantGroupBy(value as typeof applicantGroupBy)}
+                            searchLabel={lang === "ml" ? "തിരയുക..." : "Search..."}
+                          />
+                        </div>
+
+                        {/* Sort By Dropdown */}
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                            {lang === "ml" ? "ക്രമീകരിക്കുക" : "Sort By"}
+                          </label>
+                          <MobileFilterPicker
+                            label={lang === "ml" ? "ക്രമീകരിക്കുക" : "Sort By"}
+                            value={draftApplicantListSort.slice(0, draftApplicantListSort.lastIndexOf("_"))}
+                            options={[
+                              { value: "count", label: lang === "ml" ? "അപേക്ഷകൾ" : "Applications" },
+                              { value: "name", label: lang === "ml" ? "അപേക്ഷകന്റെ പേര്" : "Applicant Name" },
+                              { value: "beneficiary", label: lang === "ml" ? "ഗുണഭോക്താക്കൾ" : "Beneficiaries" },
+                              { value: "pending", label: lang === "ml" ? "തീർപ്പാക്കാത്ത അപേക്ഷകൾ" : "Pending Applications" },
+                              { value: "review", label: lang === "ml" ? "പരിശോധനയിൽ" : "In Review" },
+                              { value: "rejected", label: lang === "ml" ? "നിരസിച്ച അപേക്ഷകൾ" : "Rejected Applications" },
+                              { value: "recent", label: lang === "ml" ? "അടുത്തിടെ ചേർത്തത്" : "Recently Added" },
+                            ]}
+                            onChange={(value) => setDraftApplicantListSort(value + (value === "name" ? "_asc" : "_asc"))}
+                            searchLabel={lang === "ml" ? "തിരയുക..." : "Search..."}
+                          />
+                        </div>
+
+                        {/* Sort Order Radio Options */}
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
+                            {lang === "ml" ? "ക്രമം" : "Sort Order"}
+                          </label>
+                          <div role="radiogroup" className="flex flex-col gap-2">
+                            {(() => {
+                              const isName = draftApplicantListSort.startsWith("name_");
+                              const isRecent = draftApplicantListSort.startsWith("recent_");
+                              const options = isName
+                                ? [
+                                    { value: "asc", label: lang === "ml" ? "A മുതൽ Z വരെ" : "A to Z", Icon: ArrowUp },
+                                    { value: "desc", label: lang === "ml" ? "Z മുതൽ A വരെ" : "Z to A", Icon: ArrowDown },
+                                  ]
+                                : isRecent
+                                ? [
+                                    { value: "desc", label: lang === "ml" ? "ഏറ്റവും പുതിയത്" : "Newest First", Icon: ArrowDown },
+                                    { value: "asc", label: lang === "ml" ? "ഏറ്റവും പഴയത്" : "Oldest First", Icon: ArrowUp },
+                                  ]
+                                : [
+                                    { value: "desc", label: lang === "ml" ? "കൂടിയതിൽ നിന്ന് കുറഞ്ഞതിലേക്ക്" : "High to Low", Icon: ArrowDown },
+                                    { value: "asc", label: lang === "ml" ? "കുറഞ്ഞതിൽ നിന്ന് കൂടിയതിലേക്ക്" : "Low to High", Icon: ArrowUp },
+                                  ];
+
+                              const [metric, direction] = draftApplicantListSort.split("_");
+
+                              return options.map((option) => {
+                                const selected = direction === option.value;
+                                const Icon = option.Icon;
+                                return (
+                                  <button
+                                    key={option.value}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={selected}
+                                    onClick={() => setDraftApplicantListSort(metric + "_" + option.value)}
+                                    className={`flex items-center gap-2 cursor-pointer text-left py-1.5 px-2.5 rounded-lg border transition-all ${
+                                      selected
+                                        ? "border-[#ff5500] bg-orange-50/70 dark:bg-orange-950/40 text-[#ff5500] dark:text-orange-400 font-bold"
+                                        : "border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                                    }`}
+                                  >
+                                    <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-all ${
+                                      selected ? "border-[#ff5500] bg-[#ff5500] text-white" : "border-slate-300 dark:border-slate-600"
+                                    }`}>
+                                      {selected && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
+                                    </span>
+                                    <Icon className={`h-3.5 w-3.5 shrink-0 ${selected ? "text-[#ff5500] dark:text-orange-400" : "text-slate-400"}`} />
+                                    <span className="text-xs">{option.label}</span>
+                                  </button>
+                                );
+                              });
+                            })()}
+                          </div>
+                        </div>
+
+                        <p className="text-[11px] leading-snug text-slate-400 dark:text-slate-500 pt-1">
+                          {lang === "ml"
+                            ? "തിരഞ്ഞെടുത്ത സ്ഥാനത്തും കാഴ്ചയിലും അപേക്ഷകരെ ക്രമീകരിക്കുക."
+                            : "Organise applicants within the selected location and view."}
+                        </p>
+                      </div>
+                    )}
                   </div>
+                </div>
 
-                  {/* Bottom Action Buttons: Reset & Apply Filters */}
-                  <div className="pt-2 flex items-center gap-2 shrink-0 border-t border-slate-100 dark:border-slate-800">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setApplicantPendingWorkView("my_work");
-                        setDraftApplicantExplicitLevel(false);
-                        setDraftApplicantDesignation("all");
-                        setDraftApplicantTeamMember("all");
-                        if (userRole === "party_worker") {
-                          setApplicantPendingLocationLevel("area");
-                          setApplicantPendingRegion("reg-south");
-                          setApplicantPendingOrgDistrict("od-tvm-north");
-                          setApplicantPendingMandalam("tvm-c6");
-                          setApplicantPendingArea("area-kazh-main");
-                          setApplicantPendingWard("all");
-                        } else {
-                          setApplicantPendingLocationLevel("state");
-                          setApplicantPendingRegion("all");
-                          setApplicantPendingOrgDistrict("all");
-                          setApplicantPendingMandalam("all");
-                          setApplicantPendingArea("all");
-                          setApplicantPendingWard("all");
-                        }
-                        setApplicantPendingDistrict("all");
-                        setApplicantPendingCategory("all");
-                        setApplicantPendingDepartment("all");
-                        setApplicantPendingScheme("all");
-                        setApplicantPendingSchemeStatus("all");
-                      }}
-                      className="w-1/3 flex items-center justify-center gap-1.5 rounded-lg border border-orange-200 bg-white py-2 text-xs font-bold text-[#EA580C] transition-colors hover:bg-orange-50 dark:border-slate-700 dark:bg-slate-800 dark:text-orange-400 cursor-pointer text-center"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      <span>{lang === "ml" ? "റീസെറ്റ്" : "Reset"}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setApplicantWorkView(applicantPendingWorkView);
-                        setApplicantExplicitLevel(draftApplicantExplicitLevel);
-                        if (!applicantGroupingKeys(applicantPendingLocationLevel, draftApplicantExplicitLevel).includes(applicantGroupBy)) setApplicantGroupBy("none");
-                        if (applicantPendingLocationLevel !== applicantLocationLevel || applicantPendingOrgDistrict !== applicantOrgDistrictFilter || applicantPendingMandalam !== applicantMandalamFilter || applicantPendingArea !== applicantAreaFilter || applicantPendingRegion !== applicantRegionFilter) setExpandedApplicantGroups(null);
-                        setApplicantDesignation(applicantPendingWorkView === "team" ? draftApplicantDesignation : "all");
-                        setApplicantTeamMember(applicantPendingWorkView === "team" ? draftApplicantTeamMember : "all");
-                        setApplicantLocationLevel(applicantPendingLocationLevel);
-                        setApplicantRegionFilter(applicantPendingRegion);
-                        setApplicantOrgDistrictFilter(applicantPendingOrgDistrict);
-                        setApplicantMandalamFilter(applicantPendingMandalam);
-                        setApplicantAreaFilter(applicantPendingArea);
-                        setApplicantWardFilter(applicantPendingWard);
-                        setApplicantDistrictFilter(applicantPendingDistrict);
-                        setApplicantCategoryFilter(applicantPendingCategory);
-                        setApplicantDepartmentFilter(applicantPendingDepartment);
-                        setApplicantSchemeFilter(applicantPendingScheme);
-                        setApplicantSchemeStatusFilter(applicantPendingSchemeStatus);
-                        setIsApplicantFilterOpen(false);
-                      }}
-                      className="flex-1 flex items-center justify-center gap-1.5 rounded-lg bg-[#ff5500] py-2 text-xs font-extrabold text-white transition-colors hover:bg-orange-600 cursor-pointer text-center shadow-xs"
-                    >
-                      <Filter className="h-3.5 w-3.5 stroke-[2.2]" />
-                      <span>
-                        {lang === "ml" ? "ഫിൽട്ടർ പ്രയോഗിക്കുക" : "Apply Filters"}
-                        {applicantPendingFilterCount > 0 ? ` (${applicantPendingFilterCount})` : ""}
-                      </span>
-                    </button>
-                  </div>
+                {/* Fixed Common Footer */}
+                <div className="px-4 py-3 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between gap-3 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDraftApplicantExplicitLevel(false);
+                      setDraftApplicantDesignation("all");
+                      setDraftApplicantTeamMember("all");
+                      if (userRole === "party_worker") {
+                        setApplicantPendingLocationLevel("area");
+                        setApplicantPendingRegion("reg-south");
+                        setApplicantPendingOrgDistrict("od-tvm-north");
+                        setApplicantPendingMandalam("tvm-c6");
+                        setApplicantPendingArea("area-kazh-main");
+                        setApplicantPendingWard("all");
+                      } else {
+                        setApplicantPendingLocationLevel("state");
+                        setApplicantPendingRegion("all");
+                        setApplicantPendingOrgDistrict("all");
+                        setApplicantPendingMandalam("all");
+                        setApplicantPendingArea("all");
+                        setApplicantPendingWard("all");
+                      }
+                      setApplicantPendingDistrict("all");
+                      setApplicantPendingCategory("all");
+                      setApplicantPendingDepartment("all");
+                      setApplicantPendingScheme("all");
+                      setApplicantPendingSchemeStatus("all");
+                      setDraftApplicantGroupBy("none");
+                      setDraftApplicantListSort("count_asc");
+                    }}
+                    className="flex items-center gap-1.5 rounded-lg border border-orange-300 dark:border-orange-600 bg-white dark:bg-slate-800 px-3.5 py-2.5 text-xs font-bold text-[#EA580C] dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>{lang === "ml" ? "എല്ലാം റീസെറ്റ് ചെയ്യുക" : "Reset All"}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setApplicantWorkView(applicantPendingWorkView);
+                      setApplicantExplicitLevel(draftApplicantExplicitLevel);
+                      if (!applicantGroupingKeys(applicantPendingLocationLevel, draftApplicantExplicitLevel).includes(draftApplicantGroupBy)) setApplicantGroupBy("none");
+                      else setApplicantGroupBy(draftApplicantGroupBy);
+
+                      if (applicantPendingLocationLevel !== applicantLocationLevel || applicantPendingOrgDistrict !== applicantOrgDistrictFilter || applicantPendingMandalam !== applicantMandalamFilter || applicantPendingArea !== applicantAreaFilter || applicantPendingRegion !== applicantRegionFilter) setExpandedApplicantGroups(null);
+
+                      setApplicantDesignation(applicantPendingWorkView === "team" ? draftApplicantDesignation : "all");
+                      setApplicantTeamMember(applicantPendingWorkView === "team" ? draftApplicantTeamMember : "all");
+                      setApplicantLocationLevel(applicantPendingLocationLevel);
+                      setApplicantRegionFilter(applicantPendingRegion);
+                      setApplicantOrgDistrictFilter(applicantPendingOrgDistrict);
+                      setApplicantMandalamFilter(applicantPendingMandalam);
+                      setApplicantAreaFilter(applicantPendingArea);
+                      setApplicantWardFilter(applicantPendingWard);
+                      setApplicantDistrictFilter(applicantPendingDistrict);
+                      setApplicantCategoryFilter(applicantPendingCategory);
+                      setApplicantDepartmentFilter(applicantPendingDepartment);
+                      setApplicantSchemeFilter(applicantPendingScheme);
+                      setApplicantSchemeStatusFilter(applicantPendingSchemeStatus);
+                      setApplicantListSort(draftApplicantListSort);
+                      setApplicantSortApplied(true);
+                      setIsApplicantFilterOpen(false);
+                    }}
+                    className="flex-1 flex items-center justify-center rounded-lg bg-[#ff5500] hover:bg-orange-600 text-white font-extrabold text-xs py-2.5 px-6 shadow-md cursor-pointer transition-all min-w-[140px]"
+                  >
+                    <span>{lang === "ml" ? "ഫിൽട്ടർ പ്രയോഗിക്കുക" : "Apply Filter"}</span>
+                  </button>
                 </div>
               </div>
             </div>
