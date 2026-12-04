@@ -6792,12 +6792,39 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
   const [applicationListSort, setApplicationListSort] = useState("recent_desc");
   const [applicationSchemeSort, setApplicationSchemeSort] = useState("total_desc");
   const [draftApplicationListSort, setDraftApplicationListSort] = useState("recent_desc");
+  type ApplicationListGroupBy = "none" | "region" | "org_district" | "mandalam";
+  const [applicationListGroupBy, setApplicationListGroupBy] = useState<ApplicationListGroupBy>("none");
+  const [draftApplicationListGroupBy, setDraftApplicationListGroupBy] = useState<ApplicationListGroupBy>("none");
+  const [expandedApplicationGroups, setExpandedApplicationGroups] = useState<string[]>([]);
+  const getApplicationListGroupOptions = (level: AppLocationLevel): ApplicationListGroupBy[] => {
+    if (level === "state") return ["none", "region", "org_district"];
+    if (level === "region") return ["none", "org_district"];
+    if (level === "org_district") return ["none", "mandalam"];
+    return ["none"];
+  };
+  const applicationListGroupLabels: Record<ApplicationListGroupBy, string> = {
+    none: lang === "ml" ? "ഗ്രൂപ്പില്ല" : "No Grouping",
+    region: lang === "ml" ? "മേഖല" : "Region",
+    org_district: lang === "ml" ? "സംഘടനാ ജില്ല" : "Organisational District",
+    mandalam: lang === "ml" ? "നിയമസഭാ മണ്ഡലം" : "Assembly Constituency",
+  };
+  useEffect(() => {
+    const allowed = getApplicationListGroupOptions(appLocationLevel);
+    if (!allowed.includes(draftApplicationListGroupBy)) {
+      setDraftApplicationListGroupBy("none");
+    }
+    if (!allowed.includes(applicationListGroupBy)) {
+      setApplicationListGroupBy("none");
+      setExpandedApplicationGroups([]);
+    }
+  }, [appLocationLevel, draftApplicationListGroupBy, applicationListGroupBy]);
   const [applicationFollowUpSelected, setApplicationFollowUpSelected] = useState(false);
   const [applicationFilterSection, setApplicationFilterSection] = useState<"status" | "location" | "view" | "scheme" | "sort">("status");
   const openAppliedApplicationFilter = (section: "status" | "location" | "view" | "scheme" | "sort") => {
     setApplicationFilterSection(section);
     setApplicationFollowUpSelected(!appSelectedFollowUpFilters.includes("all") && appSelectedFollowUpFilters.length > 0);
     setDraftApplicationListSort(effectiveApplicationView === "scheme_wise" ? applicationSchemeSort : (["name", "applicant", "recent"].includes(applicationListSort.split("_")[0]) ? applicationListSort : "recent_desc"));
+    setDraftApplicationListGroupBy(applicationListGroupBy);
     setShowFilterMenu(true);
   };
   const [appAssistanceStatusFilter, setAppAssistanceStatusFilter] = useState<string>("all");
@@ -19834,7 +19861,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                     <div className="flex items-center gap-1.5 min-w-0">
                       <button
                         type="button"
-                        onClick={() => { setApplicationFilterSection("view"); setApplicationFollowUpSelected(!appSelectedFollowUpFilters.includes("all") && appSelectedFollowUpFilters.length > 0); setDraftApplicationListSort((["name", "applicant", "recent"].includes(applicationListSort.split("_")[0]) ? applicationListSort : "recent_desc")); setShowFilterMenu(true); }}
+                        onClick={() => openAppliedApplicationFilter("view")}
                         className="font-display text-[11px] sm:text-[13px] font-extrabold text-[#ff5500] tracking-tight leading-none text-left cursor-pointer whitespace-nowrap shrink-0"
                         title={lang === "ml" ? "ഫിൽട്ടർ കാണിക്കുക" : "Show Filter Popup"}
                       >
@@ -19895,7 +19922,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                     {/* Filter Icon Button */}
                     <button
                       type="button"
-                      onClick={() => { setApplicationFilterSection("status"); setApplicationFollowUpSelected(!appSelectedFollowUpFilters.includes("all") && appSelectedFollowUpFilters.length > 0); setDraftApplicationListSort((["name", "applicant", "recent"].includes(applicationListSort.split("_")[0]) ? applicationListSort : "recent_desc")); setShowFilterMenu(true); }}
+                      onClick={() => openAppliedApplicationFilter("status")}
                       className={`relative flex h-6 w-6 items-center justify-center rounded-full border transition-all shadow-2xs cursor-pointer shrink-0 ${
                         showFilterMenu || applicationTabActiveFilterCount > 0
                           ? "border-orange-500 bg-orange-500 text-white ring-2 ring-orange-500/30 shadow-xs"
@@ -19915,7 +19942,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
 
 
                 {/* Applied Filters Bar (Row 1 Active Filter Chips & View) */}
-                {(applicationTabActiveFilterCount > 0 || applicationListSort !== "recent_desc") && (
+                {(applicationTabActiveFilterCount > 0 || applicationListSort !== "recent_desc" || applicationListGroupBy !== "none") && (
                   <div className="-mx-3 !mt-0 flex min-w-0 items-center border-b border-slate-200/70 bg-[#FAF7F2]/90 dark:border-slate-800 dark:bg-slate-900/80 shrink-0">
                     {/* Row 1: Active Filter Chips & View */}
                     <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto px-2.5 py-1.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden whitespace-nowrap">
@@ -20359,6 +20386,39 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                         );
                       })()}
 
+                      {/* Group By Chip */}
+                      {applicationListGroupBy !== "none" && (
+                        <span
+                          role="button"
+                          tabIndex={0}
+                          onClick={(event) => {
+                            if (!(event.target as HTMLElement).closest("button")) openAppliedApplicationFilter("sort");
+                          }}
+                          onKeyDown={(event) => {
+                            if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+                              event.preventDefault();
+                              openAppliedApplicationFilter("sort");
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-semibold shrink-0 shadow-2xs text-[10.5px] capitalize cursor-pointer"
+                        >
+                          <span>{applicationListGroupLabels[applicationListGroupBy]}</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setApplicationListGroupBy("none");
+                              setDraftApplicationListGroupBy("none");
+                              setExpandedApplicationGroups([]);
+                            }}
+                            className="ml-0.5 -mr-0.5 p-0.5 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-400 transition-colors cursor-pointer"
+                            title={lang === "ml" ? "ഒഴിവാക്കുക" : "Remove"}
+                            aria-label={lang === "ml" ? "ഒഴിവാക്കുക" : "Remove"}
+                          >
+                            <X className="h-2.5 w-2.5 stroke-[2.5]" />
+                          </button>
+                        </span>
+                      )}
+
                     </div>
                     <div className="h-4 w-px bg-slate-200/80 dark:bg-slate-700 shrink-0" />
                     <div className="shrink-0 px-2.5 py-1.5 flex items-center gap-2">
@@ -20377,6 +20437,9 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                         type="button"
                         onClick={() => {
                           setApplicationListSort("recent_desc");
+                          setApplicationListGroupBy("none");
+                          setDraftApplicationListGroupBy("none");
+                          setExpandedApplicationGroups([]);
                           setApplicationStatusFilter("all");
                           setSelectedAppStatusFilters([]);
                           setAppSchemeCategoryFilter("all");
@@ -20485,20 +20548,158 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
 
                 {/* List of Applications */}
                 <div className="space-y-1.5">
-                  {displayedMobileApplicationRecords.slice(0, applicationListVisibleLimit).map((application, index) =>
-                    renderMobileApplicationSimpleCard(application, index),
-                  )}
-                  {displayedMobileApplicationRecords.length > applicationListVisibleLimit && (
-                    <button type="button" onClick={() => setApplicationListVisibleLimit(limit => limit + 40)} className="w-full rounded-lg border border-slate-200 py-2 text-xs font-bold text-[#ff5500] dark:border-slate-700 dark:text-orange-400">
-                      {lang === "ml" ? "കൂടുതൽ കാണുക" : "Show more"}
-                    </button>
-                  )}
-                  {displayedMobileApplicationRecords.length === 0 && (
-                    <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-8 text-center dark:border-slate-800 dark:bg-slate-900">
-                      <p className="text-[12px] font-semibold text-slate-500 dark:text-slate-400">
-                        {lang === "ml" ? "അപേക്ഷകൾ കണ്ടെത്തിയില്ല." : "No applications found."}
-                      </p>
-                    </div>
+                  {applicationListGroupBy !== "none" ? (
+                    (() => {
+                      const resolveAppScopeIds = (application: MobileApplicationRecord) => {
+                        const demoMatch = /^DEMO-(document_verification_completed|application_received)-(\d+)$/.exec(application.ref);
+                        const demoTemplates = demoMatch
+                          ? mobileApplicationAllPreviewRecords.filter(
+                              (record) => record.workflowStatus === demoMatch[1] && /Oct 2026$/.test(record.appliedDate)
+                            )
+                          : [];
+                        const mockScope = mockApplicationScopes.get(
+                          demoMatch && demoTemplates.length
+                            ? demoTemplates[(Number(demoMatch[2]) - 1) % demoTemplates.length].ref
+                            : application.ref
+                        );
+                        if (mockScope) {
+                          return {
+                            regionId: mockScope.regionId,
+                            orgId: mockScope.orgId,
+                            constituencyId: mockScope.constituencyId,
+                          };
+                        }
+                        const loc = (application.locationEn || "").toLowerCase();
+                        const constituency = constituencies.find(
+                          (item) => loc.includes(item.en.toLowerCase()) || loc.includes((application.locationMl || "").toLowerCase())
+                        );
+                        const district = districts.find((item) => loc.includes(item.en.toLowerCase()));
+                        const orgEntry =
+                          Object.entries(ORGANISATIONAL_DISTRICT_MANDALAMS).find(([, ids]) => constituency && ids.includes(constituency.id)) ||
+                          Object.entries(ORGANISATIONAL_DISTRICT_MANDALAMS).find(
+                            ([, ids]) => district && ids.some((id) => constituencies.some((c) => c.id === id && c.districtId === district.id))
+                          );
+                        const orgId = orgEntry?.[0] || "";
+                        const regionId =
+                          Object.keys(REGION_ORGANISATIONAL_DISTRICTS).find((rId) =>
+                            orgId ? REGION_ORGANISATIONAL_DISTRICTS[rId].includes(orgId) : false
+                          ) || "";
+                        return { regionId, orgId, constituencyId: constituency?.id || "" };
+                      };
+
+                      const groupMap = new globalThis.Map<string, { id: string; label: string; applications: MobileApplicationRecord[] }>();
+
+                      for (const application of displayedMobileApplicationRecords) {
+                        const ids = resolveAppScopeIds(application);
+                        let key = "unassigned";
+                        let label = lang === "ml" ? "സ്ഥലം ലഭ്യമല്ല" : "Location unavailable";
+
+                        if (applicationListGroupBy === "region" && ids.regionId) {
+                          key = ids.regionId;
+                          label = getRegionLabel(ids.regionId);
+                        } else if (applicationListGroupBy === "org_district" && ids.orgId) {
+                          if (
+                            appLocationLevel === "region" &&
+                            appSelectedRegion !== "all" &&
+                            !(REGION_ORGANISATIONAL_DISTRICTS[appSelectedRegion] || []).includes(ids.orgId)
+                          ) {
+                            continue;
+                          }
+                          key = ids.orgId;
+                          label = organisationalDistricts.find((od) => od.id === ids.orgId)?.[lang] || ids.orgId;
+                        } else if (applicationListGroupBy === "mandalam" && ids.constituencyId) {
+                          if (
+                            appLocationLevel === "org_district" &&
+                            appSelectedOrgDistrict !== "all" &&
+                            !(ORGANISATIONAL_DISTRICT_MANDALAMS[appSelectedOrgDistrict] || []).includes(ids.constituencyId)
+                          ) {
+                            continue;
+                          }
+                          key = ids.constituencyId;
+                          label = constituencies.find((c) => c.id === ids.constituencyId)?.[lang] || ids.constituencyId;
+                        }
+
+                        const existing = groupMap.get(key) || { id: key, label, applications: [] };
+                        existing.applications.push(application);
+                        groupMap.set(key, existing);
+                      }
+
+                      const groups = [...groupMap.values()].sort((a, b) => {
+                        if (a.id === "unassigned") return 1;
+                        if (b.id === "unassigned") return -1;
+                        return b.applications.length - a.applications.length || a.label.localeCompare(b.label);
+                      });
+
+                      if (groups.length === 0) {
+                        return (
+                          <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-8 text-center dark:border-slate-800 dark:bg-slate-900">
+                            <p className="text-[12px] font-semibold text-slate-500 dark:text-slate-400">
+                              {lang === "ml" ? "അപേക്ഷകൾ കണ്ടെത്തിയില്ല." : "No applications found."}
+                            </p>
+                          </div>
+                        );
+                      }
+
+                      return groups.map((group) => {
+                        const expanded = expandedApplicationGroups.includes(group.id);
+                        return (
+                          <div
+                            key={group.id}
+                            className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900"
+                          >
+                            <button
+                              type="button"
+                              aria-expanded={expanded}
+                              onClick={() =>
+                                setExpandedApplicationGroups((prev) =>
+                                  prev.includes(group.id) ? prev.filter((id) => id !== group.id) : [...prev, group.id]
+                                )
+                              }
+                              className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40 cursor-pointer"
+                            >
+                              <span className="min-w-0 flex-1 truncate text-[12.5px] font-bold text-[#0a0f1d] dark:text-slate-100">
+                                {group.label}
+                              </span>
+                              <span className="flex shrink-0 items-center gap-2">
+                                <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-slate-100 px-2 text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                  {group.applications.length}
+                                </span>
+                                <ChevronRight
+                                  className={`h-4 w-4 text-slate-400 dark:text-slate-500 transition-transform duration-200 ${
+                                    expanded ? "rotate-90" : ""
+                                  }`}
+                                />
+                              </span>
+                            </button>
+                            {expanded && (
+                              <div className="space-y-1.5 border-t border-slate-100 bg-slate-50/40 p-2 dark:border-slate-800 dark:bg-slate-950/30">
+                                {group.applications.map((application, index) =>
+                                  renderMobileApplicationSimpleCard(application, index)
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      });
+                    })()
+                  ) : (
+                    <>
+                      {displayedMobileApplicationRecords.slice(0, applicationListVisibleLimit).map((application, index) =>
+                        renderMobileApplicationSimpleCard(application, index),
+                      )}
+                      {displayedMobileApplicationRecords.length > applicationListVisibleLimit && (
+                        <button type="button" onClick={() => setApplicationListVisibleLimit(limit => limit + 40)} className="w-full rounded-lg border border-slate-200 py-2 text-xs font-bold text-[#ff5500] dark:border-slate-700 dark:text-orange-400">
+                          {lang === "ml" ? "കൂടുതൽ കാണുക" : "Show more"}
+                        </button>
+                      )}
+                      {displayedMobileApplicationRecords.length === 0 && (
+                        <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-8 text-center dark:border-slate-800 dark:bg-slate-900">
+                          <p className="text-[12px] font-semibold text-slate-500 dark:text-slate-400">
+                            {lang === "ml" ? "അപേക്ഷകൾ കണ്ടെത്തിയില്ല." : "No applications found."}
+                          </p>
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
               </div>
@@ -27194,6 +27395,23 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                       ))}
                     </nav>
                     {applicationFilterSection === "sort" && <div className="min-w-0 flex-1 overflow-y-auto p-3.5 space-y-3.5">
+                      {effectiveApplicationView === "application_card" && (
+                        <PickerButton
+                          label={lang === "ml" ? "ഗ്രൂപ്പ് ചെയ്യുക" : "Group By"}
+                          value={applicationListGroupLabels[draftApplicationListGroupBy]}
+                          onClick={() =>
+                            openCustomPicker(
+                              lang === "ml" ? "ഗ്രൂപ്പ് ചെയ്യുക" : "Group By",
+                              getApplicationListGroupOptions(appLocationLevel).map((id) => ({
+                                id,
+                                label: applicationListGroupLabels[id],
+                              })),
+                              draftApplicationListGroupBy,
+                              (id) => setDraftApplicationListGroupBy(id as ApplicationListGroupBy)
+                            )
+                          }
+                        />
+                      )}
                       <PickerButton label={lang === "ml" ? "ക്രമീകരിക്കുക" : "Sort By"} value={(() => { const metric = draftApplicationListSort.slice(0, draftApplicationListSort.lastIndexOf("_")); return ({ total: "Applications", beneficiary: "Beneficiaries", pending: "Pending", review: "In Review", rejected: "Rejected", name: "Scheme Name", applicant: "Applicant Name", recent: "Recently Added" } as Record<string, string>)[metric] || metric; })()} onClick={() => openCustomPicker(lang === "ml" ? "ക്രമീകരിക്കുക" : "Sort By", [...(effectiveApplicationView === "scheme_wise" ? [{ id: "total", label: "Applications" }, { id: "beneficiary", label: "Beneficiaries" }, { id: "pending", label: "Pending" }, { id: "review", label: "In Review" }, { id: "rejected", label: "Rejected" }] : []), { id: "name", label: "Scheme Name" }, ...(effectiveApplicationView === "scheme_wise" ? [] : [{ id: "applicant", label: "Applicant Name" }]), { id: "recent", label: "Recently Added" }], draftApplicationListSort === "default" ? "default" : draftApplicationListSort.slice(0, draftApplicationListSort.lastIndexOf("_")), (id) => setDraftApplicationListSort(`${id}_${id === "name" || id === "applicant" ? "asc" : "desc"}`))} />
                       {draftApplicationListSort !== "default" && <div><p className="mb-1 text-xs font-semibold text-slate-600 dark:text-slate-400">{lang === "ml" ? "ക്രമം" : "Sort Order"}</p><div role="radiogroup" aria-label="Sort Order" className="space-y-0.5">{((draftApplicationListSort.startsWith("name_") || draftApplicationListSort.startsWith("applicant_")) ? [{ id: "asc", label: "A to Z" }, { id: "desc", label: "Z to A" }] : draftApplicationListSort.startsWith("recent_") ? [{ id: "desc", label: "Newest First" }, { id: "asc", label: "Oldest First" }] : [{ id: "desc", label: "High to Low" }, { id: "asc", label: "Low to High" }]).map(option => { const split = draftApplicationListSort.lastIndexOf("_"); const metric = draftApplicationListSort.slice(0, split); const selected = draftApplicationListSort.slice(split + 1) === option.id; return <button key={option.id} type="button" role="radio" aria-checked={selected} onClick={() => setDraftApplicationListSort(`${metric}_${option.id}`)} className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs ${selected ? "bg-orange-50/80 font-extrabold text-[#ff5500] dark:bg-orange-950/40 dark:text-orange-400" : "font-medium text-slate-700 dark:text-slate-200"}`}><span>{option.id === "desc" ? "↓" : "↑"} {option.label}</span><span className={`flex h-4 w-4 items-center justify-center rounded-full border ${selected ? "border-[#ff5500] bg-[#ff5500]" : "border-slate-300 dark:border-slate-600"}`}>{selected && <span className="h-1.5 w-1.5 rounded-full bg-white" />}</span></button>; })}</div></div>}
                     </div>}
@@ -28058,6 +28276,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                     onClick={() => {
                       if (activeTab === "applications") {
                         setDraftApplicationListSort(effectiveApplicationView === "scheme_wise" ? "total_desc" : "recent_desc");
+                        setDraftApplicationListGroupBy("none");
                         setApplicationFollowUpSelected(false);
                         setApplicationStatusFilter("all");
                         setSelectedAppStatusFilters(["all"]);
@@ -28156,7 +28375,12 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                     onClick={() => {
                       if (activeTab === "applications") {
                         if (effectiveApplicationView === "scheme_wise") setApplicationSchemeSort(draftApplicationListSort);
-                        else setApplicationListSort(draftApplicationListSort);
+                        else {
+                          setApplicationListSort(draftApplicationListSort);
+                          const allowed = getApplicationListGroupOptions(appLocationLevel);
+                          setApplicationListGroupBy(allowed.includes(draftApplicationListGroupBy) ? draftApplicationListGroupBy : "none");
+                          setExpandedApplicationGroups([]);
+                        }
                         setIsAppStatusDropdownOpen(false);
                         setIsAppSchemeDropdownOpen(false);
                         setIsAppCategoryDropdownOpen(false);
