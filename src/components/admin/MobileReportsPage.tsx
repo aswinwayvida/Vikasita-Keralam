@@ -47,6 +47,7 @@ import {
   Award,
   Users,
   Filter,
+  SlidersHorizontal,
   Check,
   RotateCcw,
   FileSearch,
@@ -86,6 +87,8 @@ export interface MobileReportApplicationRecord {
 export interface MobileReportsPageProps {
   applicationFilterInPhone?: boolean;
   applicationView?: "scheme_wise" | "application_card";
+  applicationSchemeSort?: string;
+  applicationWorkView?: "my_work" | "team";
   onApplicationViewChange?: (view: "scheme_wise" | "application_card") => void;
   initialHomeLocation?: { level: "region" | "org_district" | "mandalam"; region?: string; district?: string; mandalam?: string } | null;
   initialKpiStatuses?: string[] | null;
@@ -1129,6 +1132,8 @@ export function buildMobileApplicationRoster(
 export function MobileReportsPage({
   applicationFilterInPhone = false,
   applicationView = "scheme_wise",
+  applicationSchemeSort,
+  applicationWorkView,
   onApplicationViewChange,
   initialHomeLocation = null,
   initialKpiStatuses = null,
@@ -1469,9 +1474,15 @@ export function MobileReportsPage({
       const bApps = filteredByScheme.get(b.id) || [];
       if (applicationFilterInPhone) {
         const name = a.nameEn.localeCompare(b.nameEn);
-        if (schemeCardSort === "name_asc") return name;
-        if (schemeCardSort === "name_desc") return -name;
-        const [metric, direction] = schemeCardSort.split("_");
+        if ((applicationSchemeSort || schemeCardSort) === "name_asc") return name;
+        if ((applicationSchemeSort || schemeCardSort) === "name_desc") return -name;
+        const [rawMetric, direction] = (applicationSchemeSort || schemeCardSort).split("_");
+        const metric = rawMetric === "beneficiary" ? "approved" : rawMetric;
+        if (metric === "recent") {
+          const latest = (apps: MobileReportApplicationRecord[]) => apps.reduce((value, app) => Math.max(value, app.appliedDate ? Date.parse(app.appliedDate) || 0 : 0), 0);
+          const difference = latest(aApps) - latest(bApps);
+          return (direction === "asc" ? difference : -difference) || name;
+        }
         const uniqueStats = (apps: MobileReportApplicationRecord[]) => getSchemeStats([...new Map(apps.map((app) => [app.ref || app.trackingId, app])).values()]);
         const left = uniqueStats(aApps);
         const right = uniqueStats(bApps);
@@ -1499,7 +1510,7 @@ export function MobileReportsPage({
           return 0;
       }
     });
-  }, [filteredSchemes, filteredByScheme, isFilterActive, hasLocalFilters, appliedSchemeFilter, applicationFilterInPhone, schemeCardSort]);
+  }, [filteredSchemes, filteredByScheme, isFilterActive, hasLocalFilters, appliedSchemeFilter, applicationFilterInPhone, schemeCardSort, applicationSchemeSort]);
   const getFilterSheetBounds = (anchor?: HTMLElement | null) => {
     let ancestor = anchor?.parentElement || null;
     while (ancestor && ancestor !== document.body) {
@@ -3050,7 +3061,7 @@ export function MobileReportsPage({
                 className="font-display text-[11px] sm:text-[13px] font-extrabold text-[#ff5500] tracking-tight leading-none text-left cursor-pointer whitespace-nowrap shrink-0"
                 title={lang === "ml" ? "ഫിൽട്ടർ കാണിക്കുക" : "Show Filter Popup"}
               >
-                {appliedSchemeFilter.workView === "team" ? (lang === "ml" ? "ടീം കാഴ്ച" : "Team View") : (lang === "ml" ? "എന്റെ കാഴ്ച" : "My View")}
+                {(applicationFilterInPhone && applicationWorkView ? applicationWorkView : appliedSchemeFilter.workView) === "team" ? (lang === "ml" ? "ടീം കാഴ്ച" : "Team View") : (lang === "ml" ? "എന്റെ കാഴ്ച" : "My View")}
               </button>
               {applicationFilterInPhone ? <ApplicationPeriodLabel text={periodText || "October 2026"} lang={lang} onChange={() => onOpenDatePicker?.()} /> : <button
                 type="button"
@@ -3686,9 +3697,6 @@ export function MobileReportsPage({
               )}
 
               {/* Filter Icon Button */}
-              {applicationFilterInPhone && <button type="button" onClick={() => { setDraftSchemeCardSort(schemeCardSort); setSchemeSortOpen(true); }} aria-label={lang === "ml" ? "പദ്ധതികൾ ക്രമീകരിക്കുക" : "Sort schemes"} aria-haspopup="dialog" aria-expanded={schemeSortOpen} className={`relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${schemeCardSort !== "total_desc" ? "border-red-500 bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-400" : "border-slate-200 bg-white text-[#ff5500] dark:border-slate-800 dark:bg-slate-900"}`} title="Sort schemes">
-                <ArrowUpDown className="h-3.5 w-3.5" />
-              </button>}
               <button
                 type="button"
                 onClick={openFilterSheet}
@@ -3701,11 +3709,11 @@ export function MobileReportsPage({
                 }`}
                 title={lang === "ml" ? "അപേക്ഷാ ഫിൽട്ടർ" : "Application Filter"}
               >
-                <Filter
-                  className={`h-3 w-3 stroke-[2.2] ${
+                {React.createElement(applicationFilterInPhone ? SlidersHorizontal : Filter, {
+                  className: `h-3 w-3 stroke-[2.2] ${
                     activeFilterCount > 0 ? "text-white" : "text-[#ff5500]"
-                  }`}
-                />
+                  }`,
+                })}
                 {activeFilterCount > 0 && (
                   <span className="absolute -top-1 -right-1 flex h-3 min-w-3 items-center justify-center rounded-full bg-red-600 px-0.5 text-[7px] font-black leading-none text-white ring-1 ring-white dark:ring-slate-900">
                     {activeFilterCount}

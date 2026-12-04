@@ -873,6 +873,7 @@ type MobileApplicationRecordSeed = Omit<
 
 type MobileApplicantSchemeStatusFilter =
   | "all"
+  | "total"
   | MobileApplicationRecord["status"]
   | "application_received"
   | "document_verification_completed"
@@ -3661,6 +3662,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
   const [selectedSchemeIds, setSelectedSchemeIdsState] = useState<string[]>(["all"]);
   const [isSchemeDropdownOpen, setIsSchemeDropdownOpen] = useState<boolean>(false);
   const [homeFilterSchemeSearchQuery, setHomeFilterSchemeSearchQuery] = useState<string>("");
+  const [schemeOverviewSearchQuery, setSchemeOverviewSearchQuery] = useState<string>("");
 
   // Application Filter Specific States
   const [selectedAppStatusFilters, setSelectedAppStatusFilters] = useState<string[]>(["all"]);
@@ -6787,9 +6789,17 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
   }, [activeTab]);
   const [appSchemeCategoryFilter, setAppSchemeCategoryFilter] = useState<string>("all");
   const [appSchemeSortBy, setAppSchemeSortBy] = useState<string>("benefits_high_low");
-  const [applicationListSort, setApplicationListSort] = useState("default");
-  const [draftApplicationListSort, setDraftApplicationListSort] = useState("total_desc");
-  const [applicationListSortOpen, setApplicationListSortOpen] = useState(false);
+  const [applicationListSort, setApplicationListSort] = useState("recent_desc");
+  const [applicationSchemeSort, setApplicationSchemeSort] = useState("total_desc");
+  const [draftApplicationListSort, setDraftApplicationListSort] = useState("recent_desc");
+  const [applicationFollowUpSelected, setApplicationFollowUpSelected] = useState(false);
+  const [applicationFilterSection, setApplicationFilterSection] = useState<"status" | "location" | "view" | "scheme" | "sort">("status");
+  const openAppliedApplicationFilter = (section: "status" | "location" | "view" | "scheme" | "sort") => {
+    setApplicationFilterSection(section);
+    setApplicationFollowUpSelected(!appSelectedFollowUpFilters.includes("all") && appSelectedFollowUpFilters.length > 0);
+    setDraftApplicationListSort(effectiveApplicationView === "scheme_wise" ? applicationSchemeSort : (["name", "applicant", "recent"].includes(applicationListSort.split("_")[0]) ? applicationListSort : "recent_desc"));
+    setShowFilterMenu(true);
+  };
   const [appAssistanceStatusFilter, setAppAssistanceStatusFilter] = useState<string>("all");
   const [appDateFilter, setAppDateFilter] = useState<string>("all");
   const [appCustomStartDate, setAppCustomStartDate] = useState<string>("");
@@ -11160,7 +11170,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
   });
 
   const displayedMobileApplicationRecords = [...filteredMobileApplicationRecords];
-  if (applicationListSort !== "default") {
+  if (applicationListSort) {
     const [metric, direction] = applicationListSort.split("_");
     const schemeCounts = new Map<string, Record<string, number>>();
     filteredMobileApplicationRecords.forEach(app => {
@@ -11610,9 +11620,12 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
     }
 
     if (applicantSchemeStatusFilter !== "all") {
-      const matches = user.applications.some((app) => {
-        const wst = (app.workflowStatus || "").toLowerCase();
-        const st = (app.status || "").toLowerCase();
+      if (applicantSchemeStatusFilter === "total") {
+        if (user.applications.length === 0 && (!user.totalApplications || user.totalApplications === 0)) return false;
+      } else {
+        const matches = user.applications.some((app) => {
+          const wst = (app.workflowStatus || "").toLowerCase();
+          const st = (app.status || "").toLowerCase();
         if (applicantSchemeStatusFilter === "pending") {
           return (
             wst === "application_received" ||
@@ -11641,7 +11654,8 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
         }
         return user.schemeStatuses.includes(applicantSchemeStatusFilter as any);
       });
-      if (!matches) return false;
+        if (!matches) return false;
+      }
     }
 
     if (applicantCategoryFilter !== "all") {
@@ -12383,14 +12397,14 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
       <div
         key={menuKey}
         onClick={() => openMobileApplicationDetail(application)}
-        className="group relative cursor-pointer rounded-lg border border-slate-200/80 bg-white px-3 py-1.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-200 hover:border-slate-300/80 hover:shadow-[0_8px_24px_-12px_rgba(15,23,42,0.18)] dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700"
+        className="group relative cursor-pointer rounded-lg border border-slate-200/80 bg-white px-3 py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-200 hover:border-slate-300/80 hover:shadow-[0_8px_24px_-12px_rgba(15,23,42,0.18)] dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700"
       >
         <div className="flex min-w-0 items-center justify-between gap-2">
           <div className="min-w-0 flex-1">
             <h4 className="truncate text-[11px] font-extrabold leading-tight text-[#0a0f1d] transition-colors duration-150 group-hover:text-[#f15a0a] dark:text-white dark:group-hover:text-orange-400">
               {schemeTitle}
             </h4>
-            <p className="mt-0.5 flex min-w-0 items-center gap-1 text-[11.5px] font-medium leading-tight text-[#ff5500]">
+            <p className="mt-0.5 flex min-w-0 items-center gap-1 text-[11.5px] font-semibold leading-tight text-[#ff5500]">
               <UserRound aria-hidden="true" className="h-3 w-3 shrink-0 text-[#ff5500]" />
               <span className="truncate">{applicantName}</span>
             </p>
@@ -18030,7 +18044,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                             <span className="shrink-0">
                               <button
                                 type="button"
-                                onClick={openApplicantFilterModal}
+                                onClick={() => openApplicantFilterModal("view_as")}
                                 className="font-display text-[11px] sm:text-[13px] font-extrabold text-[#ff5500] tracking-tight leading-none text-left cursor-pointer whitespace-nowrap"
                                 title={lang === "ml" ? "ഫിൽട്ടർ കാണിക്കുക" : "Show Filter Popup"}
                               >
@@ -18085,7 +18099,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                                 onClick={() => openApplicantFilterModal("status")}
                                 className="relative flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-[#ff5500] dark:bg-slate-900 dark:border-slate-800 transition-all hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer shrink-0"
                               >
-                                <Filter className="h-3.5 w-3.5 stroke-[2.2]" />
+                                <SlidersHorizontal className="h-3.5 w-3.5 stroke-[2.2]" />
                                 {(applicantActiveFilterCount > 0 || applicantSortApplied) && (
                                   <span className="absolute -top-1 -right-1 rounded-full bg-[#ff5500] px-1 text-[9px] font-bold text-white">
                                     {applicantActiveFilterCount + (applicantSortApplied ? 1 : 0)}
@@ -18098,24 +18112,59 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                         {(applicantActiveFilterCount > 0 || applicantSortApplied) && (
                           <div className="!mt-0 flex min-w-0 items-center border-b border-slate-200/70 bg-[#FAF7F2]/90 dark:border-slate-800 dark:bg-slate-900/80 shrink-0">
                             <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto px-2.5 py-1.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden whitespace-nowrap">
-                              {applicantSortApplied && <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"><button type="button" aria-label="Reverse sort order" onClick={() => setApplicantListSort(current => { const [metric, direction] = current.split("_"); return `${metric}_${direction === "asc" ? "desc" : "asc"}`; })}>{(() => { const [metric, direction] = applicantListSort.split("_"); const labels: Record<string, [string, string]> = { name: ["Applicant Name", "അപേക്ഷകന്റെ പേര്"], count: ["Applications", "അപേക്ഷകൾ"], beneficiary: ["Beneficiaries", "ഗുണഭോക്താക്കൾ"], pending: ["Pending Applications", "തീർപ്പാക്കാത്ത അപേക്ഷകൾ"], review: ["In Review", "പരിശോധനയിൽ"], rejected: ["Rejected Applications", "നിരസിച്ച അപേക്ഷകൾ"], recent: ["Recently Added", "അടുത്തിടെ ചേർത്തത്"] }; const order = metric === "name" ? (direction === "asc" ? "A to Z" : "Z to A") : metric === "recent" ? (direction === "desc" ? "Newest First" : "Oldest First") : (direction === "desc" ? "High to Low" : "Low to High"); return `${labels[metric]?.[lang === "ml" ? 1 : 0] ?? metric} · ${order}`; })()}</button><button type="button" aria-label="Clear sort" onClick={() => { setApplicantListSort("count_asc"); setApplicantSortApplied(false); }}><X className="h-3 w-3" /></button></span>}
                               {[
-                                ["Designation", applicantWorkView === "team" && applicantDesignation !== "all" ? (DESIGNATION_OPTIONS_BY_LEVEL[applicantLocationLevel] || DESIGNATION_OPTIONS_BY_LEVEL.state).find(item => item.id === applicantDesignation)?.[lang] || applicantDesignation : "", () => setApplicantDesignation("all")],
-                                ["Team Member", applicantWorkView === "team" && applicantTeamMember !== "all" ? (TEAM_MEMBER_OPTIONS.find(item => item.id === applicantTeamMember)?.name || (applicantTeamMember === "unassigned" ? (lang === "ml" ? "ചുമതലപ്പെടുത്താത്തവ" : "Unassigned") : applicantTeamMember)) : "", () => setApplicantTeamMember("all")],
-                                ["Region", applicantLocationLevel === "region" ? applicantRegionFilter : "all", () => setApplicantRegionFilter("all")],
-                                ["Organisation", applicantLocationLevel === "org_district" ? applicantOrgDistrictFilter : "all", () => setApplicantOrgDistrictFilter("all")],
-                                ["Mandalam", applicantLocationLevel === "mandalam" ? applicantMandalamFilter : "all", () => setApplicantMandalamFilter("all")],
-                                ["Area", applicantLocationLevel === "area" ? applicantAreaFilter : "all", () => setApplicantAreaFilter("all")],
-                                ["Ward", applicantLocationLevel === "ward" ? applicantWardFilter : "all", () => setApplicantWardFilter("all")],
-                                ["District", applicantDistrictFilter, () => setApplicantDistrictFilter("all")],
-                                ["Category", applicantCategoryFilter, () => setApplicantCategoryFilter("all")],
-                                ["Department", applicantDepartmentFilter, () => setApplicantDepartmentFilter("all")],
-                                ["Scheme", applicantSchemeFilter, () => setApplicantSchemeFilter("all")],
-                                ["Status", applicantSchemeStatusFilter, () => setApplicantSchemeStatusFilter("all")],
-                              ].filter(([, value]) => value && value !== "all").map(([label, value, remove]) => { const location = ["Region", "Organisation", "Mandalam", "Area", "Ward", "District"].includes(label as string); const display = label === "Region" ? getRegionLabel(String(value)) : label === "Area" ? getAreaLabel(String(value)) : label === "Ward" ? getWardLabel(String(value)) : label === "Organisation" ? organisationalDistricts.find(item => item.id === value)?.[lang === "ml" ? "ml" : "en"] : label === "Mandalam" ? constituencies.find(item => item.id === value)?.[lang === "ml" ? "ml" : "en"] : undefined; return <span key={label as string} className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10.5px] font-semibold shadow-2xs ${location ? "border-orange-200/90 bg-orange-50 text-orange-800 dark:border-orange-800/60 dark:bg-orange-950/40 dark:text-orange-300" : "border-slate-200 bg-slate-100 text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"}`}>{location && <MapPin className="h-2.5 w-2.5 text-orange-500" />}<span>{display || String(value).replace(/[_-]/g, " ")}</span><button type="button" aria-label={`Remove ${label}`} onClick={remove as () => void} className="ml-0.5 -mr-0.5 rounded-full p-0.5"><X className="h-2.5 w-2.5 stroke-[2.5]" /></button></span>; })}
+                                ["Designation", applicantWorkView === "team" && applicantDesignation !== "all" ? (DESIGNATION_OPTIONS_BY_LEVEL[applicantLocationLevel] || DESIGNATION_OPTIONS_BY_LEVEL.state).find(item => item.id === applicantDesignation)?.[lang] || applicantDesignation : "", () => setApplicantDesignation("all"), "view_as"],
+                                ["Team Member", applicantWorkView === "team" && applicantTeamMember !== "all" ? (TEAM_MEMBER_OPTIONS.find(item => item.id === applicantTeamMember)?.name || (applicantTeamMember === "unassigned" ? (lang === "ml" ? "ചുമതലപ്പെടുത്താത്തവ" : "Unassigned") : applicantTeamMember)) : "", () => setApplicantTeamMember("all"), "view_as"],
+                                ["Region", applicantLocationLevel === "region" ? applicantRegionFilter : "all", () => setApplicantRegionFilter("all"), "location"],
+                                ["Organisation", applicantLocationLevel === "org_district" ? applicantOrgDistrictFilter : "all", () => setApplicantOrgDistrictFilter("all"), "location"],
+                                ["Mandalam", applicantLocationLevel === "mandalam" ? applicantMandalamFilter : "all", () => setApplicantMandalamFilter("all"), "location"],
+                                ["Area", applicantLocationLevel === "area" ? applicantAreaFilter : "all", () => setApplicantAreaFilter("all"), "location"],
+                                ["Ward", applicantLocationLevel === "ward" ? applicantWardFilter : "all", () => setApplicantWardFilter("all"), "location"],
+                                ["District", applicantDistrictFilter, () => setApplicantDistrictFilter("all"), "location"],
+                                ["Category", applicantCategoryFilter, () => setApplicantCategoryFilter("all"), "scheme"],
+                                ["Department", applicantDepartmentFilter, () => setApplicantDepartmentFilter("all"), "scheme"],
+                                ["Scheme", applicantSchemeFilter, () => setApplicantSchemeFilter("all"), "scheme"],
+                                ["Status", applicantSchemeStatusFilter, () => setApplicantSchemeStatusFilter("all"), "status"],
+                              ].filter(([, value]) => value && value !== "all").map(([label, value, remove, tab]) => { const location = ["Region", "Organisation", "Mandalam", "Area", "Ward", "District"].includes(label as string); const display = label === "Region" ? getRegionLabel(String(value)) : label === "Area" ? getAreaLabel(String(value)) : label === "Ward" ? getWardLabel(String(value)) : label === "Organisation" ? organisationalDistricts.find(item => item.id === value)?.[lang === "ml" ? "ml" : "en"] : label === "Mandalam" ? constituencies.find(item => item.id === value)?.[lang === "ml" ? "ml" : "en"] : undefined; const textVal = display || String(value).replace(/[_-]/g, " "); const capitalizedVal = textVal.replace(/\b\w/g, c => c.toUpperCase()); return <span key={label as string} onClick={() => openApplicantFilterModal(tab as any)} className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10.5px] font-semibold shadow-2xs cursor-pointer transition-colors hover:opacity-80 ${location ? "border-orange-200/90 bg-orange-50 text-orange-800 dark:border-orange-800/60 dark:bg-orange-950/40 dark:text-orange-300" : "border-slate-200 bg-slate-100 text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"}`}>{location && <MapPin className="h-2.5 w-2.5 text-orange-500" />}<span className="capitalize">{capitalizedVal}</span><button type="button" aria-label={`Remove ${label}`} onClick={(e) => { e.stopPropagation(); (remove as () => void)(); }} className="ml-0.5 -mr-0.5 rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-white/10"><X className="h-2.5 w-2.5 stroke-[2.5]" /></button></span>; })}
                             </div>
                             <div className="h-4 w-px bg-slate-200/80 dark:bg-slate-700 shrink-0" />
-                            <div className="shrink-0 px-2.5 py-1.5 flex items-center">
+                            <div className="shrink-0 px-2 py-1.5 flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => openApplicantFilterModal("group_sort")}
+                                title={(() => {
+                                  const [metric, direction] = applicantListSort.split("_");
+                                  const labels: Record<string, [string, string]> = {
+                                    name: ["Applicant Name", "അപേക്ഷകന്റെ പേര്"],
+                                    count: ["Applications", "അപേക്ഷകൾ"],
+                                    beneficiary: ["Beneficiaries", "ഗുണഭോക്താക്കൾ"],
+                                    pending: ["Pending Applications", "തീർപ്പാക്കാത്ത അപേക്ഷകൾ"],
+                                    review: ["In Review", "പരിശോധനയിൽ"],
+                                    rejected: ["Rejected Applications", "നിരസിച്ച അപേക്ഷകൾ"],
+                                    recent: ["Recently Added", "അടുത്തിടെ ചേർത്തത്"],
+                                  };
+                                  const order =
+                                    metric === "name"
+                                      ? direction === "asc"
+                                        ? "A to Z"
+                                        : "Z to A"
+                                      : metric === "recent"
+                                      ? direction === "desc"
+                                        ? "Newest First"
+                                        : "Oldest First"
+                                      : direction === "desc"
+                                      ? "High to Low"
+                                      : "Low to High";
+                                  return `${labels[metric]?.[lang === "ml" ? 1 : 0] ?? metric} · ${order}`;
+                                })()}
+                                className={`flex h-5 w-5 items-center justify-center rounded-full border transition-all cursor-pointer shrink-0 shadow-2xs ${
+                                  applicantSortApplied
+                                    ? "border-orange-300 bg-white text-[#ff5500] dark:border-orange-800 dark:bg-slate-900 dark:text-orange-400 hover:bg-orange-50/50 dark:hover:bg-slate-800"
+                                    : "border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                                }`}
+                              >
+                                <ArrowUpDown className="h-2.5 w-2.5 stroke-[2.2]" />
+                              </button>
                               <button
                                 type="button"
                                 className="text-[10.5px] font-bold text-orange-600 hover:text-orange-700 dark:text-orange-400 hover:underline transition-colors cursor-pointer whitespace-nowrap"
@@ -18184,6 +18233,8 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                                     <div className="flex items-center justify-end gap-1">
                                       {(applicantSchemeStatusFilter === "all"
                                         ? applicantBadgeKeys
+                                        : applicantSchemeStatusFilter === "total"
+                                        ? (["total"] as const)
                                         : applicantSchemeStatusFilter === "pending" || applicantSchemeStatusFilter === "application_received" || applicantSchemeStatusFilter === "document_verification_completed"
                                         ? (["applied"] as const)
                                         : applicantSchemeStatusFilter === "review"
@@ -18421,13 +18472,29 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                               const expanded = openApplicantGroups.includes(group.id);
                               const totals = { total: 0, approved: 0, rejected: 0, in_review: 0, pending: 0 };
                               for (const user of group.users) for (const application of user.applications) { totals.total++; totals[getApplicantAppBucket(application)]++; }
-                              const badges = [
+                              const allGroupBadges = [
                                 ["total", lang === "ml" ? "അപേക്ഷകൾ" : "Applications", "bg-[#172554]"],
                                 ["approved", lang === "ml" ? "അംഗീകരിച്ചത്" : "Approved", "bg-emerald-600"],
                                 ["rejected", lang === "ml" ? "നിരസിച്ചത്" : "Rejected", "bg-red-600"],
                                 ["in_review", lang === "ml" ? "പരിശോധനയിൽ" : "In Review", "bg-blue-600"],
                                 ["pending", lang === "ml" ? "തീർപ്പാക്കാത്തവ" : "Pending", "bg-orange-600"],
                               ] as const;
+                              const activeGroupBadgeKeys = (
+                                applicantSchemeStatusFilter === "all"
+                                  ? ["total", "approved", "rejected", "in_review", "pending"]
+                                  : applicantSchemeStatusFilter === "total"
+                                  ? ["total"]
+                                  : applicantSchemeStatusFilter === "pending" || applicantSchemeStatusFilter === "application_received" || applicantSchemeStatusFilter === "document_verification_completed"
+                                  ? ["pending"]
+                                  : applicantSchemeStatusFilter === "review"
+                                  ? ["in_review"]
+                                  : applicantSchemeStatusFilter === "beneficiary"
+                                  ? ["approved"]
+                                  : applicantSchemeStatusFilter === "rejected"
+                                  ? ["rejected"]
+                                  : ["total", "approved", "rejected", "in_review", "pending"]
+                              );
+                              const badges = allGroupBadges.filter(([key]) => activeGroupBadgeKeys.includes(key));
                               return <div key={group.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"><button type="button" aria-expanded={expanded} onClick={() => setExpandedApplicantGroups(openApplicantGroups.includes(group.id) ? openApplicantGroups.filter(id => id !== group.id) : [...openApplicantGroups, group.id])} className="flex w-full items-center gap-1.5 px-3 py-2 text-left text-[11px] font-bold text-slate-900 dark:text-slate-100"><span className="flex min-w-0 flex-1 items-center gap-1"><UserRound aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#ff5500]" /><span className="truncate">{group.label}</span><span className="shrink-0 text-slate-500 dark:text-slate-400" aria-label={lang === "ml" ? `${group.users.length} അപേക്ഷകർ` : `${group.users.length} applicants`}>({group.users.length})</span></span><span className="flex shrink-0 items-center gap-1">{badges.map(([key, label, color]) => <span key={key} title={`${label}: ${totals[key]}`} aria-label={`${label}: ${totals[key]}`} className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[9px] font-black text-white ${color}`}>{totals[key]}</span>)}<ChevronRight className={`h-4 w-4 text-slate-400 transition-transform ${expanded ? "rotate-90" : ""}`} /></span></button>{expanded && <div className="space-y-1.5 border-t border-slate-100 p-2 dark:border-slate-700">{group.users.length ? group.users.map(renderApplicantCard) : <p className="py-2 text-center text-[10px] text-slate-500">{lang === "ml" ? "അപേക്ഷകരില്ല" : "No applicants"}</p>}</div>}</div>;
                             });
                           })()}
@@ -19425,8 +19492,31 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                 ) : (
                   /* Main Schemes Overview: Popular Schemes 1-Row + New Schemes Clean Banners + 4 Schemes */
                   <div className="space-y-3">
+                    {/* Search Bar Above Popular Schemes */}
+                    <div className="px-1 pt-1 pb-0.5">
+                      <div className="relative flex items-center">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={schemeOverviewSearchQuery}
+                          onChange={(e) => setSchemeOverviewSearchQuery(e.target.value)}
+                          placeholder={lang === "ml" ? "പദ്ധതികൾ തിരയുക..." : "Search Schemes..."}
+                          className="w-full h-8 pl-8 pr-7 text-xs font-semibold rounded-full border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#ff5500] shadow-2xs"
+                        />
+                        {schemeOverviewSearchQuery && (
+                          <button
+                            type="button"
+                            onClick={() => setSchemeOverviewSearchQuery("")}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 cursor-pointer"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
                     {/* Popular Schemes - Single Row with Horizontal Scrolling */}
-                    <div className="pt-1 pb-0.5">
+                    <div className="pt-0.5 pb-0.5">
                       <div className="flex items-center justify-between mb-1.5 px-1">
                         <div className="flex items-center gap-1.5">
                           <span className="flex h-5 w-5 items-center justify-center rounded-md bg-[#243D95]/10 dark:bg-[#243D95]/30 text-[#243D95] dark:text-[#243D95] shrink-0">
@@ -19459,7 +19549,13 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
 
                       {/* Single Row Horizontal Scrolling with decreased gap showing 4.5 schemes */}
                       <div className="flex overflow-x-auto gap-1.5 pb-0 pt-0.5 px-0.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden snap-x snap-mandatory">
-                        {popularSchemesList.map((item) => (
+                        {popularSchemesList
+                          .filter((item) => {
+                            if (!schemeOverviewSearchQuery.trim()) return true;
+                            const q = schemeOverviewSearchQuery.toLowerCase();
+                            return item.nameEn.toLowerCase().includes(q) || item.nameMl.toLowerCase().includes(q);
+                          })
+                          .map((item) => (
                           <button
                             key={item.id}
                             type="button"
@@ -19555,125 +19651,91 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                         </button>
                       </div>
 
-                      {/* Card 1: PM Kisan */}
-                      <div className="py-2 px-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs hover:shadow-xs transition-all flex items-center gap-2.5">
-                        <div className="h-9.5 w-9.5 rounded-xl bg-orange-50/70 dark:bg-slate-800 border border-orange-100 dark:border-slate-700 flex items-center justify-center shrink-0 p-0.5 shadow-2xs overflow-hidden">
-                          <img
-                            src="/images/popular-schemes/pm_kisan.png"
-                            alt="PM Kisan"
-                            className="h-full w-full object-contain"
-                          />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <button
-                            type="button"
-                            onClick={() => openMobileSchemeDetailsView("PM Kisan Samman Nidhi")}
-                            className="text-left font-extrabold text-xs sm:text-[13px] text-[#0a0f1d] dark:text-white leading-snug hover:text-orange-600 dark:hover:text-orange-400 cursor-pointer transition-colors block w-full truncate"
+                      {/* Featured Schemes List (Filtered) */}
+                      {[
+                        {
+                          titleEn: "PM Kisan Samman Nidhi",
+                          titleMl: "പി.എം. കിസാൻ സമ്മാൻ നിധി",
+                          deptEn: "Ministry of Agriculture & Farmers Welfare",
+                          deptMl: "കാർഷിക കർഷകക്ഷേമ മന്ത്രാലയം",
+                          logo: "/images/popular-schemes/pm_kisan.png",
+                          bgClass: "bg-orange-50/70 dark:bg-slate-800 border-orange-100 dark:border-slate-700",
+                          targetScheme: "PM Kisan Samman Nidhi",
+                        },
+                        {
+                          titleEn: "Ayushman Bharat - PM-JAY",
+                          titleMl: "ആയുഷ്മാൻ ഭാരത് - പി.എം-ജെ.എ.വൈ",
+                          deptEn: "National Health Authority, Govt of India",
+                          deptMl: "ദേശീയ ആരോഗ്യ അതോറിറ്റി",
+                          logo: "/images/popular-schemes/pm_jay.png",
+                          bgClass: "bg-purple-50/70 dark:bg-slate-800 border-purple-100 dark:border-slate-700",
+                          targetScheme: "Ayushman Bharat - PM-JAY Health Protection",
+                        },
+                        {
+                          titleEn: "PM Vishwakarma Scheme",
+                          titleMl: "പി.എം. വിശ്വകർമ്മ പദ്ധതി",
+                          deptEn: "Ministry of MSME, Govt of India",
+                          deptMl: "എം.എസ്.എം.ഇ മന്ത്രാലയം",
+                          logo: "/images/popular-schemes/pm_vishwakarma.png",
+                          bgClass: "bg-amber-50/70 dark:bg-slate-800 border-amber-100 dark:border-slate-700",
+                          targetScheme: "PM Vishwakarma Yojana",
+                        },
+                        {
+                          titleEn: "PM Awas Yojana (PMAY)",
+                          titleMl: "പി.എം. ആവാസ് യോജന",
+                          deptEn: "Ministry of Housing & Urban Affairs",
+                          deptMl: "ഭവന നഗരകാര്യ മന്ത്രാലയം",
+                          logo: "/images/popular-schemes/pm_awas.png",
+                          bgClass: "bg-blue-50/70 dark:bg-slate-800 border-blue-100 dark:border-slate-700",
+                          targetScheme: "PM Awas Yojana (PMAY)",
+                        },
+                        {
+                          titleEn: "PM Surya Ghar: Muft Bijli Yojana",
+                          titleMl: "പി.എം. സൂര്യഘർ സൗജന്യ വൈദ്യുതി യോജന",
+                          deptEn: "Ministry of New & Renewable Energy",
+                          deptMl: "പുതിയ പുനരുപയോഗ ഊർജ്ജ മന്ത്രാലയം",
+                          logo: "/images/popular-schemes/pm_surya_ghar.png",
+                          bgClass: "bg-emerald-50/70 dark:bg-slate-800 border-emerald-100 dark:border-slate-700",
+                          targetScheme: "PM Surya Ghar: Muft Bijli Yojana",
+                        },
+                      ]
+                        .filter((item) => {
+                          if (!schemeOverviewSearchQuery.trim()) return true;
+                          const q = schemeOverviewSearchQuery.toLowerCase();
+                          return (
+                            item.titleEn.toLowerCase().includes(q) ||
+                            item.titleMl.toLowerCase().includes(q) ||
+                            item.deptEn.toLowerCase().includes(q) ||
+                            item.deptMl.toLowerCase().includes(q)
+                          );
+                        })
+                        .map((item) => (
+                          <div
+                            key={item.titleEn}
+                            className="py-2 px-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs hover:shadow-xs transition-all flex items-center gap-2.5"
                           >
-                            {lang === "ml" ? "പി.എം. കിസാൻ സമ്മാൻ നിധി" : "PM Kisan Samman Nidhi"}
-                          </button>
-                          <p className="text-[10.5px] text-slate-500 dark:text-slate-400 mt-0.5 font-medium truncate">
-                            {lang === "ml" ? "കാർഷിക കർഷകക്ഷേമ മന്ത്രാലയം" : "Ministry of Agriculture & Farmers Welfare"}
-                          </p>
-                        </div>
-                        <ChevronRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                      </div>
-
-                      {/* Card 2: Ayushman Bharat */}
-                      <div className="py-2 px-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs hover:shadow-xs transition-all flex items-center gap-2.5">
-                        <div className="h-9.5 w-9.5 rounded-xl bg-purple-50/70 dark:bg-slate-800 border border-purple-100 dark:border-slate-700 flex items-center justify-center shrink-0 p-0.5 shadow-2xs overflow-hidden">
-                          <img
-                            src="/images/popular-schemes/pm_jay.png"
-                            alt="Ayushman Bharat"
-                            className="h-full w-full object-contain"
-                          />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <button
-                            type="button"
-                            onClick={() => openMobileSchemeDetailsView("Ayushman Bharat - PM-JAY Health Protection")}
-                            className="text-left font-extrabold text-xs sm:text-[13px] text-[#0a0f1d] dark:text-white leading-snug hover:text-orange-600 dark:hover:text-orange-400 cursor-pointer transition-colors block w-full truncate"
-                          >
-                            {lang === "ml" ? "ആയുഷ്മാൻ ഭാരത് - പി.എം-ജെ.എ.വൈ" : "Ayushman Bharat - PM-JAY"}
-                          </button>
-                          <p className="text-[10.5px] text-slate-500 dark:text-slate-400 mt-0.5 font-medium truncate">
-                            {lang === "ml" ? "ദേശീയ ആരോഗ്യ അതോറിറ്റി" : "National Health Authority, Govt of India"}
-                          </p>
-                        </div>
-                        <ChevronRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                      </div>
-
-                      {/* Card 3: PM Vishwakarma */}
-                      <div className="py-2 px-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs hover:shadow-xs transition-all flex items-center gap-2.5">
-                        <div className="h-9.5 w-9.5 rounded-xl bg-amber-50/70 dark:bg-slate-800 border border-amber-100 dark:border-slate-700 flex items-center justify-center shrink-0 p-0.5 shadow-2xs overflow-hidden">
-                          <img
-                            src="/images/popular-schemes/pm_vishwakarma.png"
-                            alt="PM Vishwakarma"
-                            className="h-full w-full object-contain"
-                          />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <button
-                            type="button"
-                            onClick={() => openMobileSchemeDetailsView("PM Vishwakarma Yojana")}
-                            className="text-left font-extrabold text-xs sm:text-[13px] text-[#0a0f1d] dark:text-white leading-snug hover:text-orange-600 dark:hover:text-orange-400 cursor-pointer transition-colors block w-full truncate"
-                          >
-                            {lang === "ml" ? "പി.എം. വിശ്വകർമ്മ പദ്ധതി" : "PM Vishwakarma Scheme"}
-                          </button>
-                          <p className="text-[10.5px] text-slate-500 dark:text-slate-400 mt-0.5 font-medium truncate">
-                            {lang === "ml" ? "എം.എസ്.എം.ഇ മന്ത്രാലയം" : "Ministry of MSME, Govt of India"}
-                          </p>
-                        </div>
-                        <ChevronRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                      </div>
-
-                      {/* Card 4: PM Awas Yojana */}
-                      <div className="py-2 px-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs hover:shadow-xs transition-all flex items-center gap-2.5">
-                        <div className="h-9.5 w-9.5 rounded-xl bg-blue-50/70 dark:bg-slate-800 border border-blue-100 dark:border-slate-700 flex items-center justify-center shrink-0 p-0.5 shadow-2xs overflow-hidden">
-                          <img
-                            src="/images/popular-schemes/pm_awas.png"
-                            alt="PM Awas Yojana"
-                            className="h-full w-full object-contain"
-                          />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <button
-                            type="button"
-                            onClick={() => openMobileSchemeDetailsView("PM Awas Yojana (PMAY)")}
-                            className="text-left font-extrabold text-xs sm:text-[13px] text-[#0a0f1d] dark:text-white leading-snug hover:text-orange-600 dark:hover:text-orange-400 cursor-pointer transition-colors block w-full truncate"
-                          >
-                            {lang === "ml" ? "പി.എം. ആവാസ് യോജന" : "PM Awas Yojana (PMAY)"}
-                          </button>
-                          <p className="text-[10.5px] text-slate-500 dark:text-slate-400 mt-0.5 font-medium truncate">
-                            {lang === "ml" ? "ഭവന നഗരകാര്യ മന്ത്രാലയം" : "Ministry of Housing & Urban Affairs"}
-                          </p>
-                        </div>
-                        <ChevronRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                      </div>
-
-                      {/* Card 5: PM Surya Ghar */}
-                      <div className="py-2 px-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs hover:shadow-xs transition-all flex items-center gap-2.5">
-                        <div className="h-9.5 w-9.5 rounded-xl bg-emerald-50/70 dark:bg-slate-800 border border-emerald-100 dark:border-slate-700 flex items-center justify-center shrink-0 p-0.5 shadow-2xs overflow-hidden">
-                          <img
-                            src="/images/popular-schemes/pm_surya_ghar.png"
-                            alt="PM Surya Ghar"
-                            className="h-full w-full object-contain"
-                          />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <button
-                            type="button"
-                            onClick={() => openMobileSchemeDetailsView("PM Surya Ghar: Muft Bijli Yojana")}
-                            className="text-left font-extrabold text-xs sm:text-[13px] text-[#0a0f1d] dark:text-white leading-snug hover:text-orange-600 dark:hover:text-orange-400 cursor-pointer transition-colors block w-full truncate"
-                          >
-                            {lang === "ml" ? "പി.എം. സൂര്യഘർ സൗജന്യ വൈദ്യുതി യോജന" : "PM Surya Ghar: Muft Bijli Yojana"}
-                          </button>
-                          <p className="text-[10.5px] text-slate-500 dark:text-slate-400 mt-0.5 font-medium truncate">
-                            {lang === "ml" ? "പുതിയ പുനരുപയോഗ ഊർജ്ജ മന്ത്രാലയം" : "Ministry of New & Renewable Energy"}
-                          </p>
-                        </div>
-                        <ChevronRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                      </div>
+                            <div className={`h-9.5 w-9.5 rounded-xl border flex items-center justify-center shrink-0 p-0.5 shadow-2xs overflow-hidden ${item.bgClass}`}>
+                              <img
+                                src={item.logo}
+                                alt={item.titleEn}
+                                className="h-full w-full object-contain"
+                              />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <button
+                                type="button"
+                                onClick={() => openMobileSchemeDetailsView(item.targetScheme)}
+                                className="text-left font-extrabold text-xs sm:text-[13px] text-[#0a0f1d] dark:text-white leading-snug hover:text-orange-600 dark:hover:text-orange-400 cursor-pointer transition-colors block w-full truncate"
+                              >
+                                {lang === "ml" ? item.titleMl : item.titleEn}
+                              </button>
+                              <p className="text-[10.5px] text-slate-500 dark:text-slate-400 mt-0.5 font-medium truncate">
+                                {lang === "ml" ? item.deptMl : item.deptEn}
+                              </p>
+                            </div>
+                            <ChevronRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                          </div>
+                        ))}
                     </div>
                   </div>
                 )}
@@ -19688,6 +19750,11 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
               ) : effectiveApplicationView === "scheme_wise" ? (
                 <MobileReportsPage
                   applicationFilterInPhone
+                  onOpenApplicationFilter={() => openAppliedApplicationFilter("status")}
+                  applicationSchemeSort={applicationSchemeSort}
+                  applicationWorkView={partyWorkerTab}
+                  isFilterActive={applicationTabActiveFilterCount > 0}
+                  filterCount={applicationTabActiveFilterCount}
                   applicationView={effectiveApplicationView}
                   onApplicationViewChange={handleApplicationViewChange}
                   initialHomeLocation={homeLocationLevel === "region" && homeSelectedRegion !== "all" ? { level: "region", region: masterLocationIdToReport("region", homeSelectedRegion) || "" } : homeLocationLevel === "org_district" && homeSelectedOrgDistrict !== "all" ? { level: "org_district", district: masterLocationIdToReport("org_district", homeSelectedOrgDistrict) || "" } : homeLocationLevel === "mandalam" && homeSelectedMandalam !== "all" ? { level: "mandalam", mandalam: (constituencies.find((item) => item.id === homeSelectedMandalam)?.en || "").trim().toLowerCase() } : null}
@@ -19695,7 +19762,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                   onBack={() => setActiveTab("overview")}
                   userRole={userRole}
                   initialSelectedSchemeId={selectedSchemeForReportsId}
-                  applications={[...savedApplicationRecords, ...mobileApplicationAllPreviewRecords].filter(
+                  applications={applicationTabActiveFilterCount > 0 ? filteredMobileApplicationRecords : [...savedApplicationRecords, ...mobileApplicationAllPreviewRecords].filter(
                     (app) => !deletedApplicationRefs.includes(app.ref)
                   )}
                   onSelectApplication={(application) => {
@@ -19767,7 +19834,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                     <div className="flex items-center gap-1.5 min-w-0">
                       <button
                         type="button"
-                        onClick={() => setShowFilterMenu(!showFilterMenu)}
+                        onClick={() => { setApplicationFilterSection("view"); setApplicationFollowUpSelected(!appSelectedFollowUpFilters.includes("all") && appSelectedFollowUpFilters.length > 0); setDraftApplicationListSort((["name", "applicant", "recent"].includes(applicationListSort.split("_")[0]) ? applicationListSort : "recent_desc")); setShowFilterMenu(true); }}
                         className="font-display text-[11px] sm:text-[13px] font-extrabold text-[#ff5500] tracking-tight leading-none text-left cursor-pointer whitespace-nowrap shrink-0"
                         title={lang === "ml" ? "ഫിൽട്ടർ കാണിക്കുക" : "Show Filter Popup"}
                       >
@@ -19825,19 +19892,18 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                       </button>
                     )}
 
-                    <button type="button" title={lang === "ml" ? "ക്രമീകരിക്കുക" : "Sort applications"} onClick={() => { setDraftApplicationListSort(applicationListSort === "default" ? "total_desc" : applicationListSort); setApplicationListSortOpen(true); }} className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-[#ff5500] dark:border-slate-800 dark:bg-slate-900"><ArrowUpDown className="h-3.5 w-3.5" /></button>
                     {/* Filter Icon Button */}
                     <button
                       type="button"
-                      onClick={() => setShowFilterMenu(!showFilterMenu)}
+                      onClick={() => { setApplicationFilterSection("status"); setApplicationFollowUpSelected(!appSelectedFollowUpFilters.includes("all") && appSelectedFollowUpFilters.length > 0); setDraftApplicationListSort((["name", "applicant", "recent"].includes(applicationListSort.split("_")[0]) ? applicationListSort : "recent_desc")); setShowFilterMenu(true); }}
                       className={`relative flex h-6 w-6 items-center justify-center rounded-full border transition-all shadow-2xs cursor-pointer shrink-0 ${
                         showFilterMenu || applicationTabActiveFilterCount > 0
                           ? "border-orange-500 bg-orange-500 text-white ring-2 ring-orange-500/30 shadow-xs"
                           : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-[#0a0f1d] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                       }`}
-                      title="Toggle Filters"
+                      title="Filter & Sort Applications"
                     >
-                      <Filter className={`h-3 w-3 stroke-[2.2] shrink-0 ${showFilterMenu || applicationTabActiveFilterCount > 0 ? "text-white" : "text-[#ff5500]"}`} />
+                      <SlidersHorizontal className={`h-3 w-3 stroke-[2.2] shrink-0 ${showFilterMenu || applicationTabActiveFilterCount > 0 ? "text-white" : "text-[#ff5500]"}`} />
                       {applicationTabActiveFilterCount > 0 && (
                         <span className="absolute -top-1 -right-1 flex h-3 min-w-3 items-center justify-center rounded-full bg-red-600 px-0.5 text-[7px] font-black leading-none text-white ring-1 ring-white dark:ring-slate-900">
                           {applicationTabActiveFilterCount}
@@ -19848,13 +19914,11 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                 </div>
 
 
-                {applicationListSortOpen && <div className="absolute inset-0 z-[120] flex items-end bg-slate-950/60" onClick={() => setApplicationListSortOpen(false)}><div role="dialog" aria-modal="true" aria-label="Sort applications" onClick={event => event.stopPropagation()} className="flex max-h-[85%] w-full flex-col overflow-hidden rounded-t-[24px] border-t border-slate-200 bg-white p-4 shadow-2xl dark:border-slate-800 dark:bg-slate-900"><div className="mx-auto mb-3 h-1 w-10 shrink-0 rounded-full bg-slate-300 dark:bg-slate-700" /><div className="mb-2 flex items-center justify-between border-b border-slate-100 pb-2 dark:border-slate-800"><h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900 dark:text-white"><ArrowUpDown className="h-4 w-4 text-[#ff5500]" />{lang === "ml" ? "ക്രമീകരിക്കുക" : "Sort By"}</h2><button type="button" aria-label="Close" onClick={() => setApplicationListSortOpen(false)} className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300"><X className="h-4 w-4" /></button></div><div className="min-h-0 overflow-y-auto"><p className="px-3 pb-1 pt-2 text-[10px] font-bold text-slate-500">{lang === "ml" ? "ക്രമീകരിക്കുക" : "Sort By"}</p><div role="radiogroup" aria-label="Sort By">{[{ id: "total", en: "Applications", ml: "അപേക്ഷകൾ" }, { id: "beneficiary", en: "Beneficiaries", ml: "ഗുണഭോക്താക്കൾ" }, { id: "pending", en: "Pending", ml: "തീർപ്പാക്കാത്തവ" }, { id: "review", en: "In Review", ml: "പരിശോധനയിൽ" }, { id: "rejected", en: "Rejected", ml: "നിരസിച്ചത്" }, { id: "name", en: "Scheme Name", ml: "പദ്ധതിയുടെ പേര്" }, { id: "applicant", en: "Applicant Name", ml: "അപേക്ഷകന്റെ പേര്" }, { id: "recent", en: "Recently Added", ml: "അടുത്തിടെ ചേർത്തത്" }].map(option => { const selected = draftApplicationListSort.startsWith(option.id + "_"); return <button key={option.id} type="button" role="radio" aria-checked={selected} onClick={() => setDraftApplicationListSort(option.id + ((option.id === "name" || option.id === "applicant") ? "_asc" : "_desc"))} className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold ${selected ? "bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300" : "text-slate-700 dark:text-slate-200"}`}><span>{lang === "ml" ? option.ml : option.en}</span><span className={`flex h-4 w-4 items-center justify-center rounded-full border ${selected ? "border-orange-500 bg-orange-500 text-white" : "border-slate-300 dark:border-slate-600"}`}>{selected && <Check className="h-3 w-3" />}</span></button>; })}</div><p className="px-3 pb-1 pt-3 text-[10px] font-bold text-slate-500">{lang === "ml" ? "ക്രമം" : "Sort Order"}</p><div role="radiogroup" aria-label="Sort Order" className="mx-3 flex rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-800/70">{((draftApplicationListSort.startsWith("name_") || draftApplicationListSort.startsWith("applicant_")) ? [{ id: "asc", label: "A to Z" }, { id: "desc", label: "Z to A" }] : draftApplicationListSort.startsWith("recent_") ? [{ id: "desc", label: "Newest First" }, { id: "asc", label: "Oldest First" }] : [{ id: "desc", label: "High to Low" }, { id: "asc", label: "Low to High" }]).map(option => { const [metric, direction] = draftApplicationListSort.split("_"); return <button type="button" role="radio" aria-checked={direction === option.id} key={option.id} onClick={() => setDraftApplicationListSort(metric + "_" + option.id)} className={`flex-1 rounded-lg px-2 py-2 text-xs font-semibold ${direction === option.id ? "bg-white text-orange-700 shadow-sm dark:bg-slate-700 dark:text-orange-300" : "text-slate-500 dark:text-slate-400"}`}>{option.id === "desc" ? "↓" : "↑"} {option.label}</button>; })}</div><p className="px-3 pt-2 text-[10px] text-slate-500 dark:text-slate-400">{lang === "ml" ? "പദ്ധതികൾ തിരഞ്ഞെടുത്ത ക്രമത്തിൽ കാണിക്കും." : (draftApplicationListSort.startsWith("applicant_") ? "Applications are sorted by applicant name." : draftApplicationListSort.startsWith("recent_") ? "Applications are sorted by application date." : "Applications are grouped and sorted by scheme.")}</p></div><button type="button" onClick={() => { setApplicationListSort(draftApplicationListSort); setApplicationListSortOpen(false); }} className="mt-3 shrink-0 rounded-lg bg-[#ff5500] py-2.5 text-xs font-extrabold text-white">{lang === "ml" ? "പ്രയോഗിക്കുക" : "Apply"}</button></div></div>}
                 {/* Applied Filters Bar (Row 1 Active Filter Chips & View) */}
-                {(applicationTabActiveFilterCount > 0 || applicationListSort !== "default") && (
+                {(applicationTabActiveFilterCount > 0 || applicationListSort !== "recent_desc") && (
                   <div className="-mx-3 !mt-0 flex min-w-0 items-center border-b border-slate-200/70 bg-[#FAF7F2]/90 dark:border-slate-800 dark:bg-slate-900/80 shrink-0">
                     {/* Row 1: Active Filter Chips & View */}
                     <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto px-2.5 py-1.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden whitespace-nowrap">
-                      {applicationListSort !== "default" && <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"><button type="button" aria-label="Reverse sort order" onClick={() => setApplicationListSort(current => { const [metric, direction] = current.split("_"); return `${metric}_${direction === "asc" ? "desc" : "asc"}`; })}>{(() => { const [metric, direction] = applicationListSort.split("_"); const labels: Record<string, string> = { total: "Applications", beneficiary: "Beneficiaries", pending: "Pending", review: "In Review", rejected: "Rejected", name: "Scheme Name", applicant: "Applicant Name", recent: "Recently Added" }; const order = metric === "name" || metric === "applicant" ? (direction === "asc" ? "A to Z" : "Z to A") : metric === "recent" ? (direction === "desc" ? "Newest First" : "Oldest First") : (direction === "desc" ? "High to Low" : "Low to High"); return `${labels[metric]} · ${order}`; })()}</button><button type="button" aria-label="Clear sort" onClick={() => setApplicationListSort("default")}><X className="h-3 w-3" /></button></span>}
                       {/* Location Filters Chips: Show ONLY the single location name selected on the basis of Location Level */}
                       {(() => {
                         const resetAllLocations = () => {
@@ -19891,9 +19955,9 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                               };
                               const label = wardMap[wId]?.[lang] || wId;
                               return (
-                                <span
+                                <span role="button" tabIndex={0} onClick={(event) => { if (!(event.target as HTMLElement).closest("button")) openAppliedApplicationFilter("location"); }} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); openAppliedApplicationFilter("location"); } }}
                                   key={wId}
-                                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-orange-50 dark:bg-orange-950/40 border border-orange-200/90 dark:border-orange-800/60 text-orange-800 dark:text-orange-300 font-semibold shrink-0 shadow-2xs text-[10.5px]"
+                                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-orange-50 dark:bg-orange-950/40 border border-orange-200/90 dark:border-orange-800/60 text-orange-800 dark:text-orange-300 font-semibold shrink-0 shadow-2xs text-[10.5px] capitalize cursor-pointer"
                                 >
                                   <MapPin className="h-2.5 w-2.5 text-orange-500 shrink-0" />
                                   <span>{label}</span>
@@ -19911,7 +19975,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                             });
                           }
                           return (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-orange-50 dark:bg-orange-950/40 border border-orange-200/90 dark:border-orange-800/60 text-orange-800 dark:text-orange-300 font-semibold shrink-0 shadow-2xs text-[10.5px]">
+                            <span role="button" tabIndex={0} onClick={(event) => { if (!(event.target as HTMLElement).closest("button")) openAppliedApplicationFilter("location"); }} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); openAppliedApplicationFilter("location"); } }} className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-orange-50 dark:bg-orange-950/40 border border-orange-200/90 dark:border-orange-800/60 text-orange-800 dark:text-orange-300 font-semibold shrink-0 shadow-2xs text-[10.5px] capitalize cursor-pointer">
                               <MapPin className="h-2.5 w-2.5 text-orange-500 shrink-0" />
                               <span>
                                 {appSelectedWard === "ward_1"
@@ -19942,7 +20006,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                           };
                           const label = areaLabels[appSelectedArea]?.[lang] || appSelectedArea;
                           return (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-orange-50 dark:bg-orange-950/40 border border-orange-200/90 dark:border-orange-800/60 text-orange-800 dark:text-orange-300 font-semibold shrink-0 shadow-2xs text-[10.5px]">
+                            <span role="button" tabIndex={0} onClick={(event) => { if (!(event.target as HTMLElement).closest("button")) openAppliedApplicationFilter("location"); }} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); openAppliedApplicationFilter("location"); } }} className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-orange-50 dark:bg-orange-950/40 border border-orange-200/90 dark:border-orange-800/60 text-orange-800 dark:text-orange-300 font-semibold shrink-0 shadow-2xs text-[10.5px] capitalize cursor-pointer">
                               <MapPin className="h-2.5 w-2.5 text-orange-500 shrink-0" />
                               <span>{label}</span>
                               <button
@@ -19962,7 +20026,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                         if ((level === "mandalam" || (!level && isMandalamSelected)) && isMandalamSelected) {
                           const label = constituencies.find((c) => c.id === appSelectedMandalam)?.[lang] || appSelectedMandalam;
                           return (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-orange-50 dark:bg-orange-950/40 border border-orange-200/90 dark:border-orange-800/60 text-orange-800 dark:text-orange-300 font-semibold shrink-0 shadow-2xs text-[10.5px]">
+                            <span role="button" tabIndex={0} onClick={(event) => { if (!(event.target as HTMLElement).closest("button")) openAppliedApplicationFilter("location"); }} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); openAppliedApplicationFilter("location"); } }} className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-orange-50 dark:bg-orange-950/40 border border-orange-200/90 dark:border-orange-800/60 text-orange-800 dark:text-orange-300 font-semibold shrink-0 shadow-2xs text-[10.5px] capitalize cursor-pointer">
                               <MapPin className="h-2.5 w-2.5 text-orange-500 shrink-0" />
                               <span>{label}</span>
                               <button
@@ -19982,7 +20046,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                         if ((level === "org_district" || (!level && isOrgDistrictSelected)) && isOrgDistrictSelected) {
                           const label = organisationalDistricts.find((od) => od.id === appSelectedOrgDistrict)?.[lang] || appSelectedOrgDistrict;
                           return (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-orange-50 dark:bg-orange-950/40 border border-orange-200/90 dark:border-orange-800/60 text-orange-800 dark:text-orange-300 font-semibold shrink-0 shadow-2xs text-[10.5px]">
+                            <span role="button" tabIndex={0} onClick={(event) => { if (!(event.target as HTMLElement).closest("button")) openAppliedApplicationFilter("location"); }} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); openAppliedApplicationFilter("location"); } }} className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-orange-50 dark:bg-orange-950/40 border border-orange-200/90 dark:border-orange-800/60 text-orange-800 dark:text-orange-300 font-semibold shrink-0 shadow-2xs text-[10.5px] capitalize cursor-pointer">
                               <MapPin className="h-2.5 w-2.5 text-orange-500 shrink-0" />
                               <span>{label}</span>
                               <button
@@ -20007,7 +20071,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                           };
                           const label = regionLabels[appSelectedRegion]?.[lang] || appSelectedRegion;
                           return (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-orange-50 dark:bg-orange-950/40 border border-orange-200/90 dark:border-orange-800/60 text-orange-800 dark:text-orange-300 font-semibold shrink-0 shadow-2xs text-[10.5px]">
+                            <span role="button" tabIndex={0} onClick={(event) => { if (!(event.target as HTMLElement).closest("button")) openAppliedApplicationFilter("location"); }} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); openAppliedApplicationFilter("location"); } }} className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-orange-50 dark:bg-orange-950/40 border border-orange-200/90 dark:border-orange-800/60 text-orange-800 dark:text-orange-300 font-semibold shrink-0 shadow-2xs text-[10.5px] capitalize cursor-pointer">
                               <MapPin className="h-2.5 w-2.5 text-orange-500 shrink-0" />
                               <span>{label}</span>
                               <button
@@ -20026,10 +20090,10 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                         return null;
                       })()}
 
-                      {partyWorkerTab === "team" && appFilterDesignation !== "all" && <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[10.5px] font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"><span>{(DESIGNATION_OPTIONS_BY_LEVEL[appLocationLevel] || DESIGNATION_OPTIONS_BY_LEVEL.state).find(item => item.id === appFilterDesignation)?.[lang] || appFilterDesignation}</span><button type="button" aria-label="Remove designation" onClick={() => setAppFilterDesignation("all")}><X className="h-3 w-3" /></button></span>}
+                      {partyWorkerTab === "team" && appFilterDesignation !== "all" && <span role="button" tabIndex={0} onClick={(event) => { if (!(event.target as HTMLElement).closest("button")) openAppliedApplicationFilter("view"); }} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); openAppliedApplicationFilter("view"); } }} className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[10.5px] font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 capitalize cursor-pointer"><span>{(DESIGNATION_OPTIONS_BY_LEVEL[appLocationLevel] || DESIGNATION_OPTIONS_BY_LEVEL.state).find(item => item.id === appFilterDesignation)?.[lang] || appFilterDesignation}</span><button type="button" aria-label="Remove designation" onClick={() => setAppFilterDesignation("all")}><X className="h-3 w-3" /></button></span>}
                       {/* Assigned Worker Filter (Team View only) */}
                       {partyWorkerTab === "team" && appFilterAssignedWorker !== "all" && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-semibold shrink-0 shadow-2xs text-[10.5px]">
+                        <span role="button" tabIndex={0} onClick={(event) => { if (!(event.target as HTMLElement).closest("button")) openAppliedApplicationFilter("view"); }} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); openAppliedApplicationFilter("view"); } }} className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-semibold shrink-0 shadow-2xs text-[10.5px] capitalize cursor-pointer">
                           <Users className="h-2.5 w-2.5 text-slate-500 shrink-0" />
                           <span>
                             {appFilterAssignedWorker === "unassigned"
@@ -20058,6 +20122,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                           const statusMap: Record<string, { en: string; ml: string }> = {
                             application_received: { en: "Application Received", ml: "ലഭിച്ച അപേക്ഷകൾ" },
                             document_verification_completed: { en: "Ready to Apply", ml: "അപേക്ഷിക്കാൻ തയ്യാർ" },
+                            pending: { en: "Pending", ml: "പെൻഡിംഗ്" },
                             applied: { en: "Applied", ml: "അപേക്ഷിച്ചു" },
                             review: { en: "Review", ml: "പരിശോധനയിൽ" },
                             beneficiary: { en: "Beneficiary", ml: "ഗുണഭോക്താവ്" },
@@ -20065,9 +20130,9 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                           };
                           const label = statusMap[sId]?.[lang] || sId;
                           return (
-                            <span
+                            <span role="button" tabIndex={0} onClick={(event) => { if (!(event.target as HTMLElement).closest("button")) openAppliedApplicationFilter("status"); }} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); openAppliedApplicationFilter("status"); } }}
                               key={sId}
-                              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-semibold shrink-0 shadow-2xs text-[10.5px]"
+                              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-semibold shrink-0 shadow-2xs text-[10.5px] capitalize cursor-pointer"
                             >
                               <span>{label}</span>
                               <button
@@ -20087,7 +20152,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                           );
                         })
                       ) : applicationStatusFilter !== "all" ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-semibold shrink-0 shadow-2xs text-[10.5px]">
+                        <span role="button" tabIndex={0} onClick={(event) => { if (!(event.target as HTMLElement).closest("button")) openAppliedApplicationFilter("status"); }} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); openAppliedApplicationFilter("status"); } }} className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-semibold shrink-0 shadow-2xs text-[10.5px] capitalize cursor-pointer">
                           <span>
                             {applicationStatusFilter === "document_verification_completed"
                               ? (lang === "ml" ? "അപേക്ഷിക്കാൻ തയ്യാർ" : "Ready to Apply")
@@ -20119,9 +20184,9 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                           };
                           const label = catMap[cId]?.[lang] || cId;
                           return (
-                            <span
+                            <span role="button" tabIndex={0} onClick={(event) => { if (!(event.target as HTMLElement).closest("button")) openAppliedApplicationFilter("scheme"); }} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); openAppliedApplicationFilter("scheme"); } }}
                               key={cId}
-                              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-semibold shrink-0 shadow-2xs text-[10.5px]"
+                              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-semibold shrink-0 shadow-2xs text-[10.5px] capitalize cursor-pointer"
                             >
                               <span>{label}</span>
                               <button
@@ -20141,7 +20206,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                           );
                         })
                       ) : appSchemeCategoryFilter !== "all" ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-semibold shrink-0 shadow-2xs text-[10.5px]">
+                        <span role="button" tabIndex={0} onClick={(event) => { if (!(event.target as HTMLElement).closest("button")) openAppliedApplicationFilter("scheme"); }} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); openAppliedApplicationFilter("scheme"); } }} className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-semibold shrink-0 shadow-2xs text-[10.5px] capitalize cursor-pointer">
                           <span>
                             {appSchemeCategoryFilter === "agriculture"
                               ? (lang === "ml" ? "കൃഷി" : "Agriculture")
@@ -20169,9 +20234,9 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                           };
                           const label = schemeMap[schId]?.[lang] || schId;
                           return (
-                            <span
+                            <span role="button" tabIndex={0} onClick={(event) => { if (!(event.target as HTMLElement).closest("button")) openAppliedApplicationFilter("scheme"); }} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); openAppliedApplicationFilter("scheme"); } }}
                               key={schId}
-                              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-semibold shrink-0 shadow-2xs text-[10.5px]"
+                              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-semibold shrink-0 shadow-2xs text-[10.5px] capitalize cursor-pointer"
                             >
                               <span>{label}</span>
                               <button
@@ -20191,7 +20256,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                           );
                         })
                       ) : filterScheme !== "all" ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-semibold shrink-0 shadow-2xs text-[10.5px]">
+                        <span role="button" tabIndex={0} onClick={(event) => { if (!(event.target as HTMLElement).closest("button")) openAppliedApplicationFilter("scheme"); }} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); openAppliedApplicationFilter("scheme"); } }} className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-semibold shrink-0 shadow-2xs text-[10.5px] capitalize cursor-pointer">
                           <span>
                             {filterScheme === "pmkisan"
                               ? (lang === "ml" ? "പിഎം കിസാൻ സമ്മാൻ നിധി" : "PM Kisan Samman Nidhi")
@@ -20224,9 +20289,9 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                           };
                           const label = flMap[flId]?.[lang] || flId;
                           return (
-                            <span
+                            <span role="button" tabIndex={0} onClick={(event) => { if (!(event.target as HTMLElement).closest("button")) openAppliedApplicationFilter("status"); }} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); openAppliedApplicationFilter("status"); } }}
                               key={flId}
-                              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-semibold shrink-0 shadow-2xs text-[10.5px]"
+                              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-semibold shrink-0 shadow-2xs text-[10.5px] capitalize cursor-pointer"
                             >
                               <span>{label}</span>
                               <button
@@ -20246,7 +20311,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                           );
                         })
                       ) : appFilterFollowUp !== "all" ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-semibold shrink-0 shadow-2xs text-[10.5px]">
+                        <span role="button" tabIndex={0} onClick={(event) => { if (!(event.target as HTMLElement).closest("button")) openAppliedApplicationFilter("status"); }} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); openAppliedApplicationFilter("status"); } }} className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-semibold shrink-0 shadow-2xs text-[10.5px] capitalize cursor-pointer">
                           <span>
                             {appFilterFollowUp === "overdue"
                               ? (lang === "ml" ? "സമയം കഴിഞ്ഞവ" : "Overdue")
@@ -20276,9 +20341,9 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                         };
                         const label = sortOptionLabels[appSchemeSortBy]?.[lang] || appSchemeSortBy;
                         return (
-                          <span
+                          <span role="button" tabIndex={0} onClick={(event) => { if (!(event.target as HTMLElement).closest("button")) openAppliedApplicationFilter("sort"); }} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); openAppliedApplicationFilter("sort"); } }}
                             key="appSchemeSortBy"
-                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-semibold shrink-0 shadow-2xs text-[10.5px]"
+                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-semibold shrink-0 shadow-2xs text-[10.5px] capitalize cursor-pointer"
                           >
                             <span>{label}</span>
                             <button
@@ -20296,11 +20361,22 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
 
                     </div>
                     <div className="h-4 w-px bg-slate-200/80 dark:bg-slate-700 shrink-0" />
-                    <div className="shrink-0 px-2.5 py-1.5 flex items-center">
+                    <div className="shrink-0 px-2.5 py-1.5 flex items-center gap-2">
+                      {applicationListSort !== "recent_desc" && (
+                        <button
+                          type="button"
+                          aria-label="Open sort options"
+                          title="Open sort options"
+                          onClick={() => openAppliedApplicationFilter("sort")}
+                          className="flex h-5 w-5 items-center justify-center rounded-full border border-orange-300 bg-white text-[#ff5500] hover:bg-orange-50 dark:border-orange-700 dark:bg-white dark:text-orange-600 dark:hover:bg-orange-50"
+                        >
+                          <ArrowUpDown className="h-3 w-3" />
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => {
-                          setApplicationListSort("default");
+                          setApplicationListSort("recent_desc");
                           setApplicationStatusFilter("all");
                           setSelectedAppStatusFilters([]);
                           setAppSchemeCategoryFilter("all");
@@ -26248,137 +26324,167 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                 <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-700 shrink-0" />
 
                 {/* Header */}
-                <div className="px-4 pt-2 pb-2 border-b border-slate-100 dark:border-slate-800 shrink-0">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="text-[#ff5500]">
-                        <SlidersHorizontal className="h-4 w-4 stroke-[2.2]" />
-                      </span>
-                      <h2 className="text-base font-extrabold text-[#0F172A] dark:text-white">
-                        {lang === "ml" ? "ഫിൽട്ടറും ക്രമീകരണവും" : "Filter & Sort"}
-                      </h2>
+                {(() => {
+                  const applicantPendingFilterCount = [
+                    applicantPendingSchemeStatus !== "all",
+                    applicantPendingLocationLevel !== "state",
+                    applicantPendingRegion !== "all",
+                    applicantPendingOrgDistrict !== "all",
+                    applicantPendingMandalam !== "all",
+                    applicantPendingArea !== "all",
+                    applicantPendingWard !== "all",
+                    applicantPendingWorkView === "team" && (draftApplicantDesignation !== "all" || draftApplicantTeamMember !== "all"),
+                    applicantPendingCategory !== "all",
+                    applicantPendingDepartment !== "all",
+                    applicantPendingScheme !== "all",
+                    draftApplicantGroupBy !== "none",
+                  ].filter(Boolean).length;
+
+                  return (
+                    <div className="px-4 pt-2.5 pb-2 border-b border-slate-100 dark:border-slate-800 shrink-0">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-1.5 min-w-0 pr-2">
+                          <span className="text-[#ff5500] shrink-0">
+                            <SlidersHorizontal className="h-4 w-4 stroke-[2.2]" />
+                          </span>
+                          <h2 className="text-sm font-extrabold text-[#0F172A] dark:text-white truncate">
+                            {mobileSubPage === "users"
+                              ? (lang === "ml" ? "ഉപയോക്തൃ ഫിൽട്ടറും ക്രമീകരണവും" : "Filter & Sort User")
+                              : (lang === "ml" ? "അപേക്ഷക ഫിൽട്ടറും ക്രമീകരണവും" : "Filter & Sort Applicant")}
+                          </h2>
+                          {applicantPendingFilterCount > 0 && (
+                            <span className="flex h-5 min-w-5 px-1.5 items-center justify-center rounded-full bg-[#ff5500] text-[11px] font-extrabold text-white shrink-0">
+                              {applicantPendingFilterCount}
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setIsApplicantFilterOpen(false)}
+                          className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 cursor-pointer shrink-0"
+                          title={lang === "ml" ? "അടയ്ക്കുക" : "Close"}
+                        >
+                          <X className="h-4 w-4 stroke-[2.2]" />
+                        </button>
+                      </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setIsApplicantFilterOpen(false)}
-                      className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 cursor-pointer"
-                      title={lang === "ml" ? "അടയ്ക്കുക" : "Close"}
-                    >
-                      <X className="h-4 w-4 stroke-[2.2]" />
-                    </button>
-                  </div>
-                </div>
+                  );
+                })()}
 
                 {/* Main 2-Column Area */}
                 <div className="flex-1 flex min-h-0 overflow-hidden">
                   {/* Left Column: Category Navigation (~33% width) */}
                   <div className="w-[33%] bg-slate-50 dark:bg-slate-800/40 border-r border-slate-200/80 dark:border-slate-800 flex flex-col shrink-0">
-                    {/* Category 1: Status */}
-                    <button
-                      type="button"
-                      onClick={() => setApplicantFilterTab("status")}
-                      className={`w-full text-left px-3 py-3 border-b border-slate-100 dark:border-slate-800 transition-colors cursor-pointer flex items-center gap-1.5 ${
-                        applicantFilterTab === "status"
-                          ? "bg-white dark:bg-slate-900 border-l-4 border-l-[#ff5500] font-bold text-[#ff5500]"
-                          : "text-slate-600 dark:text-slate-400 hover:bg-slate-100/60 dark:hover:bg-slate-800/60 border-l-4 border-l-transparent"
-                      }`}
-                    >
-                      <CheckCircle2 className={`h-3.5 w-3.5 shrink-0 ${applicantFilterTab === "status" ? "text-[#ff5500]" : "text-slate-400"}`} />
-                      <span className="text-xs font-bold">{lang === "ml" ? "നില" : "Status"}</span>
-                    </button>
-
-                    {/* Category 2: View By */}
-                    <button
-                      type="button"
-                      onClick={() => setApplicantFilterTab("view_as")}
-                      className={`w-full text-left px-3 py-3 border-b border-slate-100 dark:border-slate-800 transition-colors cursor-pointer flex items-center gap-1.5 ${
-                        applicantFilterTab === "view_as"
-                          ? "bg-white dark:bg-slate-900 border-l-4 border-l-[#ff5500] font-bold text-[#ff5500]"
-                          : "text-slate-600 dark:text-slate-400 hover:bg-slate-100/60 dark:hover:bg-slate-800/60 border-l-4 border-l-transparent"
-                      }`}
-                    >
-                      <Eye className={`h-3.5 w-3.5 shrink-0 ${applicantFilterTab === "view_as" ? "text-[#ff5500]" : "text-slate-400"}`} />
-                      <span className="text-xs font-bold">{lang === "ml" ? "കാഴ്ച" : "View By"}</span>
-                    </button>
-
-                    {/* Category 3: Location */}
-                    <button
-                      type="button"
-                      onClick={() => setApplicantFilterTab("location")}
-                      className={`w-full text-left px-3 py-3 border-b border-slate-100 dark:border-slate-800 transition-colors cursor-pointer flex items-center gap-1.5 ${
-                        applicantFilterTab === "location"
-                          ? "bg-white dark:bg-slate-900 border-l-4 border-l-[#ff5500] font-bold text-[#ff5500]"
-                          : "text-slate-600 dark:text-slate-400 hover:bg-slate-100/60 dark:hover:bg-slate-800/60 border-l-4 border-l-transparent"
-                      }`}
-                    >
-                      <MapPin className={`h-3.5 w-3.5 shrink-0 ${applicantFilterTab === "location" ? "text-[#ff5500]" : "text-slate-400"}`} />
-                      <span className="text-xs font-bold">{lang === "ml" ? "ലൊക്കേഷൻ" : "Location"}</span>
-                    </button>
-
-                    {/* Category 4: Sort */}
-                    <button
-                      type="button"
-                      onClick={() => setApplicantFilterTab("group_sort")}
-                      className={`w-full text-left px-3 py-3 border-b border-slate-100 dark:border-slate-800 transition-colors cursor-pointer flex items-center gap-1.5 ${
-                        applicantFilterTab === "group_sort"
-                          ? "bg-white dark:bg-slate-900 border-l-4 border-l-[#ff5500] font-bold text-[#ff5500]"
-                          : "text-slate-600 dark:text-slate-400 hover:bg-slate-100/60 dark:hover:bg-slate-800/60 border-l-4 border-l-transparent"
-                      }`}
-                    >
-                      <ArrowUpDown className={`h-3.5 w-3.5 shrink-0 ${applicantFilterTab === "group_sort" ? "text-[#ff5500]" : "text-slate-400"}`} />
-                      <span className="text-xs font-bold">{lang === "ml" ? "ക്രമീകരണം" : "Sort"}</span>
-                    </button>
-
-                    {/* Category 5: Scheme */}
-                    <button
-                      type="button"
-                      onClick={() => setApplicantFilterTab("scheme")}
-                      className={`w-full text-left px-3 py-3 border-b border-slate-100 dark:border-slate-800 transition-colors cursor-pointer flex items-center gap-1.5 ${
-                        applicantFilterTab === "scheme"
-                          ? "bg-white dark:bg-slate-900 border-l-4 border-l-[#ff5500] font-bold text-[#ff5500]"
-                          : "text-slate-600 dark:text-slate-400 hover:bg-slate-100/60 dark:hover:bg-slate-800/60 border-l-4 border-l-transparent"
-                      }`}
-                    >
-                      <FileText className={`h-3.5 w-3.5 shrink-0 ${applicantFilterTab === "scheme" ? "text-[#ff5500]" : "text-slate-400"}`} />
-                      <span className="text-xs font-bold">{lang === "ml" ? "പദ്ധതി" : "Scheme"}</span>
-                    </button>
+                    {(mobileSubPage === "users"
+                      ? [
+                          { id: "status", label: lang === "ml" ? "നില" : "Status", icon: CheckCircle2 },
+                          { id: "location", label: lang === "ml" ? "ലൊക്കേഷൻ" : "Location", icon: MapPin },
+                          { id: "view_as", label: lang === "ml" ? "ഉപയോക്താവ്" : "User", icon: Users },
+                          { id: "scheme", label: lang === "ml" ? "പദ്ധതി" : "Scheme", icon: FileText },
+                          { id: "group_sort", label: lang === "ml" ? "ക്രമീകരണം" : "Sort", icon: ArrowUpDown },
+                        ]
+                      : [
+                          { id: "status", label: lang === "ml" ? "നില" : "Status", icon: CheckCircle2 },
+                          { id: "view_as", label: lang === "ml" ? "കാഴ്ച" : "View By", icon: Eye },
+                          { id: "location", label: lang === "ml" ? "ലൊക്കേഷൻ" : "Location", icon: MapPin },
+                          { id: "group_sort", label: lang === "ml" ? "ക്രമീകരണം" : "Sort", icon: ArrowUpDown },
+                          { id: "scheme", label: lang === "ml" ? "പദ്ധതി" : "Scheme", icon: FileText },
+                        ]
+                    ).map((tab) => {
+                      const IconComponent = tab.icon;
+                      const isActive = applicantFilterTab === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setApplicantFilterTab(tab.id as any)}
+                          className={`w-full text-left px-3 py-3 border-b border-slate-100 dark:border-slate-800 transition-colors cursor-pointer flex items-center gap-1.5 ${
+                            isActive
+                              ? "bg-white dark:bg-slate-900 border-l-4 border-l-[#ff5500] font-bold text-[#ff5500]"
+                              : "text-slate-600 dark:text-slate-400 hover:bg-slate-100/60 dark:hover:bg-slate-800/60 border-l-4 border-l-transparent"
+                          }`}
+                        >
+                          <IconComponent className={`h-3.5 w-3.5 shrink-0 ${isActive ? "text-[#ff5500]" : "text-slate-400"}`} />
+                          <span className="text-xs font-bold">{tab.label}</span>
+                        </button>
+                      );
+                    })}
                   </div>
 
                   {/* Right Column: Configuration Panel (~67% width) */}
                   <div className="w-[67%] flex-1 overflow-y-auto p-3.5 space-y-3.5 min-h-0 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
                     {applicantFilterTab === "status" && (
                       <div className="space-y-1.5">
-                        <h3 className="text-xs font-normal text-slate-800 dark:text-slate-100 opacity-50 px-1 mb-2.5">
-                          {lang === "ml" ? "അപേക്ഷാ നില" : "Application Status"}
+                        <h3 className="text-[10px] font-bold text-slate-700 dark:text-slate-300 opacity-70 px-1 mb-2 uppercase tracking-wider">
+                          {lang === "ml" ? "അപേക്ഷാ നില" : "APPLICATION STATUS"}
                         </h3>
                         <div className="space-y-0.5">
-                          {[
-                            {
-                              id: "all",
-                              label: lang === "ml" ? "എല്ലാ അപേക്ഷകളും" : "All Statuses",
-                              color: "bg-[#1b255a] dark:bg-[#334155]",
-                            },
-                            {
-                              id: "pending",
-                              label: lang === "ml" ? "തീർപ്പുകൽപ്പിക്കാത്തവ" : "Pending",
-                              color: "bg-[#ff5500]",
-                            },
-                            {
-                              id: "review",
-                              label: lang === "ml" ? "പരിശോധനയിൽ" : "In Review",
-                              color: "bg-[#3b82f6]",
-                            },
-                            {
-                              id: "beneficiary",
-                              label: lang === "ml" ? "അംഗീകരിച്ചവ (ഗുണഭോക്താവ്)" : "Beneficiaries",
-                              color: "bg-[#10b981]",
-                            },
-                            {
-                              id: "rejected",
-                              label: lang === "ml" ? "നിരസിച്ചവ" : "Rejected",
-                              color: "bg-[#ef4444]",
-                            },
-                          ].map((opt) => {
+                          {(mobileSubPage === "users"
+                            ? [
+                                {
+                                  id: "all",
+                                  label: lang === "ml" ? "എല്ലാ അപേക്ഷകളും" : "All Statuses",
+                                  color: null,
+                                },
+                                {
+                                  id: "total",
+                                  label: lang === "ml" ? "ആകെ അപേക്ഷകൾ" : "Total Applications",
+                                  color: null,
+                                },
+                                {
+                                  id: "beneficiary",
+                                  label: lang === "ml" ? "അംഗീകരിച്ചവ (ഗുണഭോക്താവ്)" : "Beneficiaries",
+                                  color: "bg-[#10b981]",
+                                },
+                                {
+                                  id: "rejected",
+                                  label: lang === "ml" ? "നിരസിച്ചവ" : "Rejected",
+                                  color: "bg-[#ef4444]",
+                                },
+                                {
+                                  id: "review",
+                                  label: lang === "ml" ? "പരിശോധനയിൽ" : "In Review",
+                                  color: "bg-[#3b82f6]",
+                                },
+                                {
+                                  id: "pending",
+                                  label: lang === "ml" ? "തീർപ്പുകൽപ്പിക്കാത്തവ" : "Pending",
+                                  color: "bg-[#ff5500]",
+                                },
+                              ]
+                            : [
+                                {
+                                  id: "all",
+                                  label: lang === "ml" ? "എല്ലാ അപേക്ഷകളും" : "All Statuses",
+                                  color: null,
+                                },
+                                {
+                                  id: "total",
+                                  label: lang === "ml" ? "ആകെ അപേക്ഷകൾ" : "Total Applications",
+                                  color: null,
+                                },
+                                {
+                                  id: "pending",
+                                  label: lang === "ml" ? "തീർപ്പുകൽപ്പിക്കാത്തവ" : "Pending",
+                                  color: "bg-[#ff5500]",
+                                },
+                                {
+                                  id: "review",
+                                  label: lang === "ml" ? "പരിശോധനയിൽ" : "In Review",
+                                  color: "bg-[#3b82f6]",
+                                },
+                                {
+                                  id: "beneficiary",
+                                  label: lang === "ml" ? "അംഗീകരിച്ചവ (ഗുണഭോക്താവ്)" : "Beneficiaries",
+                                  color: "bg-[#10b981]",
+                                },
+                                {
+                                  id: "rejected",
+                                  label: lang === "ml" ? "നിരസിച്ചവ" : "Rejected",
+                                  color: "bg-[#ef4444]",
+                                },
+                              ]
+                          ).map((opt) => {
                             const isSelected = applicantPendingSchemeStatus === opt.id;
                             return (
                               <button
@@ -26408,12 +26514,14 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                                 className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left transition-all cursor-pointer ${
                                   isSelected
                                     ? "bg-orange-50/80 dark:bg-orange-950/40 text-[#ff5500] font-extrabold"
-                                    : "text-slate-700 dark:text-slate-200 font-medium hover:bg-slate-100/60 dark:hover:bg-slate-800/50"
+                                    : "text-slate-800 dark:text-slate-200 font-semibold hover:bg-slate-100/60 dark:hover:bg-slate-800/50"
                                 }`}
                               >
-                                <span className="flex items-center gap-2.5 min-w-0">
-                                  <span className={`h-2.5 w-2.5 rounded-full shrink-0 ${opt.color}`} />
-                                  <span className="text-[11.5px] leading-snug truncate">{opt.label}</span>
+                                <span className="flex items-center gap-2 min-w-0">
+                                  <span className="text-[11px] leading-snug truncate">{opt.label}</span>
+                                  {opt.color && (
+                                    <span className={`h-2.5 w-2.5 rounded-full shrink-0 ${opt.color}`} />
+                                  )}
                                 </span>
                                 {isSelected ? (
                                   <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#ff5500] text-white">
@@ -26765,48 +26873,60 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
 
                     {applicantFilterTab === "group_sort" && (
                       <div className="space-y-3.5">
-                        {/* Group By Dropdown */}
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                            {lang === "ml" ? "ഗ്രൂപ്പ് ചെയ്യുക" : "Group By"}
-                          </label>
-                          <MobileFilterPicker
-                            label={lang === "ml" ? "ഗ്രൂപ്പ് ചെയ്യുക" : "Group By"}
-                            value={draftApplicantGroupBy}
-                            options={applicantGroupOptions}
-                            onChange={(value) => setDraftApplicantGroupBy(value as typeof applicantGroupBy)}
-                            searchLabel={lang === "ml" ? "തിരയുക..." : "Search..."}
-                          />
-                        </div>
+                        {/* Group By Dropdown - using PickerButton for exact visual consistency with Location and Scheme tabs */}
+                        <PickerButton
+                          label={lang === "ml" ? "ഗ്രൂപ്പ് ചെയ്യുക" : "Group By"}
+                          value={
+                            applicantGroupOptions.find((opt) => opt.value === draftApplicantGroupBy)?.label ||
+                            (lang === "ml" ? "ഗ്രൂപ്പിംഗ് ഇല്ല" : "No Grouping")
+                          }
+                          onClick={() =>
+                            openCustomPicker(
+                              lang === "ml" ? "ഗ്രൂപ്പ് ചെയ്യുക" : "Group By",
+                              applicantGroupOptions.map((opt) => ({ id: opt.value, label: opt.label })),
+                              draftApplicantGroupBy,
+                              (id) => setDraftApplicantGroupBy(id as typeof applicantGroupBy)
+                            )
+                          }
+                        />
 
-                        {/* Sort By Dropdown */}
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                            {lang === "ml" ? "ക്രമീകരിക്കുക" : "Sort By"}
-                          </label>
-                          <MobileFilterPicker
-                            label={lang === "ml" ? "ക്രമീകരിക്കുക" : "Sort By"}
-                            value={draftApplicantListSort.slice(0, draftApplicantListSort.lastIndexOf("_"))}
-                            options={[
-                              { value: "count", label: lang === "ml" ? "അപേക്ഷകൾ" : "Applications" },
-                              { value: "name", label: lang === "ml" ? "അപേക്ഷകന്റെ പേര്" : "Applicant Name" },
-                              { value: "beneficiary", label: lang === "ml" ? "ഗുണഭോക്താക്കൾ" : "Beneficiaries" },
-                              { value: "pending", label: lang === "ml" ? "തീർപ്പാക്കാത്ത അപേക്ഷകൾ" : "Pending Applications" },
-                              { value: "review", label: lang === "ml" ? "പരിശോധനയിൽ" : "In Review" },
-                              { value: "rejected", label: lang === "ml" ? "നിരസിച്ച അപേക്ഷകൾ" : "Rejected Applications" },
-                              { value: "recent", label: lang === "ml" ? "അടുത്തിടെ ചേർത്തത്" : "Recently Added" },
-                            ]}
-                            onChange={(value) => setDraftApplicantListSort(value + (value === "name" ? "_asc" : "_asc"))}
-                            searchLabel={lang === "ml" ? "തിരയുക..." : "Search..."}
-                          />
-                        </div>
+                        {/* Sort By Dropdown - using PickerButton for exact visual consistency with Location and Scheme tabs */}
+                        {(() => {
+                          const sortOptions = [
+                            { id: "count", label: lang === "ml" ? "അപേക്ഷകൾ" : "Applications" },
+                            { id: "name", label: lang === "ml" ? "അപേക്ഷകന്റെ പേര്" : "Applicant Name" },
+                            { id: "beneficiary", label: lang === "ml" ? "ഗുണഭോക്താക്കൾ" : "Beneficiaries" },
+                            { id: "pending", label: lang === "ml" ? "തീർപ്പാക്കാത്ത അപേക്ഷകൾ" : "Pending Applications" },
+                            { id: "review", label: lang === "ml" ? "പരിശോധനയിൽ" : "In Review" },
+                            { id: "rejected", label: lang === "ml" ? "നിരസിച്ച അപേക്ഷകൾ" : "Rejected Applications" },
+                            { id: "recent", label: lang === "ml" ? "അടുത്തിടെ ചേർത്തത്" : "Recently Added" },
+                          ];
+                          const currentMetric = draftApplicantListSort.slice(0, draftApplicantListSort.lastIndexOf("_")) || "count";
+                          const currentSortObj = sortOptions.find((o) => o.id === currentMetric);
+                          const currentDirection = draftApplicantListSort.endsWith("_desc") ? "desc" : "asc";
 
-                        {/* Sort Order Radio Options */}
+                          return (
+                            <PickerButton
+                              label={lang === "ml" ? "ക്രമീകരിക്കുക" : "Sort By"}
+                              value={currentSortObj ? currentSortObj.label : (lang === "ml" ? "അപേക്ഷകൾ" : "Applications")}
+                              onClick={() =>
+                                openCustomPicker(
+                                  lang === "ml" ? "ക്രമീകരിക്കുക" : "Sort By",
+                                  sortOptions,
+                                  currentMetric,
+                                  (id) => setDraftApplicantListSort(`${id}_${currentDirection}`)
+                                )
+                              }
+                            />
+                          );
+                        })()}
+
+                        {/* Sort Order Radio Options - Clean normal radio list selection (No rounded border box or heavy background) */}
                         <div>
-                          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
+                          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1 px-0.5">
                             {lang === "ml" ? "ക്രമം" : "Sort Order"}
                           </label>
-                          <div role="radiogroup" className="flex flex-col gap-2">
+                          <div role="radiogroup" className="space-y-0.5 w-full">
                             {(() => {
                               const isName = draftApplicantListSort.startsWith("name_");
                               const isRecent = draftApplicantListSort.startsWith("recent_");
@@ -26837,19 +26957,29 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                                     role="radio"
                                     aria-checked={selected}
                                     onClick={() => setDraftApplicantListSort(metric + "_" + option.value)}
-                                    className={`flex items-center gap-2 cursor-pointer text-left py-1.5 px-2.5 rounded-lg border transition-all ${
+                                    className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left transition-colors cursor-pointer ${
                                       selected
-                                        ? "border-[#ff5500] bg-orange-50/70 dark:bg-orange-950/40 text-[#ff5500] dark:text-orange-400 font-bold"
-                                        : "border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                                        ? "bg-orange-50/80 dark:bg-orange-950/40 text-[#ff5500] dark:text-orange-400 font-extrabold"
+                                        : "text-slate-700 dark:text-slate-200 font-medium hover:bg-slate-100/60 dark:hover:bg-slate-800/50"
                                     }`}
                                   >
-                                    <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-all ${
-                                      selected ? "border-[#ff5500] bg-[#ff5500] text-white" : "border-slate-300 dark:border-slate-600"
-                                    }`}>
-                                      {selected && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
+                                    <span className="flex items-center gap-2 min-w-0">
+                                      <Icon
+                                        className={`h-3.5 w-3.5 shrink-0 ${
+                                          selected
+                                            ? "text-[#ff5500] dark:text-orange-400 stroke-[2.5]"
+                                            : "text-slate-400 dark:text-slate-500"
+                                        }`}
+                                      />
+                                      <span className="text-xs truncate">{option.label}</span>
                                     </span>
-                                    <Icon className={`h-3.5 w-3.5 shrink-0 ${selected ? "text-[#ff5500] dark:text-orange-400" : "text-slate-400"}`} />
-                                    <span className="text-xs">{option.label}</span>
+                                    {selected ? (
+                                      <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-[#ff5500] bg-[#ff5500]">
+                                        <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                                      </span>
+                                    ) : (
+                                      <span className="h-4 w-4 shrink-0 rounded-full border border-slate-300 dark:border-slate-600" />
+                                    )}
                                   </button>
                                 );
                               });
@@ -26953,9 +27083,14 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                       setApplicantSortApplied(willHaveFilter || finalSort !== "count_asc");
                       setIsApplicantFilterOpen(false);
                     }}
-                    className="flex-1 flex items-center justify-center rounded-lg bg-[#ff5500] hover:bg-orange-600 text-white font-extrabold text-xs py-2.5 px-6 shadow-md cursor-pointer transition-all min-w-[140px]"
+                    className="flex-1 flex items-center justify-center gap-1.5 rounded-lg bg-[#ff5500] hover:bg-orange-600 text-white font-extrabold text-xs py-2.5 px-6 shadow-md cursor-pointer transition-all min-w-[140px]"
                   >
-                    <span>{lang === "ml" ? "ഫിൽട്ടർ പ്രയോഗിക്കുക" : "Apply Filter"}</span>
+                    <Check className="h-4 w-4 stroke-[2.8] shrink-0" />
+                    <span>
+                      {mobileSubPage === "users"
+                        ? (lang === "ml" ? "അപ്ലൈ ചെയ്യുക" : "Apply")
+                        : (lang === "ml" ? "ഫിൽട്ടർ പ്രയോഗിക്കുക" : "Apply Filter")}
+                    </span>
                   </button>
                 </div>
               </div>
@@ -27006,22 +27141,20 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
               }}
             >
               <div 
-                className={`w-full rounded-t-[28px] bg-white dark:bg-slate-900 p-4 shadow-2xl transition-all border-t border-slate-200 dark:border-slate-800 animate-in slide-in-from-bottom-full duration-300 flex flex-col ${activeTab === "overview" ? "max-h-[88%]" : "h-[88%]"} overflow-hidden`}
+                className={`w-full bg-white dark:bg-slate-900 shadow-2xl transition-all border-t border-slate-200 dark:border-slate-800 animate-in slide-in-from-bottom-full duration-300 flex flex-col overflow-hidden ${activeTab === "applications" ? "h-auto min-h-[65%] max-h-[85%] rounded-t-[24px]" : `rounded-t-[28px] p-4 ${activeTab === "overview" ? "max-h-[88%]" : "h-[88%]"}`}`}
                 onClick={(e) => e.stopPropagation()}
               >
                 {/* Top Sheet Handle */}
-                <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto -mt-1 mb-3 shrink-0" />
+                <div className={`w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto shrink-0 ${activeTab === "applications" ? "mt-2 mb-2.5" : "-mt-1 mb-3"}`} />
                 
                 {/* Modal Header */}
-                <div className="flex items-center justify-between pb-2 mb-1.5 border-b border-slate-100 dark:border-slate-800 shrink-0">
+                <div className={`flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800 shrink-0 ${activeTab === "applications" ? "px-4" : "mb-1.5"}`}>
                   <div className="flex items-center gap-2">
-                    <div className="flex h-7 w-7 items-center justify-center rounded-full bg-orange-50 dark:bg-orange-950/40 text-orange-500">
-                      <Filter className="h-4 w-4 stroke-[2.2]" />
-                    </div>
+                    {activeTab === "applications" ? <SlidersHorizontal className="h-4 w-4 text-[#ff5500] stroke-[2.2]" /> : <div className="flex h-7 w-7 items-center justify-center rounded-full bg-orange-50 dark:bg-orange-950/40 text-orange-500"><Filter className="h-4 w-4 stroke-[2.2]" /></div>}
                     <div>
-                      <span className="text-sm font-bold text-slate-900 dark:text-white leading-tight block">
+                      <span className={`text-sm text-slate-900 dark:text-white leading-tight block ${activeTab === "applications" ? "font-extrabold" : "font-bold"}`}>
                         {activeTab === "applications"
-                          ? (lang === "ml" ? "അപേക്ഷാ ഫിൽട്ടർ" : "Applicants Filter")
+                          ? (lang === "ml" ? "അപേക്ഷകൾ ഫിൽട്ടറും ക്രമീകരണവും" : "Filter & Sort Applications")
                           : (lang === "ml" ? "ഹോം ഫിൽട്ടറുകൾ" : "Home Filters")}
                       </span>
                       {userRole === "party_worker" ? (
@@ -27052,38 +27185,107 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                 {/* Filter Inputs Area */}
                 {activeTab === "applications" ? (
                   /* APPLICATION LIST FILTERS */
-                  <div className="space-y-3 my-1 flex-1 overflow-y-auto min-h-0 pr-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-                    {/* 1. Work View: My Work / Team */}
-                    <div className="space-y-1">
-                      <div className="grid grid-cols-2 gap-1 p-0.5 bg-slate-100 dark:bg-slate-800/80 rounded-lg border border-slate-200 dark:border-slate-700/60">
-                        <button
-                          type="button"
-                          onClick={() => setPartyWorkerTab("my_work")}
-                          className={`flex items-center justify-center gap-1 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
-                            partyWorkerTab === "my_work"
-                              ? "bg-white dark:bg-slate-900 text-orange-600 dark:text-orange-400 shadow-2xs border border-orange-200/60 dark:border-slate-700"
-                              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-                          }`}
-                        >
-                          <FileText className="w-3 h-3 stroke-[2.2]" />
-                          <span>{lang === "ml" ? "എന്റെ വ്യൂ" : "My View"}</span>
+                  <div className="flex flex-1 min-h-0 overflow-hidden">
+                    <nav className="w-[33%] shrink-0 border-r border-slate-200/80 bg-slate-50 dark:border-slate-800 dark:bg-slate-800/40" aria-label="Application filter sections">
+                      {([{ id: "status", label: lang === "ml" ? "നില" : "Status", Icon: CheckCircle2 }, { id: "location", label: lang === "ml" ? "സ്ഥലം" : "Location", Icon: MapPin }, { id: "view", label: lang === "ml" ? "കാഴ്ച" : "View", Icon: Eye }, { id: "scheme", label: lang === "ml" ? "പദ്ധതി" : "Scheme", Icon: FileText }, { id: "sort", label: lang === "ml" ? "ക്രമീകരണം" : "Sort", Icon: ArrowUpDown }] as const).map(({ id, label, Icon }) => (
+                        <button key={id} type="button" onClick={() => setApplicationFilterSection(id)} className={`flex w-full items-center gap-1.5 border-b border-l-4 border-slate-100 px-3 py-3 text-left text-xs font-bold dark:border-slate-800 ${applicationFilterSection === id ? "border-l-[#ff5500] bg-white text-[#ff5500] dark:bg-slate-900" : "border-l-transparent text-slate-600 dark:text-slate-400"}`}>
+                          <Icon className="h-3.5 w-3.5 shrink-0" /><span>{label}</span>
                         </button>
+                      ))}
+                    </nav>
+                    {applicationFilterSection === "sort" && <div className="min-w-0 flex-1 overflow-y-auto p-3.5 space-y-3.5">
+                      <PickerButton label={lang === "ml" ? "ക്രമീകരിക്കുക" : "Sort By"} value={(() => { const metric = draftApplicationListSort.slice(0, draftApplicationListSort.lastIndexOf("_")); return ({ total: "Applications", beneficiary: "Beneficiaries", pending: "Pending", review: "In Review", rejected: "Rejected", name: "Scheme Name", applicant: "Applicant Name", recent: "Recently Added" } as Record<string, string>)[metric] || metric; })()} onClick={() => openCustomPicker(lang === "ml" ? "ക്രമീകരിക്കുക" : "Sort By", [...(effectiveApplicationView === "scheme_wise" ? [{ id: "total", label: "Applications" }, { id: "beneficiary", label: "Beneficiaries" }, { id: "pending", label: "Pending" }, { id: "review", label: "In Review" }, { id: "rejected", label: "Rejected" }] : []), { id: "name", label: "Scheme Name" }, ...(effectiveApplicationView === "scheme_wise" ? [] : [{ id: "applicant", label: "Applicant Name" }]), { id: "recent", label: "Recently Added" }], draftApplicationListSort === "default" ? "default" : draftApplicationListSort.slice(0, draftApplicationListSort.lastIndexOf("_")), (id) => setDraftApplicationListSort(`${id}_${id === "name" || id === "applicant" ? "asc" : "desc"}`))} />
+                      {draftApplicationListSort !== "default" && <div><p className="mb-1 text-xs font-semibold text-slate-600 dark:text-slate-400">{lang === "ml" ? "ക്രമം" : "Sort Order"}</p><div role="radiogroup" aria-label="Sort Order" className="space-y-0.5">{((draftApplicationListSort.startsWith("name_") || draftApplicationListSort.startsWith("applicant_")) ? [{ id: "asc", label: "A to Z" }, { id: "desc", label: "Z to A" }] : draftApplicationListSort.startsWith("recent_") ? [{ id: "desc", label: "Newest First" }, { id: "asc", label: "Oldest First" }] : [{ id: "desc", label: "High to Low" }, { id: "asc", label: "Low to High" }]).map(option => { const split = draftApplicationListSort.lastIndexOf("_"); const metric = draftApplicationListSort.slice(0, split); const selected = draftApplicationListSort.slice(split + 1) === option.id; return <button key={option.id} type="button" role="radio" aria-checked={selected} onClick={() => setDraftApplicationListSort(`${metric}_${option.id}`)} className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs ${selected ? "bg-orange-50/80 font-extrabold text-[#ff5500] dark:bg-orange-950/40 dark:text-orange-400" : "font-medium text-slate-700 dark:text-slate-200"}`}><span>{option.id === "desc" ? "↓" : "↑"} {option.label}</span><span className={`flex h-4 w-4 items-center justify-center rounded-full border ${selected ? "border-[#ff5500] bg-[#ff5500]" : "border-slate-300 dark:border-slate-600"}`}>{selected && <span className="h-1.5 w-1.5 rounded-full bg-white" />}</span></button>; })}</div></div>}
+                    </div>}
+                  <div className={`space-y-3 my-1 flex-1 overflow-y-auto min-h-0 p-3.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden ${applicationFilterSection === "sort" ? "hidden" : ""}`}>
+                    <div className={applicationFilterSection === "view" ? "space-y-3" : "hidden"}>
+                    <PickerButton
+                      label={lang === "ml" ? "കാഴ്ച തിരഞ്ഞെടുക്കുക" : "Select View"}
+                      value={partyWorkerTab === "my_work" ? (lang === "ml" ? "എന്റെ വ്യൂ" : "My View") : (lang === "ml" ? "ടീം വ്യൂ" : "Team View")}
+                      onClick={() => openCustomPicker(lang === "ml" ? "കാഴ്ച തിരഞ്ഞെടുക്കുക" : "Select View", [
+                        { id: "my_work", label: lang === "ml" ? "എന്റെ വ്യൂ" : "My View" },
+                        { id: "team", label: lang === "ml" ? "ടീം വ്യൂ" : "Team View" },
+                      ], partyWorkerTab, (id) => setPartyWorkerTab(id as "my_work" | "team"))}
+                    />
+                    {/* Team Tab Filters: Designation & Team Member selection below Location level */}
+                    {partyWorkerTab === "team" && (
+                      <div className={`space-y-2 pt-2 ${userRole === "party_worker" ? "" : "border-t border-slate-100 dark:border-slate-800"}`}>
+                        <PickerButton
+                          label={lang === "ml" ? "പദവി തിരഞ്ഞെടുക്കുക (Designation)" : "Select Designation"}
+                          value={(() => {
+                            const levelDesignations = DESIGNATION_OPTIONS_BY_LEVEL[appLocationLevel] || DESIGNATION_OPTIONS_BY_LEVEL.state;
+                            const current = levelDesignations.find((d) => d.id === appFilterDesignation);
+                            return current ? (lang === "ml" ? current.ml : current.en) : (lang === "ml" ? "എല്ലാ പദവികളും" : "All Designations");
+                          })()}
+                          onClick={() => {
+                            const levelDesignations = DESIGNATION_OPTIONS_BY_LEVEL[appLocationLevel] || DESIGNATION_OPTIONS_BY_LEVEL.state;
+                            openCustomPicker(
+                              lang === "ml" ? "പദവി തിരഞ്ഞെടുക്കുക" : "Select Designation",
+                              levelDesignations.map((d) => ({ id: d.id, label: lang === "ml" ? d.ml : d.en })),
+                              appFilterDesignation,
+                              (id) => {
+                                setAppFilterDesignation(id);
+                                setAppFilterAssignedWorker("all");
+                              }
+                            );
+                          }}
+                        />
 
-                        <button
-                          type="button"
-                          onClick={() => setPartyWorkerTab("team")}
-                          className={`flex items-center justify-center gap-1 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
-                            partyWorkerTab === "team"
-                              ? "bg-white dark:bg-slate-900 text-orange-600 dark:text-orange-400 shadow-2xs border border-orange-200/60 dark:border-slate-700"
-                              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-                          }`}
-                        >
-                          <Users className="w-3 h-3 stroke-[2.2]" />
-                          <span>{lang === "ml" ? "ടീം" : "Team"}</span>
-                        </button>
+                        <PickerButton
+                          label={lang === "ml" ? "തൊഴിലാളി / ടീം അംഗം (Team Member)" : "Select User / Team Member"}
+                          value={(() => {
+                            if (appFilterAssignedWorker === "all") return lang === "ml" ? "എല്ലാ പ്രവർത്തകരും" : "All Workers";
+                            if (appFilterAssignedWorker === "unassigned") return lang === "ml" ? "ചുമതലപ്പെടുത്താത്തവ" : "Unassigned";
+                            const members = getFilteredTeamMembers(appLocationLevel, appFilterDesignation);
+                            const match = members.find((m) => m.id === appFilterAssignedWorker) || TEAM_MEMBER_OPTIONS.find((m) => m.id === appFilterAssignedWorker);
+                            return match ? `${match.name} (${lang === "ml" ? match.designationMl : match.designationEn})` : appFilterAssignedWorker;
+                          })()}
+                          onClick={() => {
+                            const filteredMembers = getFilteredTeamMembers(appLocationLevel, appFilterDesignation);
+                            const options = [
+                              { id: "all", label: lang === "ml" ? "എല്ലാ പ്രവർത്തകരും" : "All Workers" },
+                              { id: "unassigned", label: lang === "ml" ? "ചുമതലപ്പെടുത്താത്തവ (Unassigned)" : "Unassigned" },
+                              ...filteredMembers.map((m) => ({
+                                id: m.id,
+                                label: `${m.name} (${lang === "ml" ? m.designationMl : m.designationEn})`,
+                              })),
+                            ];
+                            openCustomPicker(
+                              lang === "ml" ? "ടീം അംഗത്തെ തിരഞ്ഞെടുക്കുക" : "Select User / Team Member",
+                              options,
+                              appFilterAssignedWorker,
+                              (id) => setAppFilterAssignedWorker(id)
+                            );
+                          }}
+                        />
                       </div>
-                    </div>
+                    )}
 
+                      {/* View Selection */}
+                      <PickerButton
+                        label={lang === "ml" ? "അപേക്ഷാ കാഴ്ച" : "Applications View By"}
+                        value={
+                          effectiveApplicationView === "scheme_wise"
+                            ? (lang === "ml" ? "പദ്ധതി തിരിച്ചുള്ള അപേക്ഷകൾ" : "Schemewise applications")
+                            : (lang === "ml" ? "അപേക്ഷകളുടെ പട്ടിക" : "Applications list")
+                        }
+                        onClick={() =>
+                          openCustomPicker(
+                            lang === "ml" ? "അപേക്ഷാ കാഴ്ച" : "Applications View By",
+                            [
+                              { id: "scheme_wise", label: lang === "ml" ? "പദ്ധതി തിരിച്ചുള്ള അപേക്ഷകൾ" : "Schemewise applications" },
+                              { id: "application_card", label: lang === "ml" ? "അപേക്ഷകളുടെ പട്ടിക" : "Applications list" },
+                            ],
+                            effectiveApplicationView,
+                            (id) => {
+                              setDraftApplicationListSort(id === "scheme_wise" ? applicationSchemeSort : (["name", "applicant", "recent"].includes(applicationListSort.split("_")[0]) ? applicationListSort : "recent_desc"));
+                              handleApplicationViewChange(id as MobileApplicationViewMode);
+                            }
+                          )
+                        }
+                      />
+                    </div>
+                    <div className={applicationFilterSection === "location" ? "space-y-3" : "hidden"}>
                     {/* 2. Location Level Filter */}
                     <div className={`space-y-2 pt-2 ${userRole === "party_worker" ? "" : "border-t border-slate-100 dark:border-slate-800"}`}>
                       {/* Ward Selection for Party Worker */}
@@ -27300,114 +27502,108 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                       )}
                     </div>
 
-                    {/* Team Tab Filters: Designation & Team Member selection below Location level */}
-                    {partyWorkerTab === "team" && (
-                      <div className={`space-y-2 pt-2 ${userRole === "party_worker" ? "" : "border-t border-slate-100 dark:border-slate-800"}`}>
-                        <PickerButton
-                          label={lang === "ml" ? "പദവി തിരഞ്ഞെടുക്കുക (Designation)" : "Select Designation"}
-                          value={(() => {
-                            const levelDesignations = DESIGNATION_OPTIONS_BY_LEVEL[appLocationLevel] || DESIGNATION_OPTIONS_BY_LEVEL.state;
-                            const current = levelDesignations.find((d) => d.id === appFilterDesignation);
-                            return current ? (lang === "ml" ? current.ml : current.en) : (lang === "ml" ? "എല്ലാ പദവികളും" : "All Designations");
-                          })()}
-                          onClick={() => {
-                            const levelDesignations = DESIGNATION_OPTIONS_BY_LEVEL[appLocationLevel] || DESIGNATION_OPTIONS_BY_LEVEL.state;
-                            openCustomPicker(
-                              lang === "ml" ? "പദവി തിരഞ്ഞെടുക്കുക" : "Select Designation",
-                              levelDesignations.map((d) => ({ id: d.id, label: lang === "ml" ? d.ml : d.en })),
-                              appFilterDesignation,
-                              (id) => {
-                                setAppFilterDesignation(id);
-                                setAppFilterAssignedWorker("all");
-                              }
-                            );
-                          }}
-                        />
 
-                        <PickerButton
-                          label={lang === "ml" ? "തൊഴിലാളി / ടീം അംഗം (Team Member)" : "Select Team Member"}
-                          value={(() => {
-                            if (appFilterAssignedWorker === "all") return lang === "ml" ? "എല്ലാ പ്രവർത്തകരും" : "All Workers";
-                            if (appFilterAssignedWorker === "unassigned") return lang === "ml" ? "ചുമതലപ്പെടുത്താത്തവ" : "Unassigned";
-                            const members = getFilteredTeamMembers(appLocationLevel, appFilterDesignation);
-                            const match = members.find((m) => m.id === appFilterAssignedWorker) || TEAM_MEMBER_OPTIONS.find((m) => m.id === appFilterAssignedWorker);
-                            return match ? `${match.name} (${lang === "ml" ? match.designationMl : match.designationEn})` : appFilterAssignedWorker;
-                          })()}
-                          onClick={() => {
-                            const filteredMembers = getFilteredTeamMembers(appLocationLevel, appFilterDesignation);
-                            const options = [
-                              { id: "all", label: lang === "ml" ? "എല്ലാ പ്രവർത്തകരും" : "All Workers" },
-                              { id: "unassigned", label: lang === "ml" ? "ചുമതലപ്പെടുത്താത്തവ (Unassigned)" : "Unassigned" },
-                              ...filteredMembers.map((m) => ({
-                                id: m.id,
-                                label: `${m.name} (${lang === "ml" ? m.designationMl : m.designationEn})`,
-                              })),
-                            ];
-                            openCustomPicker(
-                              lang === "ml" ? "ടീം അംഗത്തെ തിരഞ്ഞെടുക്കുക" : "Select Team Member",
-                              options,
-                              appFilterAssignedWorker,
-                              (id) => setAppFilterAssignedWorker(id)
-                            );
-                          }}
-                        />
-                      </div>
-                    )}
-
-                    {/* 3. Application Status Filter (Moved below Location Level with Enhanced Multi-Select Checkboxes) */}
-                    <div className={`space-y-1 pt-2 ${userRole === "party_worker" ? "" : "border-t border-slate-100 dark:border-slate-800"}`}>
-                      <PickerButton
-                        label={lang === "ml" ? "അപേക്ഷാ നില (Application Status)" : "Application Status"}
-                        value={
-                          selectedAppStatusFilters.length === 0 || selectedAppStatusFilters.includes("all") || selectedAppStatusFilters.length === 7
-                            ? (lang === "ml" ? "എല്ലാ അപേക്ഷകളും" : "All Statuses")
-                            : selectedAppStatusFilters.length === 1
-                              ? {
-                                  application_received: lang === "ml" ? "ലഭിച്ച അപേക്ഷകൾ" : "Applications Received",
-                                  document_verification_completed: lang === "ml" ? "രേഖാ പരിശോധന പൂർത്തിയായി" : "Document Verified (Ready to Apply)",
-                                  pending: lang === "ml" ? "പെൻഡിംഗ് അപേക്ഷകൾ" : "Pending",
-                                  applied: lang === "ml" ? "അപേക്ഷിച്ചു" : "Applied",
-                                  review: lang === "ml" ? "പരിശോധനയിൽ" : "In Review",
-                                  beneficiary: lang === "ml" ? "ഗുണഭോക്താവ്" : "Beneficiary",
-                                  rejected: lang === "ml" ? "നിരസിച്ചവ" : "Rejected",
-                                }[selectedAppStatusFilters[0]] || selectedAppStatusFilters[0]
-                              : `${selectedAppStatusFilters.length} ${lang === "ml" ? "സ്റ്റാറ്റസുകൾ" : "statuses selected"}`
-                        }
-                        onClick={() => setIsAppStatusDropdownOpen(!isAppStatusDropdownOpen)}
-                      />
-
-                      {/* Styled Expandable Checkbox Dropdown Panel */}
-                      {isAppStatusDropdownOpen && <MobileMultiFilterSheet label={lang === "ml" ? "അവസ്ഥകൾ തിരഞ്ഞെടുക്കുക" : "Select Statuses"} options={[{ value: "all", label: lang === "ml" ? "എല്ലാ അപേക്ഷകളും" : "All Statuses" }, { value: "application_received", label: lang === "ml" ? "ലഭിച്ച അപേക്ഷകൾ" : "Applications Received" }, { value: "document_verification_completed", label: lang === "ml" ? "രേഖാ പരിശോധന പൂർത്തിയായി" : "Document Verified (Ready to Apply)" }, { value: "pending", label: lang === "ml" ? "പെൻഡിംഗ് അപേക്ഷകൾ" : "Pending" }, { value: "applied", label: lang === "ml" ? "അപേക്ഷിച്ചു" : "Applied" }, { value: "review", label: lang === "ml" ? "പരിശോധനയിൽ" : "In Review" }, { value: "beneficiary", label: lang === "ml" ? "ഗുണഭോക്താവ്" : "Beneficiary" }, { value: "rejected", label: lang === "ml" ? "നിരസിച്ചവ" : "Rejected" }]} selected={selectedAppStatusFilters.includes("all") ? ["all", "application_received", "document_verification_completed", "pending", "applied", "review", "beneficiary", "rejected"] : selectedAppStatusFilters} onToggle={(id) => { const all = ["application_received", "document_verification_completed", "pending", "applied", "review", "beneficiary", "rejected"]; if (id === "all") { setSelectedAppStatusFilters(selectedAppStatusFilters.includes("all") || selectedAppStatusFilters.length === all.length ? [] : ["all", ...all]); setApplicationStatusFilter("all"); return; } const current = selectedAppStatusFilters.includes("all") ? all : selectedAppStatusFilters.filter((item) => item !== "all"); const updated = current.includes(id) ? current.filter((item) => item !== id) : [...current, id]; if (updated.length === 0 || updated.length === all.length) { setSelectedAppStatusFilters(["all"]); setApplicationStatusFilter("all"); } else { setSelectedAppStatusFilters(updated); setApplicationStatusFilter(updated[0] as MobileApplicationStatusFilter); } }} onClose={() => setIsAppStatusDropdownOpen(false)} searchLabel={lang === "ml" ? "തിരയുക..." : "Search..."} doneLabel={lang === "ml" ? "പൂർത്തിയായി" : "Done"} />}
                     </div>
-
-                    {/* 4. Sort By Dropdown (Moved below Application Status) */}
-                    {userRole !== "party_worker" && (
+                    <div className={applicationFilterSection === "status" ? "space-y-3" : "hidden"}>
+                    {/* 3. Application Status Filter (Moved below Location Level with Enhanced Multi-Select Checkboxes) */}
+                    <div className="space-y-0.5">
+                      <p className="px-1 mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-700 opacity-70 dark:text-slate-300">{lang === "ml" ? "അപേക്ഷാ നില" : "Application Status"}</p>
+                      {[
+                        { id: "all", en: "All Statuses", ml: "എല്ലാ നിലകളും", color: "" },
+                        { id: "beneficiary", en: "Beneficiaries", ml: "ഗുണഭോക്താക്കൾ", color: "bg-emerald-500" },
+                        { id: "rejected", en: "Rejected", ml: "നിരസിച്ചവ", color: "bg-red-500" },
+                        { id: "review", en: "In Review", ml: "പരിശോധനയിൽ", color: "bg-blue-600" },
+                        { id: "pending", en: "Pending", ml: "പെൻഡിംഗ്", color: "bg-orange-500" },
+                        { id: "applied", en: "Applied", ml: "അപേക്ഷിച്ചു", color: "bg-teal-600" },
+                        { id: "application_received", en: "Application Received", ml: "ലഭിച്ച അപേക്ഷകൾ", color: "bg-slate-500" },
+                      ].map(option => {
+                        const all = ["application_received", "pending", "applied", "review", "beneficiary", "rejected"];
+                        const selected = option.id === "all" ? selectedAppStatusFilters.length === 0 || selectedAppStatusFilters.includes("all") : !selectedAppStatusFilters.includes("all") && selectedAppStatusFilters.includes(option.id);
+                        return <button key={option.id} type="button" role="checkbox" aria-checked={selected} onClick={() => { if (option.id === "all") { setSelectedAppStatusFilters(["all"]); setApplicationStatusFilter("all"); return; } const current = selectedAppStatusFilters.includes("all") ? [] : selectedAppStatusFilters.filter(id => id !== "all"); const next = current.includes(option.id) ? current.filter(id => id !== option.id) : [...current, option.id]; setSelectedAppStatusFilters(next.length === 0 || next.length === all.length ? ["all"] : next); setApplicationStatusFilter(next.length === 1 ? next[0] as MobileApplicationStatusFilter : "all"); }} className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[11px] ${selected ? "bg-orange-50/80 font-extrabold text-[#ff5500] dark:bg-orange-950/40 dark:text-orange-400" : "font-semibold text-slate-800 dark:text-slate-200"}`}><span className="flex min-w-0 items-center gap-2"><span>{lang === "ml" ? option.ml : option.en}</span>{option.color && <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${option.color}`} />}</span><span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${selected ? "border-[#ff5500] bg-[#ff5500] text-white" : "border-slate-300 dark:border-slate-600"}`}>{selected && <Check className="h-2.5 w-2.5 stroke-[3]" />}</span></button>;
+                      })}
+                    </div>
+                    <button type="button" role="checkbox" aria-checked={applicationFollowUpSelected} onClick={() => { const next = !applicationFollowUpSelected; setApplicationFollowUpSelected(next); if (!next) { setAppSelectedFollowUpFilters(["all"]); setAppFilterFollowUp("all"); } }} className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[11px] ${applicationFollowUpSelected ? "bg-orange-50/80 font-extrabold text-[#ff5500] dark:bg-orange-950/40 dark:text-orange-400" : "font-semibold text-slate-800 dark:text-slate-200"}`}>
+                      <span>{lang === "ml" ? "തുടർനടപടി" : "Follow Up"}</span><span className={`flex h-4 w-4 items-center justify-center rounded-full border ${applicationFollowUpSelected ? "border-[#ff5500] bg-[#ff5500] text-white" : "border-slate-300 dark:border-slate-600"}`}>{applicationFollowUpSelected && <Check className="h-2.5 w-2.5 stroke-[3]" />}</span>
+                    </button>
+                    {applicationFollowUpSelected && (
                     <div className={`pt-2 ${userRole === "party_worker" ? "" : "border-t border-slate-100 dark:border-slate-800"}`}>
                       <PickerButton
-                        label={lang === "ml" ? "ക്രമീകരിക്കുക (Sort By)" : "Sort By"}
+                        label={lang === "ml" ? "തുടർനടപടി" : "Follow-ups"}
                         value={
-                          {
-                            benefits_high_low: lang === "ml" ? "ഉയർന്നതിൽ നിന്ന് താഴ്ന്നതിലേക്ക് (High to Low)" : "High to Low",
-                            benefits_low_high: lang === "ml" ? "താഴ്ന്നതിൽ നിന്ന് ഉയർന്നതിലേക്ക് (Low to High)" : "Low to High",
-                          }[appSchemeSortBy] || (lang === "ml" ? "ഉയർന്നതിൽ നിന്ന് താഴ്ന്നതിലേക്ക് (High to Low)" : "High to Low")
+                          appSelectedFollowUpFilters.length === 0 || appSelectedFollowUpFilters.includes("all") || appSelectedFollowUpFilters.length === 4
+                            ? (lang === "ml" ? "എല്ലാ തുടർനടപടികളും" : "All Follow-ups")
+                            : appSelectedFollowUpFilters.length === 1
+                              ? {
+                                  overdue: lang === "ml" ? "സമയം കഴിഞ്ഞവ (Overdue)" : "Overdue",
+                                  today: lang === "ml" ? "ഇന്നുള്ളവ (Due Today)" : "Due Today",
+                                  upcoming: lang === "ml" ? "വരാനിരിക്കുന്നവ (Upcoming)" : "Upcoming",
+                                  none: lang === "ml" ? "തുടർനടപടി ഷെഡ്യൂൾ ചെയ്യാത്തവ" : "No Follow-up Scheduled",
+                                }[appSelectedFollowUpFilters[0]] || appSelectedFollowUpFilters[0]
+                              : `${appSelectedFollowUpFilters.length} ${lang === "ml" ? "തിരഞ്ഞെടുത്തു" : "selected"}`
                         }
                         onClick={() =>
                           openCustomPicker(
-                            lang === "ml" ? "ക്രമീകരിക്കുക (Sort By)" : "Sort By",
+                            lang === "ml" ? "തുടർനടപടി" : "Follow-ups",
                             [
-                              { id: "benefits_low_high", label: lang === "ml" ? "താഴ്ന്നതിൽ നിന്ന് ഉയർന്നതിലേക്ക് (Low to High)" : "Low to High" },
-                              { id: "benefits_high_low", label: lang === "ml" ? "ഉയർന്നതിൽ നിന്ന് താഴ്ന്നതിലേക്ക് (High to Low)" : "High to Low" },
+                              { id: "all", label: lang === "ml" ? "എല്ലാ തുടർനടപടികളും" : "All Follow-ups" },
+                              { id: "overdue", label: lang === "ml" ? "സമയം കഴിഞ്ഞവ (Overdue)" : "Overdue" },
+                              { id: "today", label: lang === "ml" ? "ഇന്നുള്ളവ (Due Today)" : "Due Today" },
+                              { id: "upcoming", label: lang === "ml" ? "വരാനിരിക്കുന്നവ (Upcoming)" : "Upcoming" },
+                              { id: "none", label: lang === "ml" ? "തുടർനടപടി ഷെഡ്യൂൾ ചെയ്യാത്തവ" : "No Follow-up Scheduled" },
                             ],
-                            appSchemeSortBy,
-                            (id) => setAppSchemeSortBy(id)
+                            appSelectedFollowUpFilters.includes("all") || appSelectedFollowUpFilters.length === 4 ? "all" : appSelectedFollowUpFilters[0] || "all",
+                            (id) => {
+                              if (id === "all") {
+                                setAppSelectedFollowUpFilters(["all", "overdue", "today", "upcoming", "none"]);
+                                setAppFilterFollowUp("all");
+                              } else {
+                                setAppSelectedFollowUpFilters([id]);
+                                setAppFilterFollowUp(id);
+                              }
+                            }
                           )
                         }
                       />
                     </div>
                     )}
-
+                    </div>
+                    <div className={applicationFilterSection === "scheme" ? "space-y-3" : "hidden"}>
                     {/* 5. Scheme Category, Department & Scheme Selection (Below Sort By) */}
                     <div className={`space-y-2 pt-2 ${userRole === "party_worker" ? "" : "border-t border-slate-100 dark:border-slate-800"}`}>
+                      {/* Department Filter */}
+                      <PickerButton
+                        label={lang === "ml" ? "വകുപ്പ് (Department)" : "Department"}
+                        value={
+                          {
+                            all: lang === "ml" ? "എല്ലാ വകുപ്പുകളും" : "All Departments",
+                            agriculture: lang === "ml" ? "കൃഷി & കർഷകക്ഷേമ വകുപ്പ്" : "Agriculture & Farmers Welfare",
+                            health: lang === "ml" ? "ആരോഗ്യ & കുടുംബക്ഷേമ വകുപ്പ്" : "Health & Family Welfare",
+                            social_justice: lang === "ml" ? "സാമൂഹിക നീതി വകുപ്പ്" : "Social Justice & Welfare",
+                            revenue: lang === "ml" ? "റവന്യൂ & ദുരന്തനിവാരണ വകുപ്പ്" : "Revenue & Disaster Management",
+                            lsgd: lang === "ml" ? "തദ്ദേശ സ്വയംഭരണ വകുപ്പ്" : "Local Self Government (LSGD)",
+                            education: lang === "ml" ? "പൊതുവിദ്യാഭ്യാസ വകുപ്പ്" : "General Education",
+                            finance: lang === "ml" ? "ധനകാര്യ വകുപ്പ്" : "Financial Services & Pension",
+                          }[appDepartmentFilter] || (lang === "ml" ? "എല്ലാ വകുപ്പുകളും" : "All Departments")
+                        }
+                        onClick={() =>
+                          openCustomPicker(
+                            lang === "ml" ? "വകുപ്പ് (Department)" : "Select Department",
+                            [
+                              { id: "all", label: lang === "ml" ? "എല്ലാ വകുപ്പുകളും" : "All Departments" },
+                              { id: "agriculture", label: lang === "ml" ? "കൃഷി & കർഷകക്ഷേമ വകുപ്പ്" : "Agriculture & Farmers Welfare" },
+                              { id: "health", label: lang === "ml" ? "ആരോഗ്യ & കുടുംബക്ഷേമ വകുപ്പ്" : "Health & Family Welfare" },
+                              { id: "social_justice", label: lang === "ml" ? "സാമൂഹിക നീതി വകുപ്പ്" : "Social Justice & Welfare" },
+                              { id: "revenue", label: lang === "ml" ? "റവന്യൂ & ദുരന്തനിവാരണ വകുപ്പ്" : "Revenue & Disaster Management" },
+                              { id: "lsgd", label: lang === "ml" ? "തദ്ദേശ സ്വയംഭരണ വകുപ്പ്" : "Local Self Government (LSGD)" },
+                              { id: "education", label: lang === "ml" ? "പൊതുവിദ്യാഭ്യാസ വകുപ്പ്" : "General Education" },
+                              { id: "finance", label: lang === "ml" ? "ധനകാര്യ വകുപ്പ്" : "Financial Services & Pension" },
+                            ],
+                            appDepartmentFilter,
+                            (id) => setAppDepartmentFilter(id)
+                          )
+                        }
+                      />
+
                       {/* Scheme Category */}
                       <PickerButton
                         label={lang === "ml" ? "പദ്ധതി വിഭാഗം (Category)" : "Scheme Category"}
@@ -27449,40 +27645,6 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                         }
                       />
 
-                      {/* Department Filter */}
-                      <PickerButton
-                        label={lang === "ml" ? "വകുപ്പ് (Department)" : "Department"}
-                        value={
-                          {
-                            all: lang === "ml" ? "എല്ലാ വകുപ്പുകളും" : "All Departments",
-                            agriculture: lang === "ml" ? "കൃഷി & കർഷകക്ഷേമ വകുപ്പ്" : "Agriculture & Farmers Welfare",
-                            health: lang === "ml" ? "ആരോഗ്യ & കുടുംബക്ഷേമ വകുപ്പ്" : "Health & Family Welfare",
-                            social_justice: lang === "ml" ? "സാമൂഹിക നീതി വകുപ്പ്" : "Social Justice & Welfare",
-                            revenue: lang === "ml" ? "റവന്യൂ & ദുരന്തനിവാരണ വകുപ്പ്" : "Revenue & Disaster Management",
-                            lsgd: lang === "ml" ? "തദ്ദേശ സ്വയംഭരണ വകുപ്പ്" : "Local Self Government (LSGD)",
-                            education: lang === "ml" ? "പൊതുവിദ്യാഭ്യാസ വകുപ്പ്" : "General Education",
-                            finance: lang === "ml" ? "ധനകാര്യ വകുപ്പ്" : "Financial Services & Pension",
-                          }[appDepartmentFilter] || (lang === "ml" ? "എല്ലാ വകുപ്പുകളും" : "All Departments")
-                        }
-                        onClick={() =>
-                          openCustomPicker(
-                            lang === "ml" ? "വകുപ്പ് (Department)" : "Select Department",
-                            [
-                              { id: "all", label: lang === "ml" ? "എല്ലാ വകുപ്പുകളും" : "All Departments" },
-                              { id: "agriculture", label: lang === "ml" ? "കൃഷി & കർഷകക്ഷേമ വകുപ്പ്" : "Agriculture & Farmers Welfare" },
-                              { id: "health", label: lang === "ml" ? "ആരോഗ്യ & കുടുംബക്ഷേമ വകുപ്പ്" : "Health & Family Welfare" },
-                              { id: "social_justice", label: lang === "ml" ? "സാമൂഹിക നീതി വകുപ്പ്" : "Social Justice & Welfare" },
-                              { id: "revenue", label: lang === "ml" ? "റവന്യൂ & ദുരന്തനിവാരണ വകുപ്പ്" : "Revenue & Disaster Management" },
-                              { id: "lsgd", label: lang === "ml" ? "തദ്ദേശ സ്വയംഭരണ വകുപ്പ്" : "Local Self Government (LSGD)" },
-                              { id: "education", label: lang === "ml" ? "പൊതുവിദ്യാഭ്യാസ വകുപ്പ്" : "General Education" },
-                              { id: "finance", label: lang === "ml" ? "ധനകാര്യ വകുപ്പ്" : "Financial Services & Pension" },
-                            ],
-                            appDepartmentFilter,
-                            (id) => setAppDepartmentFilter(id)
-                          )
-                        }
-                      />
-
                       {/* Scheme Selection */}
                       <PickerButton
                         label={lang === "ml" ? "പദ്ധതി തിരഞ്ഞെടുപ്പ് (Scheme)" : "Scheme Selection"}
@@ -27520,70 +27682,10 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                         }
                       />
 
-                      {/* View Selection */}
-                      <PickerButton
-                        label={lang === "ml" ? "കാഴ്ച" : "View"}
-                        value={
-                          effectiveApplicationView === "scheme_wise"
-                            ? (lang === "ml" ? "പദ്ധതി തിരിച്ചുള്ള അപേക്ഷകൾ" : "Schemewise applications")
-                            : (lang === "ml" ? "അപേക്ഷകളുടെ പട്ടിക" : "Applications list")
-                        }
-                        onClick={() =>
-                          openCustomPicker(
-                            lang === "ml" ? "കാഴ്ച" : "View",
-                            [
-                              { id: "scheme_wise", label: lang === "ml" ? "പദ്ധതി തിരിച്ചുള്ള അപേക്ഷകൾ" : "Schemewise applications" },
-                              { id: "application_card", label: lang === "ml" ? "അപേക്ഷകളുടെ പട്ടിക" : "Applications list" },
-                            ],
-                            effectiveApplicationView,
-                            (id) => {
-                              handleApplicationViewChange(id as MobileApplicationViewMode);
-                            }
-                          )
-                        }
-                      />
                     </div>
 
-                    {/* 6. Follow-up Filter */}
-                    <div className={`pt-2 ${userRole === "party_worker" ? "" : "border-t border-slate-100 dark:border-slate-800"}`}>
-                      <PickerButton
-                        label={lang === "ml" ? "തുടർനടപടി" : "Follow-ups"}
-                        value={
-                          appSelectedFollowUpFilters.length === 0 || appSelectedFollowUpFilters.includes("all") || appSelectedFollowUpFilters.length === 4
-                            ? (lang === "ml" ? "എല്ലാ തുടർനടപടികളും" : "All Follow-ups")
-                            : appSelectedFollowUpFilters.length === 1
-                              ? {
-                                  overdue: lang === "ml" ? "സമയം കഴിഞ്ഞവ (Overdue)" : "Overdue",
-                                  today: lang === "ml" ? "ഇന്നുള്ളവ (Due Today)" : "Due Today",
-                                  upcoming: lang === "ml" ? "വരാനിരിക്കുന്നവ (Upcoming)" : "Upcoming",
-                                  none: lang === "ml" ? "തുടർനടപടി ഷെഡ്യൂൾ ചെയ്യാത്തവ" : "No Follow-up Scheduled",
-                                }[appSelectedFollowUpFilters[0]] || appSelectedFollowUpFilters[0]
-                              : `${appSelectedFollowUpFilters.length} ${lang === "ml" ? "തിരഞ്ഞെടുത്തു" : "selected"}`
-                        }
-                        onClick={() =>
-                          openCustomPicker(
-                            lang === "ml" ? "തുടർനടപടി" : "Follow-ups",
-                            [
-                              { id: "all", label: lang === "ml" ? "എല്ലാ തുടർനടപടികളും" : "All Follow-ups" },
-                              { id: "overdue", label: lang === "ml" ? "സമയം കഴിഞ്ഞവ (Overdue)" : "Overdue" },
-                              { id: "today", label: lang === "ml" ? "ഇന്നുള്ളവ (Due Today)" : "Due Today" },
-                              { id: "upcoming", label: lang === "ml" ? "വരാനിരിക്കുന്നവ (Upcoming)" : "Upcoming" },
-                              { id: "none", label: lang === "ml" ? "തുടർനടപടി ഷെഡ്യൂൾ ചെയ്യാത്തവ" : "No Follow-up Scheduled" },
-                            ],
-                            appSelectedFollowUpFilters.includes("all") || appSelectedFollowUpFilters.length === 4 ? "all" : appSelectedFollowUpFilters[0] || "all",
-                            (id) => {
-                              if (id === "all") {
-                                setAppSelectedFollowUpFilters(["all", "overdue", "today", "upcoming", "none"]);
-                                setAppFilterFollowUp("all");
-                              } else {
-                                setAppSelectedFollowUpFilters([id]);
-                                setAppFilterFollowUp(id);
-                              }
-                            }
-                          )
-                        }
-                      />
                     </div>
+                  </div>
                   </div>
                 ) : (
                   /* Filter Inputs Area for Home */
@@ -27950,11 +28052,13 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                 )}
 
                 {/* Bottom Action Bar: Reset & Apply Filters */}
-                <div className="pt-3 mt-2 border-t border-slate-100 dark:border-slate-800 shrink-0 z-20 bg-white dark:bg-slate-900 flex items-center gap-3">
+                <div className={`border-t border-slate-100 dark:border-slate-800 shrink-0 z-20 bg-white dark:bg-slate-900 flex items-center gap-3 ${activeTab === "applications" ? "px-4 py-3" : "pt-3 mt-2"}`}>
                   <button
                     type="button"
                     onClick={() => {
                       if (activeTab === "applications") {
+                        setDraftApplicationListSort(effectiveApplicationView === "scheme_wise" ? "total_desc" : "recent_desc");
+                        setApplicationFollowUpSelected(false);
                         setApplicationStatusFilter("all");
                         setSelectedAppStatusFilters(["all"]);
                         setIsAppStatusDropdownOpen(false);
@@ -28051,6 +28155,8 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                     type="button"
                     onClick={() => {
                       if (activeTab === "applications") {
+                        if (effectiveApplicationView === "scheme_wise") setApplicationSchemeSort(draftApplicationListSort);
+                        else setApplicationListSort(draftApplicationListSort);
                         setIsAppStatusDropdownOpen(false);
                         setIsAppSchemeDropdownOpen(false);
                         setIsAppCategoryDropdownOpen(false);

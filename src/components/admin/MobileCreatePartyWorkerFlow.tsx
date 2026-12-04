@@ -37,9 +37,11 @@ import {
   Phone,
   PhoneCall,
   Plus,
+  RotateCcw,
   Search,
   Shield,
   ShieldCheck,
+  SlidersHorizontal,
   Sprout,
   Trash2,
   User,
@@ -211,7 +213,9 @@ type PickerKey =
   | "worker_filter_status"
   | "worker_filter_app_role"
   | "worker_filter_app_status"
-  | "worker_filter_scheme";
+  | "worker_filter_scheme"
+  | "worker_filter_department"
+  | "worker_filter_scheme_category";
 
 interface PickerOption {
   id: string;
@@ -373,6 +377,11 @@ const createUserPermissionModuleLabel = (
       : module.en;
 
 function profileFromAppUser(user: AppUser): WorkerProfile {
+  const source = user as AppUser & { orgDistrictEn?: string; orgDistrictMl?: string };
+  const orgDistrict = organisationalDistricts.find((item) =>
+    (source.orgDistrictEn && item.en === source.orgDistrictEn) ||
+    (source.orgDistrictMl && item.ml === source.orgDistrictMl),
+  );
   return {
     id: user.id,
     name: user.name,
@@ -392,6 +401,9 @@ function profileFromAppUser(user: AppUser): WorkerProfile {
     grants: [],
     accessManagement: false,
     districtId: user.districtId,
+    orgDistrictId: orgDistrict?.id,
+    orgDistrictNameEn: source.orgDistrictEn,
+    orgDistrictNameMl: source.orgDistrictMl,
     status: user.status,
     createdAt: user.joinedDate,
     createdBy: "Existing account",
@@ -411,6 +423,9 @@ function findExistingWorker(mobile: string) {
 }
 
 function getWorkerApplicationStats(worker: { id: string; name: string; mobile?: string }) {
+  if (worker.id.startsWith("mobile-district-demo-")) {
+    return { total: 4, approved: 1, rejected: 1, inReview: 1, pending: 1 };
+  }
   const sampleNumber = /^mobile-sample-(\d+)$/.exec(worker.id)?.[1];
   const seedName = sampleNumber ? `Sample User ${sampleNumber.padStart(2, "0")}` : worker.name || "";
   const seed = (worker.id + seedName + (worker.mobile || "")).split("").reduce((acc, char) => acc + char.charCodeAt(0), 0);
@@ -526,24 +541,30 @@ type WorkerListFilters = {
   appRole: RolePresetId | "all";
   appStatus?: string;
   schemeId?: string;
+  departmentId?: string;
+  schemeCategoryId?: string;
 };
 
 function getWorkerAppStatusLabel(statusId: string, lang: Lang) {
   switch (statusId) {
     case "all":
       return lang === "ml" ? "എല്ലാ സ്റ്റാറ്റസുകളും" : "All Statuses";
+    case "total":
+      return lang === "ml" ? "ആകെ അപേക്ഷകൾ" : "Total Applications";
+    case "beneficiary":
+      return lang === "ml" ? "ഗുണഭോക്താക്കൾ" : "Beneficiaries";
+    case "rejected":
+      return lang === "ml" ? "നിരസിച്ചു" : "Rejected";
+    case "review":
+      return lang === "ml" ? "പരിശോധനയിൽ" : "In Review";
+    case "pending":
+      return lang === "ml" ? "തീർപ്പാക്കാത്തവ" : "Pending";
     case "application_received":
       return lang === "ml" ? "അപേക്ഷ ലഭിച്ചു" : "Application Received";
     case "document_verification_completed":
       return lang === "ml" ? "രേഖാ പരിശോധന പൂർത്തിയായി" : "Document Verification Completed";
     case "applied":
       return lang === "ml" ? "അപേക്ഷിച്ചു" : "Applied";
-    case "review":
-      return lang === "ml" ? "പരിശോധനയിൽ" : "In Review";
-    case "beneficiary":
-      return lang === "ml" ? "അംഗീകരിച്ചു / ഗുണഭോക്താവ്" : "Beneficiary";
-    case "rejected":
-      return lang === "ml" ? "നിരസിച്ചു" : "Rejected";
     default:
       return statusId;
   }
@@ -554,6 +575,33 @@ function getWorkerSchemeLabel(schemeId: string, lang: Lang) {
     return lang === "ml" ? "എല്ലാ പദ്ധതികളും" : "All Schemes";
   }
   return schemeId;
+}
+
+function getWorkerDepartmentLabel(deptId: string, lang: Lang) {
+  const depts: Record<string, { en: string; ml: string }> = {
+    all: { en: "All Departments", ml: "എല്ലാ വകുപ്പുകളും" },
+    agri: { en: "Agriculture Development & Farmers' Welfare", ml: "കൃഷി വികസന കർഷക ക്ഷേമ വകുപ്പ്" },
+    animal: { en: "Animal Husbandry & Dairy", ml: "മൃഗസംരക്ഷണ ക്ഷീരവികസന വകുപ്പ്" },
+    social: { en: "Social Justice & Women and Child Development", ml: "സാമൂഹിക നീതി സ്ത്രീ വികസന വകുപ്പ്" },
+    it: { en: "Electronics & Information Technology", ml: "ഇലക്ട്രോണിക്സ് വിവര സാങ്കേതിക വകുപ്പ്" },
+    labour: { en: "Labour & Skills", ml: "തൊഴിൽ നൈപുണ്യ വകുപ്പ്" },
+    housing: { en: "Housing & Urban Affairs", ml: "ഭവന നഗരവികസന വകുപ്പ്" },
+    fisheries: { en: "Fisheries & Culture", ml: "ഫിഷറീസ് സാംസ്കാരിക വകുപ്പ്" },
+  };
+  return depts[deptId]?.[lang] || deptId;
+}
+
+function getWorkerSchemeCategoryLabel(catId: string, lang: Lang) {
+  const cats: Record<string, { en: string; ml: string }> = {
+    all: { en: "All Categories", ml: "എല്ലാ വിഭാഗങ്ങളും" },
+    farming: { en: "Agriculture & Farming", ml: "കൃഷിയും കർഷക ക്ഷേമവും" },
+    pensions: { en: "Financial Assistance & Pensions", ml: "സാമ്പത്തിക സഹായവും പെൻഷനും" },
+    employment: { en: "Self Employment & Entrepreneurship", ml: "സ്വയംതൊഴിലും സംരംഭകത്വവും" },
+    health: { en: "Healthcare & Welfare", ml: "ആരോഗ്യവും ക്ഷേമവും" },
+    housing: { en: "Housing & Infrastructure", ml: "പാർപ്പിടവും അടിസ്ഥാന സൗകര്യങ്ങളും" },
+    education: { en: "Education & Skill Development", ml: "വിദ്യാഭ്യാസവും നൈപുണ്യ വികസനവും" },
+  };
+  return cats[catId]?.[lang] || catId;
 }
 
 function managedRoleDesignation(role: ManagedRole, level?: AssignmentLevel | ""): PartyDesignation {
@@ -593,6 +641,8 @@ const defaultWorkerListFilters: WorkerListFilters = {
   appRole: "all",
   appStatus: "all",
   schemeId: "all",
+  departmentId: "all",
+  schemeCategoryId: "all",
 };
 
 function countActiveWorkerFilters(filters: WorkerListFilters) {
@@ -611,6 +661,8 @@ function countActiveWorkerFilters(filters: WorkerListFilters) {
   if (filters.appRole !== "all") count += 1;
   if (filters.appStatus && filters.appStatus !== "all") count += 1;
   if (filters.schemeId && filters.schemeId !== "all") count += 1;
+  if (filters.departmentId && filters.departmentId !== "all") count += 1;
+  if (filters.schemeCategoryId && filters.schemeCategoryId !== "all") count += 1;
   return count;
 }
 
@@ -794,7 +846,7 @@ function buildWorkerDirectory() {
   const templates = mockPartyMembers.length ? mockPartyMembers : Array.from(workers.values());
   const firstNames = [["Anand", "ആനന്ദ്"], ["Anjali", "അഞ്ജലി"], ["Arun", "അരുൺ"], ["Athira", "ആതിര"], ["Deepak", "ദീപക്"], ["Devika", "ദേവിക"], ["Kiran", "കിരൺ"], ["Lakshmi", "ലക്ഷ്മി"], ["Rahul", "രാഹുൽ"], ["Sneha", "സ്നേഹ"]];
   const lastNames = [["Nair", "നായർ"], ["Menon", "മേനോൻ"], ["Kumar", "കുമാർ"], ["Das", "ദാസ്"], ["Krishnan", "കൃഷ്ണൻ"], ["Prakash", "പ്രകാശ്"], ["Pillai", "പിള്ള"], ["Mohan", "മോഹൻ"], ["Raj", "രാജ്"], ["Prasad", "പ്രസാദ്"]];
-  for (let index = 0; workers.size < 100 && templates.length; index++) {
+  for (let index = 0; index < organisationalDistricts.length * 8 && templates.length; index++) {
     const template = templates[index % templates.length];
     const orgDistrict = organisationalDistricts[index % organisationalDistricts.length];
     const region = regions.find((item) => (REGION_ORGANISATIONAL_DISTRICTS[item.id] || []).includes(orgDistrict.id));
@@ -810,9 +862,9 @@ function buildWorkerDirectory() {
     const ward = wards[index % (wards.length || 1)];
     const sample: WorkerProfile = {
       ...template,
-      id: `mobile-sample-${index + 1}`,
-      name: `${firstNames[index % firstNames.length][0]} ${lastNames[Math.floor(index / firstNames.length) % lastNames.length][0]}`,
-      nameMl: `${firstNames[index % firstNames.length][1]} ${lastNames[Math.floor(index / firstNames.length) % lastNames.length][1]}`,
+      id: `mobile-district-demo-${index + 1}`,
+      name: `${firstNames[index % firstNames.length][0]} ${lastNames[Math.floor(index / firstNames.length) % lastNames.length][0]} (Demo ${index + 1})`,
+      nameMl: `${firstNames[index % firstNames.length][1]} ${lastNames[Math.floor(index / firstNames.length) % lastNames.length][1]} (ഡെമോ ${index + 1})`,
       mobile: `000000${String(index + 1).padStart(4, "0")}`,
       districtId: district?.id,
       districtNameEn: district?.en || "",
@@ -1058,6 +1110,9 @@ export function MobileCreatePartyWorkerFlow({
   const [focusAccessAreas, setFocusAccessAreas] = useState(false);
   const [workerSearch, setWorkerSearch] = useState("");
   const [workerSearchOpen, setWorkerSearchOpen] = useState(false);
+  type FilterSortCategory = "status" | "location" | "user" | "scheme" | "group_sort";
+  const [filterSortCategory, setFilterSortCategory] = useState<FilterSortCategory>("status");
+  const [sortManualToggle, setSortManualToggle] = useState(false);
   const [workerSortOption, setWorkerSortOption] = useState<WorkerSortOption>("name_asc");
   const [workerSortApplied, setWorkerSortApplied] = useState(false);
   const [draftWorkerSort, setDraftWorkerSort] = useState<WorkerSortOption>("name_asc");
@@ -1066,6 +1121,7 @@ export function MobileCreatePartyWorkerFlow({
   const [expandedGroups, setExpandedGroups] = useState<string[] | null>(null);
   const [workerSortSheetOpen, setWorkerSortSheetOpen] = useState(false);
   const [workerGroupPickerOpen, setWorkerGroupPickerOpen] = useState(false);
+  const [workerSortPickerOpen, setWorkerSortPickerOpen] = useState(false);
   const [workerFiltersOpen, setWorkerFiltersOpen] = useState(false);
   const [workerMoreFiltersOpen, setWorkerMoreFiltersOpen] = useState(false);
   const [appliedWorkerFilters, setAppliedWorkerFilters] = useState<WorkerListFilters>({
@@ -1960,26 +2016,54 @@ export function MobileCreatePartyWorkerFlow({
     }
   };
 
-  const openWorkerFilters = () => {
+  const openFilterSortSheet = (category: FilterSortCategory = "status") => {
     setDraftWorkerFilters({ ...appliedWorkerFilters });
+    setDraftWorkerSort(workerSortOption);
+    setDraftWorkerGroup(workerGroup);
+    setFilterSortCategory(category);
+    setWorkerGroupPickerOpen(false);
     setWorkerMoreFiltersOpen(false);
     setPicker(null);
     setWorkerFiltersOpen(true);
   };
 
+  const openWorkerFilters = () => {
+    openFilterSortSheet("status");
+  };
+
   const closeWorkerFilters = () => {
     setWorkerFiltersOpen(false);
+    setWorkerSortSheetOpen(false);
     setPicker(null);
   };
 
   const applyWorkerFilters = () => {
+    const activeCount = countActiveWorkerFilters(draftWorkerFilters);
+    const [metric] = draftWorkerSort.split("_");
+    let finalSort = draftWorkerSort;
+
+    if (activeCount > 0 && metric !== "name" && !sortManualToggle) {
+      finalSort = `${metric}_desc` as WorkerSortOption;
+    } else if (activeCount === 0 && !sortManualToggle && !workerSortApplied) {
+      finalSort = "name_asc";
+    }
+
     setAppliedWorkerFilters({ ...draftWorkerFilters });
+    setWorkerSortOption(finalSort);
+    setWorkerSortApplied(finalSort !== "name_asc" || draftWorkerGroup !== "none");
+    setWorkerGroup(groupChoices.includes(draftWorkerGroup) ? draftWorkerGroup : "none");
+    setExpandedGroups(null);
     setWorkerFiltersOpen(false);
+    setWorkerSortSheetOpen(false);
     setPicker(null);
+    bodyRef.current?.scrollTo({ top: 0 });
   };
 
   const resetWorkerFilters = () => {
     setDraftWorkerFilters({ ...defaultWorkerListFilters });
+    setDraftWorkerSort("name_asc");
+    setDraftWorkerGroup("none");
+    setSortManualToggle(false);
     setPicker(null);
   };
 
@@ -2744,6 +2828,51 @@ export function MobileCreatePartyWorkerFlow({
         setDraftWorkerFilters((prev) => ({
           ...prev,
           appStatus: id,
+        }));
+    } else if (picker === "worker_filter_department") {
+      title = tr("Department", "വകുപ്പ്");
+      const deptList = [
+        { id: "all", label: tr("All Departments", "എല്ലാ വകുപ്പുകളും") },
+        { id: "agri", label: tr("Agriculture Development & Farmers' Welfare", "കൃഷി വികസന കർഷക ക്ഷേമ വകുപ്പ്") },
+        { id: "animal", label: tr("Animal Husbandry & Dairy", "മൃഗസംരക്ഷണ ക്ഷീരവികസന വകുപ്പ്") },
+        { id: "social", label: tr("Social Justice & Women and Child Development", "സാമൂഹിക നീതി സ്ത്രീ വികസന വകുപ്പ്") },
+        { id: "it", label: tr("Electronics & Information Technology", "ഇലക്ട്രോണിക്സ് വിവര സാങ്കേതിക വകുപ്പ്") },
+        { id: "labour", label: tr("Labour & Skills", "തൊഴിൽ നൈപുണ്യ വകുപ്പ്") },
+        { id: "housing", label: tr("Housing & Urban Affairs", "ഭവന നഗരവികസന വകുപ്പ്") },
+        { id: "fisheries", label: tr("Fisheries & Culture", "ഫിഷറീസ് സാംസ്കാരിക വകുപ്പ്") },
+      ];
+      options = deptList.map((d) => ({
+        id: d.id,
+        label: d.label,
+        search: d.label.toLowerCase(),
+      }));
+      selectedId = draftWorkerFilters.departmentId || "all";
+      onPick = (id) =>
+        setDraftWorkerFilters((prev) => ({
+          ...prev,
+          departmentId: id,
+        }));
+    } else if (picker === "worker_filter_scheme_category") {
+      title = tr("Scheme Category", "പദ്ധതി വിഭാഗം");
+      const categoryList = [
+        { id: "all", label: tr("All Categories", "എല്ലാ വിഭാഗങ്ങളും") },
+        { id: "farming", label: tr("Agriculture & Farming", "കൃഷിയും കർഷക ക്ഷേമവും") },
+        { id: "pensions", label: tr("Financial Assistance & Pensions", "സാമ്പത്തിക സഹായവും പെൻഷനും") },
+        { id: "employment", label: tr("Self Employment & Entrepreneurship", "സ്വയംതൊഴിലും സംരംഭകത്വവും") },
+        { id: "health", label: tr("Healthcare & Welfare", "ആരോഗ്യവും ക്ഷേമവും") },
+        { id: "housing", label: tr("Housing & Infrastructure", "പാർപ്പിടവും അടിസ്ഥാന സൗകര്യങ്ങളും") },
+        { id: "education", label: tr("Education & Skill Development", "വിദ്യാഭ്യാസവും നൈപുണ്യ വികസനവും") },
+      ];
+      options = categoryList.map((c) => ({
+        id: c.id,
+        label: c.label,
+        search: c.label.toLowerCase(),
+      }));
+      selectedId = draftWorkerFilters.schemeCategoryId || "all";
+      onPick = (id) =>
+        setDraftWorkerFilters((prev) => ({
+          ...prev,
+          schemeCategoryId: id,
         }));
     } else if (picker === "worker_filter_scheme") {
       title = tr("Scheme Filter", "സ്കീം ഫിൽട്ടർ");
@@ -3797,7 +3926,27 @@ export function MobileCreatePartyWorkerFlow({
 
   const renderWorkerList = () => {
     const visibleWorkers = getVisibleWorkers();
+    const renderApplicationBadges = (stats: ReturnType<typeof getWorkerApplicationStats>, hideZero = false) => {
+      const selected = appliedWorkerFilters.appStatus || "all";
+      const badges = [
+        { key: "total", count: stats.total, label: tr("All applications", "എല്ലാ അപേക്ഷകളും"), color: "bg-[#172554]" },
+        { key: "beneficiary", count: stats.approved, label: tr("Beneficiaries", "ഗുണഭോക്താക്കൾ"), color: "bg-emerald-600" },
+        { key: "rejected", count: stats.rejected, label: tr("Rejected", "നിരസിച്ചത്"), color: "bg-red-600" },
+        { key: "review", count: stats.inReview, label: tr("In Review", "പരിശോധനയിൽ"), color: "bg-blue-600" },
+        { key: "pending", count: stats.pending, label: tr("Pending", "തീർപ്പാക്കാത്തവ"), color: "bg-orange-600" },
+      ];
+      return badges.filter(badge => (selected === "all" || badge.key === selected) && (!hideZero || badge.count > 0)).map(badge => (
+        <span key={badge.key} title={`${badge.label}: ${badge.count}`} aria-label={`${badge.label}: ${badge.count}`} className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[9px] font-black leading-none text-white ${badge.color}`}>{badge.count}</span>
+      ));
+    };
     const groups = new Map<string, { label: string; workers: WorkerProfile[] }>();
+    if (workerGroup === "orgDistrict") {
+      for (const district of organisationalDistricts) {
+        if (!appliedWorkerFilters.regionId || (REGION_ORGANISATIONAL_DISTRICTS[appliedWorkerFilters.regionId] || []).includes(district.id)) {
+          groups.set(district.id, { label: district[lang], workers: [] });
+        }
+      }
+    }
     for (const worker of visibleWorkers) {
       let id = "";
       let label = "";
@@ -3807,8 +3956,9 @@ export function MobileCreatePartyWorkerFlow({
         const region = ids.length === 1 ? regions.find((item) => item.id === ids[0]) : sourceUser?.regionEn ? regions.find((item) => item.en === sourceUser.regionEn || item.ml === sourceUser.regionMl) : undefined;
         if (region) { id = region.id; label = region[lang]; }
       } else if (workerGroup === "orgDistrict") {
-        const district = organisationalDistricts.find((item) => item.id === worker.orgDistrictId);
-        const validRegion = !appliedWorkerFilters.regionId || !!district && (REGION_ORGANISATIONAL_DISTRICTS[appliedWorkerFilters.regionId] || []).includes(district.id);
+        const candidates = organisationalDistricts.filter((item) => worker.districtId && (item.id === `od-${worker.districtId}` || item.id.startsWith(`od-${worker.districtId}-`)));
+        const district = organisationalDistricts.find((item) => item.id === worker.orgDistrictId) || organisationalDistricts.find((item) => (worker.orgDistrictNameEn && item.en === worker.orgDistrictNameEn) || (worker.orgDistrictNameMl && item.ml === worker.orgDistrictNameMl)) || (candidates.length === 1 ? candidates[0] : undefined);
+        const validRegion = district && (!appliedWorkerFilters.regionId || (REGION_ORGANISATIONAL_DISTRICTS[appliedWorkerFilters.regionId] || []).includes(district.id));
         if (district && validRegion) { id = district.id; label = district[lang]; }
       } else if (workerGroup === "mandalam") {
         const unit = constituencies.find((item) => item.id === worker.constituencyId) || (sourceUser ? constituencies.find((item) => item.districtId === sourceUser.districtId && (item.en === sourceUser.constituencyEn || item.ml === sourceUser.constituencyMl)) : undefined);
@@ -3867,7 +4017,7 @@ export function MobileCreatePartyWorkerFlow({
           </div>
         ) : (
           displayGroups.map((group) => <div key={group.id} className={workerGroup === "none" ? "space-y-1" : "mb-1 overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"}>
-            {workerGroup !== "none" && <button type="button" aria-expanded={openGroups.includes(group.id)} onClick={() => setExpandedGroups(openGroups.includes(group.id) ? openGroups.filter((id) => id !== group.id) : [...openGroups, group.id])} className="flex w-full items-center gap-1.5 px-2.5 py-1.5 text-left text-[11px] font-bold text-slate-800 dark:text-slate-100"><span className="flex min-w-0 flex-1 items-center gap-1"><UserRound aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#ff5500]" /><span className="truncate">{group.label}</span><span className="shrink-0 text-slate-500 dark:text-slate-400" aria-label={tr(`${group.workers.length} users`, `${group.workers.length} ഉപയോക്താക്കൾ`)}>({group.workers.length})</span></span><span className="flex shrink-0 items-center gap-1">{(() => { const totals = group.workers.reduce((sum, user) => { const stats = getWorkerApplicationStats(user); return { total: sum.total + stats.total, approved: sum.approved + stats.approved, rejected: sum.rejected + stats.rejected, inReview: sum.inReview + stats.inReview, pending: sum.pending + stats.pending }; }, { total: 0, approved: 0, rejected: 0, inReview: 0, pending: 0 }); return ([['total', tr('Applications', 'അപേക്ഷകൾ'), 'bg-[#172554]'], ['approved', tr('Approved', 'അംഗീകരിച്ചത്'), 'bg-emerald-600'], ['rejected', tr('Rejected', 'നിരസിച്ചത്'), 'bg-red-600'], ['inReview', tr('In Review', 'പരിശോധനയിൽ'), 'bg-blue-600'], ['pending', tr('Pending', 'തീർപ്പാക്കാത്തവ'), 'bg-orange-600']] as const).map(([key, title, color]) => <span key={key} title={`${title}: ${totals[key]}`} aria-label={`${title}: ${totals[key]}`} className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[9px] font-black text-white ${color}`}>{totals[key]}</span>); })()}<ChevronRight className={`h-3.5 w-3.5 text-slate-400 transition-transform ${openGroups.includes(group.id) ? 'rotate-90' : ''}`} /></span></button>}
+            {workerGroup !== "none" && <button type="button" aria-expanded={openGroups.includes(group.id)} onClick={() => setExpandedGroups(openGroups.includes(group.id) ? openGroups.filter((id) => id !== group.id) : [...openGroups, group.id])} className="flex w-full items-center gap-1.5 px-2.5 py-1.5 text-left text-[11px] font-bold text-slate-800 dark:text-slate-100"><span className="flex min-w-0 flex-1 items-center gap-1"><UserRound aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#ff5500]" /><span className="truncate">{group.label}</span>{group.workers.length > 0 && <span className="shrink-0 text-slate-500 dark:text-slate-400" aria-label={tr(`${group.workers.length} users`, `${group.workers.length} ഉപയോക്താക്കൾ`)}>({group.workers.length})</span>}</span><span className="flex shrink-0 items-center gap-1">{(() => { const totals = group.workers.reduce((sum, user) => { const stats = getWorkerApplicationStats(user); return { total: sum.total + stats.total, approved: sum.approved + stats.approved, rejected: sum.rejected + stats.rejected, inReview: sum.inReview + stats.inReview, pending: sum.pending + stats.pending }; }, { total: 0, approved: 0, rejected: 0, inReview: 0, pending: 0 }); return renderApplicationBadges(totals, true); })()}<ChevronRight className={`h-3.5 w-3.5 text-slate-400 transition-transform ${openGroups.includes(group.id) ? 'rotate-90' : ''}`} /></span></button>}
             <div className={workerGroup === "none" ? "space-y-1" : openGroups.includes(group.id) ? "space-y-1 px-1.5 pb-1.5" : "hidden"}>
             {(workerGroup === "none" || openGroups.includes(group.id)) && group.workers.map((worker) => {
             const designation = lang === "ml" ? worker.designationMl : worker.designationEn;
@@ -3910,13 +4060,7 @@ export function MobileCreatePartyWorkerFlow({
                     </p>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
-                    {([
-                      [stats.total, tr("All applications", "എല്ലാ അപേക്ഷകളും"), "bg-[#172554]"],
-                      [stats.approved, tr("Beneficiaries", "ഗുണഭോക്താക്കൾ"), "bg-emerald-600"],
-                      [stats.rejected, tr("Rejected", "നിരസിച്ചത്"), "bg-red-600"],
-                      [stats.inReview, tr("In Review", "പരിശോധനയിൽ"), "bg-blue-600"],
-                      [stats.pending, tr("Pending", "തീർപ്പാക്കാത്തവ"), "bg-orange-600"],
-                    ] as const).map(([count, label, color]) => count > 0 ? <span key={label} title={`${label}: ${count}`} aria-label={`${label}: ${count}`} className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[9px] font-black leading-none text-white ${color}`}>{count}</span> : <span key={label} aria-label={`${label}: 0`} className="h-5 w-5 shrink-0" />)}
+                    {renderApplicationBadges(stats)}
 
                     <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
                       <ChevronRight className="h-3.5 w-3.5" />
@@ -3933,11 +4077,35 @@ export function MobileCreatePartyWorkerFlow({
 
   const renderWorkerFilters = () => {
     if (!workerFiltersOpen) return null;
-    const statusOptions: { id: WorkerListFilters["status"]; en: string; ml: string }[] = [
+
+    const statusOptions: { id: string; label: string; color: string }[] = [
+      { id: "all", label: tr("All Statuses", "എല്ലാ സ്റ്റാറ്റസുകളും"), color: "" },
+      { id: "total", label: tr("Total Applications", "ആകെ അപേക്ഷകൾ"), color: "bg-[#172554] dark:bg-blue-300" },
+      { id: "beneficiary", label: tr("Beneficiaries", "ഗുണഭോക്താക്കൾ"), color: "bg-[#10b981]" },
+      { id: "rejected", label: tr("Rejected", "നിരസിച്ചു"), color: "bg-[#ef4444]" },
+      { id: "review", label: tr("In Review", "പരിശോധനയിൽ"), color: "bg-[#3b82f6]" },
+      { id: "pending", label: tr("Pending", "തീർപ്പാക്കാത്തവ"), color: "bg-[#ff5500]" },
+    ];
+
+    const userStatusOptions: { id: WorkerListFilters["status"]; en: string; ml: string }[] = [
       { id: "all", en: "All", ml: "എല്ലാം" },
       { id: "Active", en: "Active", ml: "സജീവം" },
       { id: "Inactive", en: "Inactive", ml: "നിഷ്ക്രിയം" },
     ];
+
+    const sortOptions = [
+      { id: "apps", label: tr("Applications", "അപേക്ഷകൾ") },
+      { id: "benefits", label: tr("Beneficiaries", "ഗുണഭോക്താക്കൾ") },
+      { id: "pending", label: tr("Pending", "തീർപ്പാക്കാത്തവ") },
+      { id: "in_review", label: tr("In Review", "പരിശോധനയിൽ") },
+      { id: "rejected", label: tr("Rejected", "നിരസിച്ചത്") },
+      { id: "name", label: tr("User Name", "ഉപയോക്താവിന്റെ പേര്") },
+    ];
+
+    const split = draftWorkerSort.lastIndexOf("_");
+    const sortMetric = draftWorkerSort.slice(0, split);
+    const sortDirection = draftWorkerSort.slice(split + 1);
+
     const level = draftWorkerFilters.level;
     const showRegion = level === "region";
     const showDistrict = level === "org_district" || level === "district" || level === "mandalam" || level === "assembly_constituency" || level === "area" || level === "ward" || level === "booth";
@@ -3947,6 +4115,7 @@ export function MobileCreatePartyWorkerFlow({
     const showWard = level === "ward";
     const showBooth = level === "booth";
     const showOrgUnit = level === "org_unit";
+
     const filterLevelDisplayMap: Record<string, { en: string; ml: string }> = {
       state: { en: "State", ml: "സംസ്ഥാനം" },
       region: { en: "Region", ml: "റീജിയൺ" },
@@ -3960,267 +4129,579 @@ export function MobileCreatePartyWorkerFlow({
       org_unit: { en: "Party Organisational Unit", ml: "പാർട്ടി ഓർഗനൈസേഷണൽ യൂണിറ്റ്" },
     };
     const selectedLevelDisplay = filterLevelDisplayMap[level]?.[lang] || assignmentLevels.find((item) => item.id === level)?.[lang];
+
     const draftFilterCount = countActiveWorkerFilters(draftWorkerFilters);
+    const isSortActive = draftWorkerSort !== "name_asc" || draftWorkerGroup !== "none";
+    const totalDraftCount = draftFilterCount + (isSortActive ? 1 : 0);
+
+    const getLocationSummary = () => {
+      if (level === "all" || level === "state") return tr("State", "സംസ്ഥാനം");
+      if (level === "region") {
+        const reg = regions.find((r) => r.id === draftWorkerFilters.regionId);
+        return reg ? reg[lang] : tr("Region", "റീജിയൺ");
+      }
+      if (level === "org_district" || level === "district") {
+        const dist = districts.find((d) => d.id === draftWorkerFilters.districtId) || organisationalDistricts.find((d) => d.id === draftWorkerFilters.districtId);
+        return dist ? dist[lang] : tr("District", "ജില്ല");
+      }
+      if (level === "mandalam" || level === "assembly_constituency") {
+        const consti = constituencies.find((c) => c.id === draftWorkerFilters.constituencyId);
+        return consti ? consti[lang] : tr("Mandalam", "മണ്ഡലം");
+      }
+      if (level === "area") {
+        const lb = panchayats.find((p) => p.id === draftWorkerFilters.localBodyId);
+        return lb ? lb[lang] : tr("Area", "ഏരിയ");
+      }
+      return selectedLevelDisplay || tr("Location", "ലൊക്കേഷൻ");
+    };
+
+    const getUserSummary = () => {
+      if (draftWorkerFilters.designationId !== "all") {
+        const des = allDesignationChoices.find((d) => d.id === draftWorkerFilters.designationId);
+        if (des) return des[lang];
+      }
+      if (draftWorkerFilters.appRole !== "all") {
+        const role = rolePresets.find((r) => r.id === draftWorkerFilters.appRole);
+        if (role) return role[lang];
+      }
+      if (draftWorkerFilters.status !== "all") {
+        return draftWorkerFilters.status;
+      }
+      return tr("All Users", "എല്ലാ ഉപയോക്താക്കളും");
+    };
+
+    const getGroupSortSummary = () => {
+      const metricNames: Record<string, { en: string; ml: string }> = {
+        apps: { en: "Applications", ml: "അപേക്ഷകൾ" },
+        benefits: { en: "Beneficiaries", ml: "ഗുണഭോക്താക്കൾ" },
+        pending: { en: "Pending", ml: "തീർപ്പാക്കാത്തവ" },
+        in_review: { en: "In Review", ml: "പരിശോധനയിൽ" },
+        rejected: { en: "Rejected", ml: "നിരസിച്ചത്" },
+        name: { en: "User Name", ml: "പേര്" },
+      };
+      const nameLabel = metricNames[sortMetric]?.[lang] || sortMetric;
+      const dirLabel = sortMetric === "name"
+        ? (sortDirection === "asc" ? "A-Z" : "Z-A")
+        : (sortDirection === "desc" ? "High to Low" : "Low to High");
+      return `${nameLabel} (${dirLabel})`;
+    };
+
+    const categories: {
+      id: FilterSortCategory;
+      label: string;
+      icon: React.ComponentType<{ className?: string }>;
+      summary: string;
+    }[] = [
+      {
+        id: "status",
+        label: tr("Status", "സ്റ്റാറ്റസ്"),
+        icon: CheckCircle2,
+        summary: getWorkerAppStatusLabel(draftWorkerFilters.appStatus || "all", lang),
+      },
+      {
+        id: "location",
+        label: tr("Location", "ലൊക്കേഷൻ"),
+        icon: MapPin,
+        summary: getLocationSummary(),
+      },
+      {
+        id: "user",
+        label: tr("Users", "ഉപയോക്താക്കൾ"),
+        icon: Users,
+        summary: getUserSummary(),
+      },
+      {
+        id: "group_sort",
+        label: tr("Sort", "ക്രമീകരണം"),
+        icon: ArrowUpDown,
+        summary: getGroupSortSummary(),
+      },
+      {
+        id: "scheme",
+        label: tr("Scheme", "പദ്ധതി"),
+        icon: FileText,
+        summary: getWorkerSchemeLabel(draftWorkerFilters.schemeId || "all", lang),
+      },
+    ];
 
     return (
       <div
-        className="absolute inset-0 z-[110] flex items-end bg-black/55 animate-in fade-in duration-150"
+        className="absolute inset-0 z-[110] flex items-end bg-black/60 animate-in fade-in duration-200"
         onClick={closeWorkerFilters}
       >
         <div
-          className="flex max-h-[88%] w-full flex-col rounded-t-2xl border-t border-orange-100 bg-white shadow-2xl animate-in slide-in-from-bottom duration-200 dark:border-slate-800 dark:bg-slate-900"
+          role="dialog"
+          aria-modal="true"
+          aria-label={tr("Filter & Sort Users", "ഉപയോക്താക്കളെ ഫിൽട്ടർ ചെയ്യുകയും ക്രമീകരിക്കുകയും ചെയ്യുക")}
+          className="flex h-auto max-h-[85%] min-h-[65%] w-full flex-col overflow-hidden rounded-t-[24px] border-t border-slate-100 bg-white shadow-2xl animate-in slide-in-from-bottom duration-200 dark:border-slate-800 dark:bg-slate-900"
           onClick={(event) => event.stopPropagation()}
         >
-          <div className="shrink-0 border-b border-slate-100 px-3.5 pb-2.5 pt-2 dark:border-slate-800">
-            <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-slate-200 dark:bg-slate-700" />
+          {/* Header */}
+          <div className="shrink-0 border-b border-slate-100 px-4 pb-2 pt-2 dark:border-slate-800">
+            <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-700" />
             <div className="flex items-center justify-between gap-2">
-              <div>
-                <h3 className="flex items-center gap-1.5 text-[13px] font-extrabold text-slate-900 dark:text-white">
-                  <Filter className="h-4 w-4 text-[#ff5500] stroke-[2.2]" />
-                  {tr("Filter users", "ഉപയോക്താക്കളെ ഫിൽട്ടർ ചെയ്യുക")}
-                  {draftFilterCount > 0 ? (
-                    <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-[#ff5500] px-1 text-[8.5px] font-black text-white">
-                      {draftFilterCount}
-                    </span>
-                  ) : null}
-                </h3>
-              </div>
+              <h3 className="flex items-center gap-2 text-sm font-extrabold text-slate-900 dark:text-white">
+                <SlidersHorizontal className="h-4 w-4 text-[#ff5500] stroke-[2.2]" />
+                {tr("Filter & Sort Users", "ഉപയോക്തൃ ഫിൽട്ടർ & സോർട്ട്")}
+                {totalDraftCount > 0 && (
+                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#ff5500] px-1.5 text-[11px] font-extrabold text-white">
+                    {totalDraftCount}
+                  </span>
+                )}
+              </h3>
               <button
                 type="button"
+                aria-label="Close"
                 onClick={closeWorkerFilters}
-                className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition hover:bg-slate-200 hover:text-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700"
+                className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700"
               >
-                <X className="h-4 w-4" />
+                <X className="h-4 w-4 stroke-[2.2]" />
               </button>
             </div>
           </div>
 
-          <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-3.5 py-3 [scrollbar-width:thin]">
-            <div className="space-y-2.5">
-              <PickerButton
-                label={tr("Location Level", "ലൊക്കേഷൻ ലെവൽ")}
-                value={
-                  isUserView
-                    ? tr("Area", "ഏരിയ")
-                    : level === "all"
-                      ? tr("All levels", "എല്ലാ ലെവലുകളും")
-                      : selectedLevelDisplay || ""
-                }
-                placeholder={tr("All levels", "എല്ലാ ലെവലുകളും")}
-                disabled={isUserView}
-                onClick={isUserView ? () => {} : () => openPicker("worker_filter_level")}
-              />
+          {/* Body: Left 33% category nav, Right 67% panel */}
+          <div className="flex min-h-0 flex-1 overflow-hidden">
+            {/* Left Category Nav (33%) */}
+            <div className="w-[33%] shrink-0 border-r border-slate-200/80 bg-slate-50 dark:border-slate-800 dark:bg-slate-800/40 overflow-y-auto">
+              {categories.map((cat) => {
+                const isActive = filterSortCategory === cat.id;
+                const Icon = cat.icon;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setFilterSortCategory(cat.id)}
+                    className={`relative flex w-full items-center border-b border-slate-100 dark:border-slate-800 px-3 py-3 text-left transition-colors ${
+                      isActive
+                        ? "bg-white font-bold text-[#ff5500] dark:bg-slate-900"
+                        : "text-slate-600 hover:bg-slate-100/60 dark:text-slate-400 dark:hover:bg-slate-800/40"
+                    }`}
+                  >
+                    {isActive && (
+                      <span className="absolute left-0 top-0 bottom-0 w-1 bg-[#ff5500] rounded-r" />
+                    )}
+                    <div className="flex items-center gap-1.5 w-full min-w-0">
+                      <Icon className={`h-3.5 w-3.5 shrink-0 ${isActive ? "text-[#ff5500]" : "text-slate-400"}`} />
+                      <span className="text-xs font-bold truncate">{cat.label}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
 
-              {level === "state" ? (
-                <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900">
-                  <Landmark className="h-4 w-4 shrink-0 text-[#ff5500] dark:text-orange-300" />
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-extrabold text-slate-900 dark:text-white">
-                      {tr("Kerala", "കേരളം")}
-                    </p>
-                    <p className="text-[9px] font-medium text-slate-500 dark:text-slate-400">
-                      {tr("Statewide assignment", "സംസ്ഥാന വ്യാപക അസൈൻമെന്റ്")}
-                    </p>
+            {/* Right Configuration Panel (67%) */}
+            <div className="w-[67%] min-h-0 flex-1 overflow-y-auto p-3.5 space-y-3.5 [scrollbar-width:none]">
+              {filterSortCategory === "status" && (
+                <div className="space-y-1.5">
+                  <p className="text-[10px] font-bold text-slate-700 dark:text-slate-300 opacity-70 px-1 mb-2 uppercase tracking-wider">
+                    {tr("Application Status", "അപേക്ഷാ സ്റ്റാറ്റസ്")}
+                  </p>
+                  <div role="radiogroup" className="space-y-0.5">
+                    {statusOptions.map((opt) => {
+                      const isSelected = (draftWorkerFilters.appStatus || "all") === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={isSelected}
+                          onClick={() => setDraftWorkerFilters((prev) => ({ ...prev, appStatus: opt.id }))}
+                          className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left transition ${
+                            isSelected
+                              ? "bg-orange-50/80 text-[#ff5500] font-extrabold dark:bg-orange-950/40"
+                              : "text-slate-800 font-semibold hover:bg-slate-100/60 dark:text-slate-200 dark:hover:bg-slate-800/50"
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-[11px] leading-snug truncate">{opt.label}</span>
+                            {opt.id !== "all" && <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full shrink-0 ${opt.color}`} />}
+                          </div>
+                          <div className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                            isSelected
+                              ? "border-[#ff5500] bg-[#ff5500] text-white"
+                              : "border-slate-300 dark:border-slate-600"
+                          }`}>
+                            {isSelected && <Check className="h-2.5 w-2.5 stroke-[3]" />}
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
-              ) : null}
+              )}
 
-              {showRegion ? (
-                <PickerButton
-                  label={tr("Select Region", "റീജിയൺ തിരഞ്ഞെടുക്കുക")}
-                  value={
-                    workerFilterRegion
-                      ? workerFilterRegion[lang]
-                      : tr("All Regions", "എല്ലാ റീജിയണുകളും")
-                  }
-                  placeholder={tr("All Regions", "എല്ലാ റീജിയണുകളും")}
-                  onClick={() => openPicker("worker_filter_region")}
-                />
-              ) : null}
+              {filterSortCategory === "location" && (
+                <div className="space-y-2.5">
+                  <PickerButton
+                    label={tr("Location Level", "ലൊക്കേഷൻ ലെവൽ")}
+                    value={
+                      isUserView
+                        ? tr("Area", "ഏരിയ")
+                        : level === "all"
+                          ? tr("All levels", "എല്ലാ ലെവലുകളും")
+                          : selectedLevelDisplay || ""
+                    }
+                    placeholder={tr("All levels", "എല്ലാ ലെവലുകളും")}
+                    disabled={isUserView}
+                    onClick={isUserView ? () => {} : () => openPicker("worker_filter_level")}
+                  />
 
-              {showDistrict ? (
-                <PickerButton
-                  label={tr("Organisational District", "ഓർഗനൈസേഷണൽ ജില്ല")}
-                  value={
-                    workerFilterDistrict
-                      ? workerFilterDistrict[lang]
-                      : tr("All Org Districts", "എല്ലാ ഓർഗനൈസേഷണൽ ജില്ലകളും")
-                  }
-                  placeholder={tr("All Org Districts", "എല്ലാ ഓർഗനൈസേഷണൽ ജില്ലകളും")}
-                  onClick={() => openPicker("worker_filter_district")}
-                />
-              ) : null}
-
-              {showConstituency ? (
-                <PickerButton
-                  label={tr("Assembly Constituency", "നിയോജകമണ്ഡലം")}
-                  value={
-                    workerFilterConstituency
-                      ? workerFilterConstituency[lang]
-                      : tr("All constituencies", "എല്ലാ മണ്ഡലങ്ങളും")
-                  }
-                  placeholder={tr("All constituencies", "എല്ലാ മണ്ഡലങ്ങളും")}
-                  disabled={false}
-                  onClick={() => openPicker("worker_filter_constituency")}
-                />
-              ) : null}
-
-              {showLocalBodyType ? (
-                <PickerButton
-                  label={tr("Local Body Type", "തദ്ദേശ സ്ഥാപന തരം")}
-                  value={
-                    workerFilterLocalBodyType
-                      ? workerFilterLocalBodyType[lang]
-                      : draftWorkerFilters.districtId
-                        ? tr("Any type", "ഏത് തരവും")
-                        : tr("Select a district first", "ആദ്യം ജില്ല തിരഞ്ഞെടുക്കുക")
-                  }
-                  placeholder={tr("Any type", "ഏത് തരവും")}
-                  disabled={!draftWorkerFilters.districtId}
-                  onClick={() => openPicker("worker_filter_local_body_type")}
-                />
-              ) : null}
-
-              {showLocalBody ? (
-                <PickerButton
-                  label={level === "ward" || level === "area" ? tr("Area", "ഏരിയ") : tr("Local Body", "തദ്ദേശ സ്ഥാപനം")}
-                  value={
-                    workerFilterLocalBody
-                      ? workerFilterLocalBody[lang]
-                      : draftWorkerFilters.districtId || draftWorkerFilters.constituencyId
-                        ? level === "ward" || level === "area"
-                          ? tr("Any area", "ഏത് ഏരിയയും")
-                          : tr("Any local body", "ഏത് തദ്ദേശ സ്ഥാപനവും")
-                        : tr(
-                            "Select a district first",
-                            "ആദ്യം ജില്ല തിരഞ്ഞെടുക്കുക",
-                          )
-                  }
-                  placeholder={level === "ward" || level === "area" ? tr("Any area", "ഏത് ഏരിയയും") : tr("Any local body", "ഏത് തദ്ദേശ സ്ഥാപനവും")}
-                  disabled={!draftWorkerFilters.districtId && !draftWorkerFilters.constituencyId}
-                  onClick={() => openPicker("worker_filter_local_body")}
-                />
-              ) : null}
-
-              {showWard ? (
-                <PickerButton
-                  label={tr("Ward", "വാർഡ്")}
-                  value={
-                    workerFilterWard
-                      ? workerFilterWard[lang === "ml" ? "displayMl" : "displayEn"]
-                      : draftWorkerFilters.localBodyId
-                        ? tr("Any ward", "ഏത് വാർഡും")
-                        : tr("Select an area first", "ആദ്യം ഏരിയ തിരഞ്ഞെടുക്കുക")
-                  }
-                  placeholder={tr("Any ward", "ഏത് വാർഡും")}
-                  disabled={!draftWorkerFilters.localBodyId}
-                  onClick={() => openPicker("worker_filter_ward")}
-                />
-              ) : null}
-
-              {showBooth ? (
-                <PickerButton
-                  label={tr("Booth", "ബൂത്ത്")}
-                  value={
-                    workerFilterBooth
-                      ? workerFilterBooth[lang === "ml" ? "nameMl" : "nameEn"]
-                      : draftWorkerFilters.constituencyId
-                        ? tr("All booths", "എല്ലാ ബൂത്തുകളും")
-                        : tr("Select a constituency first", "ആദ്യം മണ്ഡലം തിരഞ്ഞെടുക്കുക")
-                  }
-                  placeholder={tr("All booths", "എല്ലാ ബൂത്തുകളും")}
-                  disabled={!draftWorkerFilters.constituencyId}
-                  onClick={() => openPicker("worker_filter_booth")}
-                />
-              ) : null}
-
-              {showOrgUnit ? (
-                <PickerButton
-                  label={tr("Party Organisational Unit", "പാർട്ടി ഓർഗനൈസേഷണൽ യൂണിറ്റ്")}
-                  value={
-                    workerFilterOrgUnit
-                      ? getPartyOrgPath(workerFilterOrgUnit.id, lang)
-                      : tr("All party units", "എല്ലാ പാർട്ടി യൂണിറ്റുകളും")
-                  }
-                  placeholder={tr("All party units", "എല്ലാ പാർട്ടി യൂണിറ്റുകളും")}
-                  hint={tr(
-                    "Uses the administrator-configured party hierarchy.",
-                    "അഡ്മിനിസ്ട്രേറ്റർ ക്രമീകരിച്ച പാർട്ടി ഘടന ഉപയോഗിക്കുന്നു.",
+                  {level === "state" && (
+                    <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900">
+                      <Landmark className="h-4 w-4 shrink-0 text-[#ff5500] dark:text-orange-300" />
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-extrabold text-slate-900 dark:text-white">
+                          {tr("Kerala", "കേരളം")}
+                        </p>
+                        <p className="text-[9px] font-medium text-slate-500 dark:text-slate-400">
+                          {tr("Statewide assignment", "സംസ്ഥാന വ്യാപക അസൈൻമെന്റ്")}
+                        </p>
+                      </div>
+                    </div>
                   )}
-                  onClick={() => openPicker("worker_filter_org_unit")}
-                />
-              ) : null}
 
-              <PickerButton
-                label={tr("Designation", "പദവി")}
-                value={
-                  draftWorkerFilters.designationId === "all" || !workerFilterDesignation
-                    ? tr("All designations", "എല്ലാ പദവികളും")
-                    : workerFilterDesignation[lang]
-                }
-                placeholder={tr("All designations", "എല്ലാ പദവികളും")}
-                hint={
-                  level === "all"
-                    ? tr(
-                        "Designations are narrowed by location level.",
-                        "ലൊക്കേഷൻ ലെവൽ അനുസരിച്ച് പദവികൾ ചുരുക്കുന്നു.",
-                      )
-                    : undefined
-                }
-                onClick={() => openPicker("worker_filter_designation")}
-              />
+                  {showRegion && (
+                    <PickerButton
+                      label={tr("Select Region", "റീജിയൺ തിരഞ്ഞെടുക്കുക")}
+                      value={
+                        workerFilterRegion
+                          ? workerFilterRegion[lang]
+                          : tr("All Regions", "എല്ലാ റീജിയണുകളും")
+                      }
+                      placeholder={tr("All Regions", "എല്ലാ റീജിയണുകളും")}
+                      onClick={() => openPicker("worker_filter_region")}
+                    />
+                  )}
 
-              <PickerButton
-                label={tr("Roles", "റോൾ")}
-                value={
-                  draftWorkerFilters.appRole === "all" || !workerFilterAppRole
-                    ? tr("All roles", "എല്ലാ റോളുകളും")
-                    : workerFilterAppRole[lang]
-                }
-                placeholder={tr("All roles", "എല്ലാ റോളുകളും")}
-                onClick={() => openPicker("worker_filter_app_role")}
-              />
+                  {showDistrict && (
+                    <PickerButton
+                      label={tr("Organisational District", "ഓർഗനൈസേഷണൽ ജില്ല")}
+                      value={
+                        workerFilterDistrict
+                          ? workerFilterDistrict[lang]
+                          : tr("All Org Districts", "എല്ലാ ഓർഗനൈസേഷണൽ ജില്ലകളും")
+                      }
+                      placeholder={tr("All Org Districts", "എല്ലാ ഓർഗനൈസേഷണൽ ജില്ലകളും")}
+                      onClick={() => openPicker("worker_filter_district")}
+                    />
+                  )}
 
-              <PickerButton
-                label={tr("User Status", "ഉപയോക്തൃ നില")}
-                value={
-                  statusOptions.find((o) => o.id === draftWorkerFilters.status)?.[lang] ||
-                  tr("All status", "എല്ലാ നിലകളും")
-                }
-                placeholder={tr("All status", "എല്ലാ നിലകളും")}
-                onClick={() => openPicker("worker_filter_status")}
-              />
+                  {showConstituency && (
+                    <PickerButton
+                      label={tr("Assembly Constituency", "നിയോജകമണ്ഡലം")}
+                      value={
+                        workerFilterConstituency
+                          ? workerFilterConstituency[lang]
+                          : tr("All constituencies", "എല്ലാ മണ്ഡലങ്ങളും")
+                      }
+                      placeholder={tr("All constituencies", "എല്ലാ മണ്ഡലങ്ങളും")}
+                      disabled={false}
+                      onClick={() => openPicker("worker_filter_constituency")}
+                    />
+                  )}
 
-              <PickerButton
-                label={tr("Status Filter", "സ്റ്റാറ്റസ് ഫിൽട്ടർ")}
-                value={getWorkerAppStatusLabel(draftWorkerFilters.appStatus || "all", lang)}
-                placeholder={tr("All Statuses", "എല്ലാ സ്റ്റാറ്റസുകളും")}
-                onClick={() => openPicker("worker_filter_app_status")}
-              />
+                  {showLocalBodyType && (
+                    <PickerButton
+                      label={tr("Local Body Type", "തദ്ദേശ സ്ഥാപന തരം")}
+                      value={
+                        workerFilterLocalBodyType
+                          ? workerFilterLocalBodyType[lang]
+                          : draftWorkerFilters.districtId
+                            ? tr("Any type", "ഏത് തരവും")
+                            : tr("Select a district first", "ആദ്യം ജില്ല തിരഞ്ഞെടുക്കുക")
+                      }
+                      placeholder={tr("Any type", "ഏത് തരവും")}
+                      disabled={!draftWorkerFilters.districtId}
+                      onClick={() => openPicker("worker_filter_local_body_type")}
+                    />
+                  )}
 
-              <PickerButton
-                label={tr("Scheme Filter", "സ്കീം ഫിൽട്ടർ")}
-                value={getWorkerSchemeLabel(draftWorkerFilters.schemeId || "all", lang)}
-                placeholder={tr("All Schemes", "എല്ലാ പദ്ധതികളും")}
-                onClick={() => openPicker("worker_filter_scheme")}
-              />
+                  {showLocalBody && (
+                    <PickerButton
+                      label={level === "ward" || level === "area" ? tr("Area", "ഏരിയ") : tr("Local Body", "തദ്ദേശ സ്ഥാപനം")}
+                      value={
+                        workerFilterLocalBody
+                          ? workerFilterLocalBody[lang]
+                          : draftWorkerFilters.districtId || draftWorkerFilters.constituencyId
+                            ? level === "ward" || level === "area"
+                              ? tr("Any area", "ഏത് ഏരിയയും")
+                              : tr("Any local body", "ഏത് തദ്ദേശ സ്ഥാപനവും")
+                            : tr("Select a district first", "ആദ്യം ജില്ല തിരഞ്ഞെടുക്കുക")
+                      }
+                      placeholder={level === "ward" || level === "area" ? tr("Any area", "ഏത് ഏരിയയും") : tr("Any local body", "ഏത് തദ്ദേശ സ്ഥാപനവും")}
+                      disabled={!draftWorkerFilters.districtId && !draftWorkerFilters.constituencyId}
+                      onClick={() => openPicker("worker_filter_local_body")}
+                    />
+                  )}
+
+                  {showWard && (
+                    <PickerButton
+                      label={tr("Ward", "വാർഡ്")}
+                      value={
+                        workerFilterWard
+                          ? workerFilterWard[lang === "ml" ? "displayMl" : "displayEn"]
+                          : draftWorkerFilters.localBodyId
+                            ? tr("Any ward", "ഏത് വാർഡും")
+                            : tr("Select an area first", "ആദ്യം ഏരിയ തിരഞ്ഞെടുക്കുക")
+                      }
+                      placeholder={tr("Any ward", "ഏത് വാർഡും")}
+                      disabled={!draftWorkerFilters.localBodyId}
+                      onClick={() => openPicker("worker_filter_ward")}
+                    />
+                  )}
+
+                  {showBooth && (
+                    <PickerButton
+                      label={tr("Booth", "ബൂത്ത്")}
+                      value={
+                        workerFilterBooth
+                          ? workerFilterBooth[lang === "ml" ? "nameMl" : "nameEn"]
+                          : draftWorkerFilters.constituencyId
+                            ? tr("All booths", "എല്ലാ ബൂത്തുകളും")
+                            : tr("Select a constituency first", "ആദ്യം മണ്ഡലം തിരഞ്ഞെടുക്കുക")
+                      }
+                      placeholder={tr("All booths", "എല്ലാ ബൂത്തുകളും")}
+                      disabled={!draftWorkerFilters.constituencyId}
+                      onClick={() => openPicker("worker_filter_booth")}
+                    />
+                  )}
+
+                  {showOrgUnit && (
+                    <PickerButton
+                      label={tr("Party Organisational Unit", "പാർട്ടി ഓർഗനൈസേഷണൽ യൂണിറ്റ്")}
+                      value={
+                        workerFilterOrgUnit
+                          ? getPartyOrgPath(workerFilterOrgUnit.id, lang)
+                          : tr("All party units", "എല്ലാ പാർട്ടി യൂണിറ്റുകളും")
+                      }
+                      placeholder={tr("All party units", "എല്ലാ പാർട്ടി യൂണിറ്റുകളും")}
+                      hint={tr(
+                        "Uses the administrator-configured party hierarchy.",
+                        "അഡ്മിനിസ്ട്രേറ്റർ ക്രമീകരിച്ച പാർട്ടി ഘടന ഉപയോഗിക്കുന്നു.",
+                      )}
+                      onClick={() => openPicker("worker_filter_org_unit")}
+                    />
+                  )}
+                </div>
+              )}
+
+              {filterSortCategory === "user" && (
+                <div className="space-y-2.5">
+                  <PickerButton
+                    label={tr("Designation", "പദവി")}
+                    value={
+                      draftWorkerFilters.designationId === "all" || !workerFilterDesignation
+                        ? tr("All designations", "എല്ലാ പദവികളും")
+                        : workerFilterDesignation[lang]
+                    }
+                    placeholder={tr("All designations", "എല്ലാ പദവികളും")}
+                    hint={
+                      level === "all"
+                        ? tr(
+                            "Designations are narrowed by location level.",
+                            "ലൊക്കേഷൻ ലെവൽ അനുസരിച്ച് പദവികൾ ചുരുക്കുന്നു.",
+                          )
+                        : undefined
+                    }
+                    onClick={() => openPicker("worker_filter_designation")}
+                  />
+
+                  <PickerButton
+                    label={tr("Roles", "റോൾ")}
+                    value={
+                      draftWorkerFilters.appRole === "all" || !workerFilterAppRole
+                        ? tr("All roles", "എല്ലാ റോളുകളും")
+                        : workerFilterAppRole[lang]
+                    }
+                    placeholder={tr("All roles", "എല്ലാ റോളുകളും")}
+                    onClick={() => openPicker("worker_filter_app_role")}
+                  />
+
+                  <PickerButton
+                    label={tr("User Status", "ഉപയോക്തൃ നില")}
+                    value={
+                      userStatusOptions.find((o) => o.id === draftWorkerFilters.status)?.[lang] ||
+                      tr("All status", "എല്ലാ നിലകളും")
+                    }
+                    placeholder={tr("All status", "എല്ലാ നിലകളും")}
+                    onClick={() => openPicker("worker_filter_status")}
+                  />
+                </div>
+              )}
+
+              {filterSortCategory === "scheme" && (
+                <div className="space-y-2.5">
+                  <PickerButton
+                    label={tr("Department", "വകുപ്പ്")}
+                    value={getWorkerDepartmentLabel(draftWorkerFilters.departmentId || "all", lang)}
+                    placeholder={tr("All Departments", "എല്ലാ വകുപ്പുകളും")}
+                    onClick={() => openPicker("worker_filter_department")}
+                  />
+                  <PickerButton
+                    label={tr("Scheme Category", "പദ്ധതി വിഭാഗം")}
+                    value={getWorkerSchemeCategoryLabel(draftWorkerFilters.schemeCategoryId || "all", lang)}
+                    placeholder={tr("All Categories", "എല്ലാ വിഭാഗങ്ങളും")}
+                    onClick={() => openPicker("worker_filter_scheme_category")}
+                  />
+                  <PickerButton
+                    label={tr("Scheme Filter", "സ്കീം ഫിൽട്ടർ")}
+                    value={getWorkerSchemeLabel(draftWorkerFilters.schemeId || "all", lang)}
+                    placeholder={tr("All Schemes", "എല്ലാ പദ്ധതികളും")}
+                    onClick={() => openPicker("worker_filter_scheme")}
+                  />
+                </div>
+              )}
+
+              {filterSortCategory === "group_sort" && (
+                <div className="space-y-3.5">
+                  <div>
+                    <span id="worker-group-label" className="block text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 mb-0.5">
+                      {tr("Group By", "ഗ്രൂപ്പ് ചെയ്യുക")}
+                    </span>
+                    <div className="relative">
+                      <button
+                        type="button"
+                        aria-labelledby="worker-group-label worker-group-value"
+                        aria-haspopup="listbox"
+                        aria-expanded={workerGroupPickerOpen}
+                        onClick={() => setWorkerGroupPickerOpen((open) => !open)}
+                        className="flex h-9 w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-3 text-left text-[11.5px] font-bold text-slate-900 shadow-2xs hover:border-orange-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                      >
+                        <span id="worker-group-value">{groupLabel(draftWorkerGroup)}</span>
+                        <ChevronDown className={`h-3.5 w-3.5 text-slate-400 transition-transform ${workerGroupPickerOpen ? "rotate-180" : ""}`} />
+                      </button>
+                      {workerGroupPickerOpen && (
+                        <div role="listbox" aria-labelledby="worker-group-label" className="mt-1 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-xl dark:border-slate-700 dark:bg-slate-800">
+                          {groupChoices.map((key) => (
+                            <button
+                              key={key}
+                              type="button"
+                              role="option"
+                              aria-selected={draftWorkerGroup === key}
+                              onClick={() => {
+                                setDraftWorkerGroup(key);
+                                setWorkerGroupPickerOpen(false);
+                              }}
+                              className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold transition ${
+                                draftWorkerGroup === key
+                                  ? "bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300"
+                                  : "text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700"
+                              }`}
+                            >
+                              <span>{groupLabel(key)}</span>
+                              {draftWorkerGroup === key && <Check className="h-4 w-4 text-orange-500" />}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <p id="worker-sort-label" className="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 mb-0.5">
+                      {tr("Sort By", "ക്രമീകരിക്കുക")}
+                    </p>
+                    <div className="relative">
+                      <button type="button" aria-labelledby="worker-sort-label worker-sort-value" aria-haspopup="listbox" aria-expanded={workerSortPickerOpen} onClick={() => setWorkerSortPickerOpen(open => !open)} className="flex h-9 w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-3 text-left text-[11.5px] font-bold text-slate-900 shadow-2xs hover:border-orange-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                        <span id="worker-sort-value">{sortOptions.find(option => option.id === sortMetric)?.label}</span>
+                        <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+                      </button>
+                    {workerSortPickerOpen && <div role="listbox" aria-labelledby="worker-sort-label" className="mt-1 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-xl dark:border-slate-700 dark:bg-slate-800">
+                      {sortOptions.map((option) => {
+                        const selected = sortMetric === option.id;
+                        return (
+                          <button
+                            key={option.id}
+                            type="button"
+                            role="option"
+                            aria-selected={selected}
+                            onClick={() => {
+                              const defaultDir = option.id === "name" ? "asc" : "desc";
+                              setDraftWorkerSort(`${option.id}_${defaultDir}` as WorkerSortOption);
+                              setSortManualToggle(true);
+                              setWorkerSortPickerOpen(false);
+                            }}
+                            className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold transition ${
+                              selected
+                                ? "bg-orange-50/80 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300"
+                                : "text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"
+                            }`}
+                          >
+                            <span>{option.label}</span>
+                            <span className={`flex h-4 w-4 items-center justify-center rounded-full border ${
+                              selected
+                                ? "border-orange-500 bg-orange-500 text-white"
+                                : "border-slate-300 dark:border-slate-600"
+                            }`}>
+                              {selected && <Check className="h-2.5 w-2.5 stroke-[3]" />}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>}
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1 px-0.5">
+                      {tr("Sort Order", "ക്രമം")}
+                    </p>
+                    <div role="radiogroup" aria-label="Sort Order" className="space-y-0.5 w-full">
+                      {(sortMetric === "name"
+                        ? [
+                            { id: "asc", label: "A to Z" },
+                            { id: "desc", label: "Z to A" },
+                          ]
+                        : [
+                            { id: "desc", label: tr("High to Low", "ഉയർന്നതിൽ നിന്ന് താഴേക്ക്") },
+                            { id: "asc", label: tr("Low to High", "താഴ്ന്നതിൽ നിന്ന് മുകളിലേക്ക്") },
+                          ]
+                      ).map((option) => (
+                        <button
+                          key={option.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={sortDirection === option.id}
+                          onClick={() => {
+                            setDraftWorkerSort(`${sortMetric}_${option.id}` as WorkerSortOption);
+                            setSortManualToggle(true);
+                          }}
+                          className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs transition ${
+                            sortDirection === option.id
+                              ? "bg-orange-50/80 text-[#ff5500] font-extrabold dark:bg-orange-950/40 dark:text-orange-400"
+                              : "text-slate-700 font-medium hover:bg-slate-100/60 dark:text-slate-200 dark:hover:bg-slate-800/50"
+                          }`}
+                        >
+                          <span className="flex items-center gap-2"><span className="text-sm">{option.id === "desc" ? "↓" : "↑"}</span>{option.label}</span>
+                          <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${sortDirection === option.id ? "border-[#ff5500] bg-[#ff5500]" : "border-slate-300 dark:border-slate-600"}`}>{sortDirection === option.id && <span className="h-1.5 w-1.5 rounded-full bg-white" />}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <p className="pt-1 text-[11px] leading-snug text-slate-400 dark:text-slate-500">{tr("Organise users within the selected location and view.", "തിരഞ്ഞെടുത്ത സ്ഥാനത്തും കാഴ്ചയിലും ഉപയോക്താക്കളെ ക്രമീകരിക്കുക.")}</p>
+                </div>
+              )}
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2 border-t border-slate-100 px-3.5 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-2.5 dark:border-slate-800">
+          {/* Fixed Footer */}
+          <div className="flex shrink-0 items-center gap-2.5 border-t border-slate-100 px-3.5 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-2.5 dark:border-slate-800 dark:bg-slate-900">
             <button
               type="button"
               onClick={resetWorkerFilters}
-              className="h-10 flex-1 rounded-lg border border-slate-200 bg-white text-[11px] font-extrabold text-slate-600 transition active:scale-[0.98] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+              className="flex w-1/3 min-w-0 items-center justify-center gap-1.5 rounded-lg border border-orange-300 bg-white px-2 py-2.5 text-xs font-bold text-[#EA580C] hover:bg-orange-50 dark:border-orange-600 dark:bg-slate-800 dark:text-orange-400 dark:hover:bg-slate-700"
             >
-              {tr("Reset", "പുനഃസജ്ജീകരിക്കുക")}
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>{tr("Reset All", "റീസെറ്റ് ചെയ്യുക")}</span>
             </button>
             <button
               type="button"
               onClick={applyWorkerFilters}
-              className="h-10 flex-[1.5] rounded-lg bg-gradient-to-r from-[#ff5500] to-[#e64a00] text-[11px] font-extrabold text-white shadow-md transition active:scale-[0.98]"
+              className="flex flex-1 min-w-0 items-center justify-center gap-1.5 rounded-lg bg-[#ff5500] px-2 py-2.5 text-xs font-extrabold text-white shadow-md hover:bg-orange-600"
             >
-              {tr("Apply Filters", "ഫിൽട്ടറുകൾ പ്രയോഗിക്കുക")}
+              <Check className="h-4 w-4 stroke-[2.8] shrink-0" />
+              {tr("Apply Filter", "ഫിൽട്ടർ പ്രയോഗിക്കുക")}
             </button>
           </div>
         </div>
@@ -4229,33 +4710,7 @@ export function MobileCreatePartyWorkerFlow({
   };
 
   const renderWorkerSortSheet = () => {
-    if (!workerSortSheetOpen) return null;
-    const options = [
-      { id: "apps", en: "Applications", ml: "അപേക്ഷകൾ" },
-      { id: "benefits", en: "Beneficiaries", ml: "ഗുണഭോക്താക്കൾ" },
-      { id: "pending", en: "Pending", ml: "തീർപ്പാക്കാത്തവ" },
-      { id: "in_review", en: "In Review", ml: "പരിശോധനയിൽ" },
-      { id: "rejected", en: "Rejected", ml: "നിരസിച്ചത്" },
-      { id: "name", en: "User Name", ml: "ഉപയോക്താവിന്റെ പേര്" },
-    ];
-    const split = draftWorkerSort.lastIndexOf("_");
-    const metric = draftWorkerSort.slice(0, split);
-    const direction = draftWorkerSort.slice(split + 1);
-    return <div className="absolute inset-0 z-[110] flex items-end bg-slate-950/60" onClick={() => setWorkerSortSheetOpen(false)}>
-      <div role="dialog" aria-modal="true" aria-label={tr("Sort users", "ഉപയോക്താക്കളെ ക്രമീകരിക്കുക")} onClick={event => event.stopPropagation()} className="flex max-h-[85%] w-full flex-col overflow-hidden rounded-t-[24px] border-t border-slate-200 bg-white p-4 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
-        <div className="mx-auto mb-3 h-1 w-10 shrink-0 rounded-full bg-slate-300 dark:bg-slate-700" />
-        <div className="mb-2 flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 pb-2 dark:border-slate-800"><h2 className="flex min-w-0 items-center gap-2 text-sm font-extrabold text-slate-900 dark:text-white"><ArrowUpDown className="h-4 w-4 shrink-0 text-[#ff5500]" />{tr("Sort & Group Users", "ഉപയോക്താക്കളെ ക്രമീകരിക്കുക")}</h2><button type="button" aria-label="Close" onClick={() => setWorkerSortSheetOpen(false)} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300"><X className="h-4 w-4" /></button></div>
-        <span id="worker-group-label" className="px-3 pb-1 text-[10px] font-bold text-slate-500 dark:text-slate-400">{tr("Group By", "ഗ്രൂപ്പ് ചെയ്യുക")}</span>
-        <div className="relative mx-3 mb-1">
-          <button type="button" aria-labelledby="worker-group-label worker-group-value" aria-haspopup="listbox" aria-expanded={workerGroupPickerOpen} onClick={() => setWorkerGroupPickerOpen((open) => !open)} className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-xs font-semibold text-slate-800 transition hover:border-orange-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
-            <span id="worker-group-value">{groupLabel(draftWorkerGroup)}</span><ChevronDown className={`h-4 w-4 text-slate-400 transition-transform ${workerGroupPickerOpen ? "rotate-180" : ""}`} />
-          </button>
-          {workerGroupPickerOpen && <div role="listbox" aria-labelledby="worker-group-label" className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-xl dark:border-slate-700 dark:bg-slate-800">{groupChoices.map((key) => <button key={key} type="button" role="option" aria-selected={draftWorkerGroup === key} onClick={() => { setDraftWorkerGroup(key); setWorkerGroupPickerOpen(false); }} className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-xs font-semibold transition ${draftWorkerGroup === key ? "bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300" : "text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700"}`}><span>{groupLabel(key)}</span>{draftWorkerGroup === key && <Check className="h-4 w-4 text-orange-500" />}</button>)}</div>}
-        </div>
-        <div className="min-h-0 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"><p className="px-3 pb-1 pt-2 text-[10px] font-bold text-slate-500 dark:text-slate-400">{tr("Sort By", "ക്രമീകരിക്കുക")}</p><div role="radiogroup" aria-label="Sort By">{options.map(option => { const selected = metric === option.id; return <button key={option.id} type="button" role="radio" aria-checked={selected} onClick={() => setDraftWorkerSort((option.id + (option.id === "name" ? "_asc" : "_desc")) as WorkerSortOption)} className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold ${selected ? "bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300" : "text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"}`}><span>{option[lang]}</span><span className={`flex h-4 w-4 items-center justify-center rounded-full border ${selected ? "border-orange-500 bg-orange-500 text-white" : "border-slate-300 dark:border-slate-600"}`}>{selected && <Check className="h-3 w-3" />}</span></button>; })}</div>
-        <p className="px-3 pb-1 pt-3 text-[10px] font-bold text-slate-500 dark:text-slate-400">{tr("Sort Order", "ക്രമം")}</p><div role="radiogroup" aria-label="Sort Order" className="mx-3 flex rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-800/70">{(metric === "name" ? [{ id: "asc", label: "A to Z" }, { id: "desc", label: "Z to A" }] : [{ id: "desc", label: tr("High to Low", "ഉയർന്നതിൽ നിന്ന് താഴേക്ക്") }, { id: "asc", label: tr("Low to High", "താഴ്ന്നതിൽ നിന്ന് മുകളിലേക്ക്") }]).map(option => <button key={option.id} type="button" role="radio" aria-checked={direction === option.id} onClick={() => setDraftWorkerSort((metric + "_" + option.id) as WorkerSortOption)} className={`flex-1 rounded-lg px-2 py-2 text-xs font-semibold ${direction === option.id ? "bg-white text-orange-700 shadow-sm dark:bg-slate-700 dark:text-orange-300" : "text-slate-500 dark:text-slate-400"}`}>{option.id === "desc" ? "↓" : "↑"} {option.label}</button>)}</div><p className="px-3 pt-2 text-[10px] text-slate-500 dark:text-slate-400">{tr("Users will be sorted by the selected criterion and order.", "തിരഞ്ഞെടുത്ത ക്രമത്തിൽ ഉപയോക്താക്കളെ കാണിക്കും.")}</p></div>
-        <div className="mt-3 flex shrink-0 gap-2"><button type="button" onClick={() => { setWorkerSortOption("name_asc"); setWorkerSortApplied(false); setWorkerGroup("none"); setWorkerSortSheetOpen(false); bodyRef.current?.scrollTo({ top: 0 }); }} className="rounded-lg border border-slate-300 px-4 py-2.5 text-xs font-bold text-slate-700 dark:border-slate-700 dark:text-slate-200">{tr("Reset", "റീസെറ്റ്")}</button><button type="button" onClick={() => { setWorkerSortOption(draftWorkerSort); setWorkerSortApplied(true); setWorkerGroup(groupChoices.includes(draftWorkerGroup) ? draftWorkerGroup : "none"); setExpandedGroups(null); setWorkerSortSheetOpen(false); bodyRef.current?.scrollTo({ top: 0 }); }} className="flex-1 rounded-lg bg-[#ff5500] py-2.5 text-xs font-extrabold text-white">{tr("Apply", "പ്രയോഗിക്കുക")}</button></div>
-      </div></div>;
+    return null;
   };
 
   const renderProfilePermissions = (
@@ -5971,43 +6426,6 @@ export function MobileCreatePartyWorkerFlow({
         )}
       </div>
 
-      {phase === "list" && (visibleFilterKeys.length > 0 || workerSortApplied) && (
-        <div className="flex min-w-0 items-center border-b border-slate-200/70 bg-[#FAF7F2]/90 dark:border-slate-800 dark:bg-slate-900/80 shrink-0">
-          <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto px-2.5 py-1.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden whitespace-nowrap">
-            {workerSortApplied && <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300"><button type="button" aria-label={tr("Reverse sort order", "ക്രമം വിപരീതമാക്കുക")} onClick={() => { setWorkerSortOption((previous) => `${previous.slice(0, previous.lastIndexOf("_"))}_${previous.endsWith("_asc") ? "desc" : "asc"}` as WorkerSortOption); bodyRef.current?.scrollTo({ top: 0 }); }}>{({ apps: tr("Applications", "അപേക്ഷകൾ"), benefits: tr("Beneficiaries", "ഗുണഭോക്താക്കൾ"), pending: tr("Pending", "തീർപ്പാക്കാത്തവ"), in_review: tr("In Review", "പരിശോധനയിൽ"), rejected: tr("Rejected", "നിരസിച്ചത്"), name: tr("User Name", "ഉപയോക്താവിന്റെ പേര്") } as Record<string, string>)[workerSortOption.slice(0, workerSortOption.lastIndexOf("_"))]} {workerSortOption.endsWith("_asc") ? "↑" : "↓"}</button><button type="button" aria-label={tr("Clear sorting", "ക്രമീകരണം ഒഴിവാക്കുക")} onClick={() => { setWorkerSortOption("name_asc"); setWorkerSortApplied(false); }}><X className="h-3 w-3" /></button></span>}
-            {visibleFilterKeys.map(key => {
-              const value = String(appliedWorkerFilters[key]);
-              const location = ["regionId", "districtId", "constituencyId", "localBodyType", "localBodyId", "wardId", "boothId", "orgUnitId"].includes(key);
-              const label = key === "level" ? assignmentLevels.find(item => item.id === value)?.[lang] : key === "designationId" ? allDesignationChoices.find(item => item.id === value)?.[lang] : key === "regionId" ? regions.find(item => item.id === value)?.[lang] : key === "districtId" ? (districts.find(item => item.id === value) || organisationalDistricts.find(item => item.id === value))?.[lang] : key === "constituencyId" ? constituencies.find(item => item.id === value)?.[lang] : key === "localBodyType" ? localBodyTypeOptions.find(item => item.id === value)?.[lang] : key === "localBodyId" ? panchayats.find(item => item.id === value)?.[lang] : key === "appRole" ? rolePresets.find(item => item.id === value)?.[lang] : key === "appStatus" ? getWorkerAppStatusLabel(value, lang) : key === "schemeId" ? getWorkerSchemeLabel(value, lang) : undefined;
-              return (
-                <span key={key} className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10.5px] font-semibold shadow-2xs ${location ? "border-orange-200/90 bg-orange-50 text-orange-800 dark:border-orange-800/60 dark:bg-orange-950/40 dark:text-orange-300" : "border-slate-200 bg-slate-100 text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"}`}>
-                  {location && <MapPin className="h-2.5 w-2.5 text-orange-500" />}
-                  <span>{label || value.replace(/[_-]/g, " ")}</span>
-                  <button type="button" aria-label={`Remove ${key}`} onClick={() => setAppliedWorkerFilters(prev => ({ ...prev, [key]: defaultWorkerListFilters[key] }))} className="ml-0.5 -mr-0.5 rounded-full p-0.5">
-                    <X className="h-2.5 w-2.5 stroke-[2.5]" />
-                  </button>
-                </span>
-              );
-            })}
-          </div>
-          <div className="h-4 w-px bg-slate-200/80 dark:bg-slate-700 shrink-0" />
-          <div className="shrink-0 px-2.5 py-1.5 flex items-center">
-            <button
-              type="button"
-              onClick={() => {
-                setAppliedWorkerFilters({ ...defaultWorkerListFilters });
-                setDraftWorkerFilters({ ...defaultWorkerListFilters });
-                setWorkerSortOption("name_asc");
-                setWorkerSortApplied(false);
-              }}
-              className="text-[10.5px] font-bold text-orange-600 hover:text-orange-700 dark:text-orange-400 hover:underline transition-colors cursor-pointer whitespace-nowrap"
-            >
-              {tr("Clear All", "എല്ലാം ഒഴിവാക്കുക")}
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Date, Sort & Filter Section above User Cards (Decreased height/padding per user request) */}
       {phase === "list" && (
         <div className="flex items-center justify-between border-b border-slate-200/80 bg-white px-3 py-1 text-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 shrink-0 shadow-2xs">
@@ -6051,51 +6469,94 @@ export function MobileCreatePartyWorkerFlow({
 
             <button
               type="button"
-              onClick={() => {
-                setDraftWorkerSort(workerSortOption);
-                setDraftWorkerGroup(workerGroup);
-                setWorkerGroupPickerOpen(false);
-                setWorkerSortSheetOpen(true);
-              }}
+              onClick={() => openFilterSortSheet("status")}
               className={`relative flex h-6.5 w-6.5 items-center justify-center rounded-full border transition-colors active:scale-95 shadow-2xs ${
-                workerSortOption !== "name_asc"
-                  ? "bg-[#ff5500] text-white border-orange-600"
-                  : "border-slate-200 bg-white text-[#ff5500] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-orange-400"
-              }`}
-              aria-label={tr("Sort users", "ഉപയോക്താക്കളെ ക്രമീകരിക്കുക")}
-              title={tr("Sort users", "ഉപയോക്താക്കളെ ക്രമീകരിക്കുക")}
-            >
-              <ArrowUpDown className={`h-3 w-3 stroke-[2.2] ${workerSortOption !== "name_asc" ? "text-white" : "text-[#ff5500] dark:text-orange-400"}`} />
-            </button>
-
-            <button
-              type="button"
-              onClick={openWorkerFilters}
-              className={`relative flex h-6.5 w-6.5 items-center justify-center rounded-full border transition-colors active:scale-95 shadow-2xs ${
-                appliedWorkerFilterCount > 0
-                  ? "bg-[#ff5500] text-white border-orange-600"
+                (appliedWorkerFilterCount > 0 || workerSortApplied)
+                  ? "border-orange-200 bg-white text-[#ff5500] dark:border-slate-700 dark:bg-slate-800 dark:text-orange-400"
                   : "border-slate-200 bg-white text-[#ff5500] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-orange-400"
               }`}
               aria-label={
-                appliedWorkerFilterCount > 0
+                (appliedWorkerFilterCount > 0 || workerSortApplied)
                   ? tr(
-                      `Filter users, ${appliedWorkerFilterCount} applied`,
-                      `ഉപയോക്താക്കളെ ഫിൽട്ടർ ചെയ്യുക, ${appliedWorkerFilterCount} പ്രയോഗിച്ചു`,
+                      `Filter & Sort, ${appliedWorkerFilterCount + (workerSortApplied ? 1 : 0)} applied`,
+                      `ഫിൽട്ടറും സോർട്ടും, ${appliedWorkerFilterCount + (workerSortApplied ? 1 : 0)} പ്രയോഗിച്ചു`,
                     )
-                  : tr("Filter users", "ഉപയോക്താക്കളെ ഫിൽട്ടർ ചെയ്യുക")
+                  : tr("Filter & Sort", "ഫിൽട്ടറും സോർട്ടും")
               }
-              title={tr("Filter users", "ഉപയോക്താക്കളെ ഫിൽട്ടർ ചെയ്യുക")}
+              title={tr("Filter & Sort", "ഫിൽട്ടറും സോർട്ടും")}
             >
-              <Filter className={`h-3 w-3 stroke-[2.2] ${appliedWorkerFilterCount > 0 ? "text-white" : "text-[#ff5500] dark:text-orange-400"}`} />
-              {appliedWorkerFilterCount > 0 ? (
+              <SlidersHorizontal className="h-3 w-3 stroke-[2.2] text-[#ff5500] dark:text-orange-400" />
+              {(appliedWorkerFilterCount > 0 || workerSortApplied) ? (
                 <span className="absolute -right-1 -top-1 flex h-3 min-w-3 items-center justify-center rounded-full bg-[#ff5500] px-1 text-[7.5px] font-black leading-none text-white ring-1.5 ring-white dark:ring-slate-900">
-                  {appliedWorkerFilterCount}
+                  {appliedWorkerFilterCount + (workerSortApplied ? 1 : 0)}
                 </span>
               ) : null}
             </button>
           </div>
         </div>
       )}
+      {phase === "list" && (visibleFilterKeys.length > 0 || workerSortApplied) && (
+        <div className="flex min-w-0 items-center border-b border-slate-200/70 bg-[#FAF7F2]/90 dark:border-slate-800 dark:bg-slate-900/80 shrink-0">
+          <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto px-2.5 py-1.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden whitespace-nowrap">
+            {visibleFilterKeys.map(key => {
+              const value = String(appliedWorkerFilters[key]);
+              const location = ["regionId", "districtId", "constituencyId", "localBodyType", "localBodyId", "wardId", "boothId", "orgUnitId"].includes(key);
+              const label = key === "level" ? assignmentLevels.find(item => item.id === value)?.[lang] : key === "designationId" ? allDesignationChoices.find(item => item.id === value)?.[lang] : key === "regionId" ? regions.find(item => item.id === value)?.[lang] : key === "districtId" ? (districts.find(item => item.id === value) || organisationalDistricts.find(item => item.id === value))?.[lang] : key === "constituencyId" ? constituencies.find(item => item.id === value)?.[lang] : key === "localBodyType" ? localBodyTypeOptions.find(item => item.id === value)?.[lang] : key === "localBodyId" ? panchayats.find(item => item.id === value)?.[lang] : key === "appRole" ? rolePresets.find(item => item.id === value)?.[lang] : key === "appStatus" ? getWorkerAppStatusLabel(value, lang) : key === "schemeId" ? getWorkerSchemeLabel(value, lang) : undefined;
+              const cat: FilterSortCategory =
+                key === "appStatus"
+                  ? "status"
+                  : location
+                  ? "location"
+                  : ["designationId", "appRole", "status"].includes(key)
+                  ? "user"
+                  : key === "schemeId"
+                  ? "scheme"
+                  : "status";
+              return (
+                <span
+                  key={key}
+                  onClick={() => openFilterSortSheet(cat)}
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10.5px] font-semibold shadow-2xs cursor-pointer transition ${location ? "border-orange-200/90 bg-orange-50 text-orange-800 hover:bg-orange-100/80 dark:border-orange-800/60 dark:bg-orange-950/40 dark:text-orange-300" : "border-slate-200 bg-slate-100 text-slate-800 hover:bg-slate-200/70 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"}`}
+                >
+                  {location && <MapPin className="h-2.5 w-2.5 text-orange-500" />}
+                  <span className="capitalize">{label || value.replace(/[_-]/g, " ")}</span>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${key}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setAppliedWorkerFilters(prev => ({ ...prev, [key]: defaultWorkerListFilters[key] }));
+                    }}
+                    className="ml-0.5 -mr-0.5 rounded-full p-0.5 hover:bg-slate-300/50 dark:hover:bg-slate-700"
+                  >
+                    <X className="h-2.5 w-2.5 stroke-[2.5]" />
+                  </button>
+                </span>
+              );
+            })}
+          </div>
+          <div className="h-4 w-px bg-slate-200/80 dark:bg-slate-700 shrink-0" />
+          <div className="shrink-0 px-2.5 py-1.5 flex items-center gap-1.5">
+            <button type="button" onClick={() => openFilterSortSheet("group_sort")} aria-label={tr("Sort and group users", "ഉപയോക്താക്കളെ ക്രമീകരിക്കുക")} className="flex h-5 w-5 items-center justify-center rounded-full border border-orange-300 bg-white text-[#ff5500] dark:border-orange-400">
+              <ArrowUpDown className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAppliedWorkerFilters({ ...defaultWorkerListFilters });
+                setDraftWorkerFilters({ ...defaultWorkerListFilters });
+                setWorkerSortOption("name_asc");
+                setWorkerGroup("none");
+                setWorkerSortApplied(false);
+              }}
+              className="text-[10.5px] font-bold text-orange-600 hover:text-orange-700 dark:text-orange-400 hover:underline transition-colors cursor-pointer whitespace-nowrap"
+            >
+              {tr("Clear All", "എല്ലാം ഒഴിവാക്കുക")}
+            </button>
+          </div>
+        </div>
+      )}
+
       <div
         ref={bodyRef}
         className={`flex-1 overflow-y-auto pb-[max(1.5rem,env(safe-area-inset-bottom))] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden ${phase === "list" ? "px-2.5 py-2" : "px-3.5 py-3"} ${
