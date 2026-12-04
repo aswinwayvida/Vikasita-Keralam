@@ -1109,6 +1109,7 @@ export function MobileCreatePartyWorkerFlow({
   const [profilePhotoError, setProfilePhotoError] = useState("");
   const [focusAccessAreas, setFocusAccessAreas] = useState(false);
   const [workerSearch, setWorkerSearch] = useState("");
+  const [selectedWorkerMessageIds, setSelectedWorkerMessageIds] = useState<string[]>([]);
   const [workerSearchOpen, setWorkerSearchOpen] = useState(false);
   type FilterSortCategory = "status" | "location" | "user" | "scheme" | "group_sort";
   const [filterSortCategory, setFilterSortCategory] = useState<FilterSortCategory>("status");
@@ -4017,7 +4018,7 @@ export function MobileCreatePartyWorkerFlow({
           </div>
         ) : (
           displayGroups.map((group) => <div key={group.id} className={workerGroup === "none" ? "space-y-1" : "mb-1 overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"}>
-            {workerGroup !== "none" && <button type="button" aria-expanded={openGroups.includes(group.id)} onClick={() => setExpandedGroups(openGroups.includes(group.id) ? openGroups.filter((id) => id !== group.id) : [...openGroups, group.id])} className="flex w-full items-center gap-1.5 px-2.5 py-1.5 text-left text-[11px] font-bold text-slate-800 dark:text-slate-100"><span className="flex min-w-0 flex-1 items-center gap-1"><UserRound aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#ff5500]" /><span className="truncate">{group.label}</span>{group.workers.length > 0 && <span className="shrink-0 text-slate-500 dark:text-slate-400" aria-label={tr(`${group.workers.length} users`, `${group.workers.length} ഉപയോക്താക്കൾ`)}>({group.workers.length})</span>}</span><span className="flex shrink-0 items-center gap-1">{(() => { const totals = group.workers.reduce((sum, user) => { const stats = getWorkerApplicationStats(user); return { total: sum.total + stats.total, approved: sum.approved + stats.approved, rejected: sum.rejected + stats.rejected, inReview: sum.inReview + stats.inReview, pending: sum.pending + stats.pending }; }, { total: 0, approved: 0, rejected: 0, inReview: 0, pending: 0 }); return renderApplicationBadges(totals, true); })()}<ChevronRight className={`h-3.5 w-3.5 text-slate-400 transition-transform ${openGroups.includes(group.id) ? 'rotate-90' : ''}`} /></span></button>}
+            {workerGroup !== "none" && <button type="button" aria-expanded={openGroups.includes(group.id)} onClick={() => setExpandedGroups(openGroups.includes(group.id) ? openGroups.filter((id) => id !== group.id) : [...openGroups, group.id])} className="flex w-full items-center gap-1.5 px-3 py-2.5 text-left text-[11px] font-bold text-slate-800 dark:text-slate-100"><span className="flex min-w-0 flex-1 items-center gap-1"><UserRound aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#ff5500]" /><span className="truncate">{group.label}</span>{group.workers.length > 0 && <span className="shrink-0 text-slate-500 dark:text-slate-400" aria-label={tr(`${group.workers.length} users`, `${group.workers.length} ഉപയോക്താക്കൾ`)}>({group.workers.length})</span>}</span><span className="flex shrink-0 items-center gap-1">{(() => { const totals = group.workers.reduce((sum, user) => { const stats = getWorkerApplicationStats(user); return { total: sum.total + stats.total, approved: sum.approved + stats.approved, rejected: sum.rejected + stats.rejected, inReview: sum.inReview + stats.inReview, pending: sum.pending + stats.pending }; }, { total: 0, approved: 0, rejected: 0, inReview: 0, pending: 0 }); return renderApplicationBadges(totals, true); })()}<ChevronRight className={`h-3.5 w-3.5 text-slate-400 transition-transform ${openGroups.includes(group.id) ? 'rotate-90' : ''}`} /></span></button>}
             <div className={workerGroup === "none" ? "space-y-1" : openGroups.includes(group.id) ? "space-y-1 px-1.5 pb-1.5" : "hidden"}>
             {(workerGroup === "none" || openGroups.includes(group.id)) && group.workers.map((worker) => {
             const designation = lang === "ml" ? worker.designationMl : worker.designationEn;
@@ -4026,11 +4027,21 @@ export function MobileCreatePartyWorkerFlow({
             const stats = getWorkerApplicationStats(worker);
 
             return (
+              <div key={`${worker.id}-${worker.mobile}`} className="relative">
               <button
-                key={`${worker.id}-${worker.mobile}`}
+                type="button"
+                role="checkbox"
+                aria-checked={selectedWorkerMessageIds.includes(`${worker.id}-${worker.mobile}`)}
+                aria-label={tr(`Select ${worker.name} for messaging`, `${worker.nameMl || worker.name} തിരഞ്ഞെടുക്കുക`)}
+                onClick={() => { const key = `${worker.id}-${worker.mobile}`; setSelectedWorkerMessageIds(current => current.includes(key) ? current.filter(id => id !== key) : [...current, key]); }}
+                className={`absolute left-2 top-1/2 z-10 flex h-4 w-4 -translate-y-1/2 items-center justify-center rounded-full border transition-colors ${selectedWorkerMessageIds.includes(`${worker.id}-${worker.mobile}`) ? "border-[#ff5500] bg-[#ff5500] text-white" : "border-slate-300 bg-white hover:border-orange-400 dark:border-slate-600 dark:bg-slate-800"}`}
+              >
+                {selectedWorkerMessageIds.includes(`${worker.id}-${worker.mobile}`) && <Check className="h-2.5 w-2.5 stroke-[3]" />}
+              </button>
+              <button
                 type="button"
                 onClick={() => openWorkerProfile(worker)}
-                className="flex w-full flex-col rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-left shadow-2xs transition hover:border-[#ff5500]/40 hover:bg-[#FFFCF7] active:scale-[0.995] dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700"
+                className="flex w-full flex-col rounded-xl border border-slate-200 bg-white py-1.5 pl-8 pr-2 text-left shadow-2xs transition hover:border-[#ff5500]/40 hover:bg-[#FFFCF7] active:scale-[0.995] dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700"
               >
                 <div className="flex w-full items-center gap-2">
                   <div className="relative shrink-0">
@@ -4068,6 +4079,7 @@ export function MobileCreatePartyWorkerFlow({
                   </div>
                 </div>
               </button>
+              </div>
             );
           })}</div></div>)
         )}
@@ -6363,8 +6375,8 @@ export function MobileCreatePartyWorkerFlow({
                   ? tr("User Profile", "ഉപയോക്തൃ പ്രൊഫൈൽ")
                   : phase === "list"
                     ? tr(
-                        `User list (${getVisibleWorkers().length})`,
-                        `ഉപയോക്തൃ ലിസ്റ്റ് (${getVisibleWorkers().length})`,
+                        `Users(${getVisibleWorkers().length})`,
+                        `ഉപയോക്താക്കൾ(${getVisibleWorkers().length})`,
                       )
                     : editingWorkerId
                       ? tr("Edit User", "ഉപയോക്താവിനെ തിരുത്തുക")
