@@ -34,20 +34,29 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
 import {
   AlertTriangle,
+  ArrowDown,
+  ArrowUp,
   ArrowUpDown,
+  Calendar,
   Check,
+  CheckCircle2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   Columns3,
   Copy,
   Download,
   Eye,
+  FileText,
   Filter,
   GripVertical,
   Info,
   Layers,
   Lock,
   ListFilter,
+  Mail,
+  MapPin,
   MessageCircle,
   Network,
   MoreVertical,
@@ -60,11 +69,13 @@ import {
   SlidersHorizontal,
   Trash2,
   Upload,
+  User,
   UserCheck,
   UserCog,
   UserPlus,
   Users,
   X,
+  XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { OrganisationalChart } from "./OrganisationalChart";
@@ -138,7 +149,8 @@ import {
   mockUsers,
   type AppUser,
 } from "@/data/users";
-import { districts, organisationalDistricts, constituencies } from "@/data/geo";
+import { districts, organisationalDistricts, constituencies, regions } from "@/data/geo";
+import { schemes } from "@/data/schemes";
 import { useLang } from "@/i18n/LanguageProvider";
 import { cn } from "@/lib/utils";
 import { getAdminSession } from "@/lib/admin-auth";
@@ -218,7 +230,7 @@ const USER_SORT_OPTIONS: { key: UserSortKey; en: string; ml: string }[] = [
   { key: "localBody", en: "Local Body", ml: "തദ്ദേശ സ്ഥാപനം" }, { key: "ward", en: "Ward Number", ml: "വാർഡ് നമ്പർ" },
   { key: "status", en: "Account Status", ml: "അക്കൗണ്ട് നില" }, { key: "assignment", en: "Role Assignment", ml: "റോൾ നിയമനം" },
   { key: "applications", en: "Applications", ml: "അപേക്ഷകൾ" },
-  { key: "approved", en: "Approved", ml: "അംഗീകരിച്ചത്" },
+  { key: "approved", en: "Beneficiaries", ml: "ഗുണഭോക്താക്കൾ" },
   { key: "rejected", en: "Rejected", ml: "നിരസിച്ചത്" },
   { key: "inReview", en: "In Review", ml: "പരിശോധനയിൽ" },
   { key: "pending", en: "Pending", ml: "തീർപ്പുകൽപ്പിക്കാത്തത്" },
@@ -532,6 +544,71 @@ const supportAdminRoleId = "system_support_admin";
 
 import { useAdminTopSearch } from "@/lib/admin-search-store";
 
+function DrawerSelect({
+  value,
+  onChange,
+  options,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  options: { value: string; label: string }[];
+}) {
+  const [open, setOpen] = useState(false);
+  const selectedOpt = options.find((o) => o.value === value) ?? options[0];
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className={cn(
+            "w-full h-9 px-3 rounded-lg border bg-white dark:bg-slate-900 flex items-center justify-between gap-2 text-xs font-semibold text-foreground shadow-2xs transition-colors cursor-pointer text-left",
+            open
+              ? "border-[#FF6900] ring-2 ring-[#FF6900]/15"
+              : "border-border hover:border-slate-300 dark:hover:border-slate-700"
+          )}
+        >
+          <span className="truncate">{selectedOpt?.label ?? ""}</span>
+          <ChevronDown
+            className={cn(
+              "h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200",
+              open && "rotate-180 text-[#FF6900]"
+            )}
+          />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        sideOffset={4}
+        className="w-[var(--radix-popover-trigger-width)] p-1.5 bg-white dark:bg-slate-900 border border-border rounded-xl shadow-xl z-50 max-h-64 overflow-y-auto space-y-0.5"
+      >
+        {options.map((opt) => {
+          const isSelected = opt.value === value;
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => {
+                onChange(opt.value);
+                setOpen(false);
+              }}
+              className={cn(
+                "w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs text-left transition-colors cursor-pointer",
+                isSelected
+                  ? "bg-slate-100 dark:bg-slate-800 text-[#FF6900] font-bold"
+                  : "text-slate-700 dark:text-slate-200 font-medium hover:bg-slate-50 dark:hover:bg-slate-800/60"
+              )}
+            >
+              <span className="truncate">{opt.label}</span>
+              {isSelected && <Check className="h-3.5 w-3.5 shrink-0 text-[#FF6900]" />}
+            </button>
+          );
+        })}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function FilterDropdownSelector({
   title,
   placeholder,
@@ -713,12 +790,12 @@ export function RoleAccessSettings({
   const [importBusy, setImportBusy] = useState(false);
   const [userPage, setUserPage] = useState(1);
   const [desktopSortEnabled, setDesktopSortEnabled] = useState(false);
-  const [userSortBy, setUserSortBy] = useState<UserSortKey>("createdAt");
+  const [userSortBy, setUserSortBy] = useState<UserSortKey>("name");
   const [userGroupBy, setUserGroupBy] = useState<UserGroupKey>("none");
   const [collapsedUserGroups, setCollapsedUserGroups] = useState<string[]>([]);
-  const [userSortOrder, setUserSortOrder] = useState<UserSortOrder>("desc");
-  const [draftUserSortBy, setDraftUserSortBy] = useState<UserSortKey>("createdAt");
-  const [draftUserSortOrder, setDraftUserSortOrder] = useState<UserSortOrder>("desc");
+  const [userSortOrder, setUserSortOrder] = useState<UserSortOrder>("asc");
+  const [draftUserSortBy, setDraftUserSortBy] = useState<UserSortKey>("name");
+  const [draftUserSortOrder, setDraftUserSortOrder] = useState<UserSortOrder>("asc");
   const [userSortOpen, setUserSortOpen] = useState(false);
   useEffect(() => {
     if (!enableUsersSorting) return;
@@ -1864,6 +1941,49 @@ export function RoleAccessSettings({
     setSelectedTableUserIds([]);
   };
 
+  const handleBulkEnableUsers = () => {
+    const count = selectedTableUserIds.length;
+    if (count === 0) return;
+    const updated: ManagedUser[] = usersList.map((u) =>
+      selectedTableUserIds.includes(u.id) ? { ...u, status: "Active" } : u,
+    );
+    commitUsers(updated);
+    setSelectedTableUserIds([]);
+    toast.success(
+      tr(
+        `${count} user(s) enabled successfully.`,
+        `${count} ഉപയോക്താക്കളെ സജീവമാക്കി.`,
+      ),
+    );
+  };
+
+  const handleBulkDisableUsers = () => {
+    const count = selectedTableUserIds.length;
+    if (count === 0) return;
+    const updated: ManagedUser[] = usersList.map((u) =>
+      selectedTableUserIds.includes(u.id) ? { ...u, status: "Inactive" } : u,
+    );
+    commitUsers(updated);
+    setSelectedTableUserIds([]);
+    toast.success(
+      tr(
+        `${count} user(s) disabled successfully.`,
+        `${count} ഉപയോക്താക്കളെ നിർജ്ജീവമാക്കി.`,
+      ),
+    );
+  };
+
+  const handleBulkMessageUsers = () => {
+    const count = selectedTableUserIds.length;
+    if (count === 0) return;
+    toast.info(
+      tr(
+        `Sending message to ${count} selected user(s).`,
+        `തിരഞ്ഞെടുത്ത ${count} ഉപയോക്താക്കൾക്ക് സന്ദേശം അയയ്ക്കുന്നു.`,
+      ),
+    );
+  };
+
   const handleBulkDeleteUsers = () => {
     const count = selectedTableUserIds.length;
     if (count === 0) return;
@@ -1882,7 +2002,112 @@ export function RoleAccessSettings({
       ),
     );
   };
+
+  const [isUserDatePopoverOpen, setIsUserDatePopoverOpen] = useState(false);
+  const [userDateFilter, setUserDateFilter] = useState("all");
+  const [userSelectedMonthDate, setUserSelectedMonthDate] = useState<Date>(new Date(2026, 9, 1));
+  const [userSelectedPreset, setUserSelectedPreset] = useState<string>("This month");
+  const [userDateSelectionMode, setUserDateSelectionMode] = useState<"single" | "range">("single");
+  const [userSelectedSingleDate, setUserSelectedSingleDate] = useState<Date>(new Date(2026, 9, 8));
+
+  const handleUserPrevMonth = () => {
+    setUserSelectedMonthDate((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1));
+  };
+  const handleUserNextMonth = () => {
+    setUserSelectedMonthDate((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1));
+  };
+  const handleUserSelectPreset = (preset: string) => {
+    setUserSelectedPreset(preset);
+    const now = new Date();
+    if (preset === "All time") {
+      setUserDateFilter("all");
+    } else if (preset === "Today") {
+      setUserSelectedSingleDate(now);
+      setUserDateFilter("today");
+    } else if (preset === "Yesterday") {
+      const yest = new Date(now.getTime() - 86400000);
+      setUserSelectedSingleDate(yest);
+      setUserDateFilter("yesterday");
+    } else if (preset === "This week") {
+      setUserDateFilter("this_week");
+    } else if (preset === "Last week") {
+      setUserDateFilter("last_week");
+    } else if (preset === "This month") {
+      setUserSelectedMonthDate(new Date(2026, 9, 1));
+      setUserDateFilter("this_month");
+    } else if (preset === "Last month") {
+      setUserDateFilter("last_month");
+    } else if (preset === "This year") {
+      setUserDateFilter("this_year");
+    } else if (preset === "Last year") {
+      setUserDateFilter("last_year");
+    }
+  };
+  const formatUserSingleDateDisplay = (d: Date): string => {
+    const dayName = d.toLocaleDateString("en-US", { weekday: "long" });
+    const dayNum = String(d.getDate()).padStart(2, "0");
+    const monthNum = String(d.getMonth() + 1).padStart(2, "0");
+    const year = d.getFullYear();
+    return `${dayName}, ${dayNum}/${monthNum}/${year}`;
+  };
+  type UsersFilterTab = "status" | "location" | "users" | "sort" | "scheme";
+  type UserAppStatusFilter = "all" | "total" | "beneficiary" | "rejected" | "review" | "pending";
+  type UserLocationLevel =
+    | "state"
+    | "region"
+    | "org_district"
+    | "mandalam"
+    | "area"
+    | "local_body"
+    | "ward"
+    | "booth";
+
   const [isUserFilterSheetOpen, setIsUserFilterSheetOpen] = useState(false);
+  const [activeUserFilterTab, setActiveUserFilterTab] = useState<UsersFilterTab>("status");
+
+  // Applied Users Filter & Sort states
+  const [userAppStatusFilter, setUserAppStatusFilter] = useState<UserAppStatusFilter>("all");
+  const [userLocationLevel, setUserLocationLevel] = useState<UserLocationLevel>("state");
+  const [userRegionFilter, setUserRegionFilter] = useState<string>("all");
+  const [userOrgDistrictFilter, setUserOrgDistrictFilter] = useState<string>("all");
+  const [userMandalamFilter, setUserMandalamFilter] = useState<string>("all");
+  const [userAreaFilter, setUserAreaFilter] = useState<string>("all");
+  const [userLocalBodyFilter, setUserLocalBodyFilter] = useState<string>("all");
+  const [userWardFilter, setUserWardFilter] = useState<string>("all");
+  const [userBoothFilter, setUserBoothFilter] = useState<string>("all");
+  const [userDesignationFilter, setUserDesignationFilter] = useState<string>("all");
+  const [userRoleFilter, setUserRoleFilter] = useState<string>("all");
+  const [userAccountStatusFilter, setUserAccountStatusFilter] = useState<string>("all");
+  const [userSelectedUserIds, setUserSelectedUserIds] = useState<string[]>([]);
+  const [userSchemeDeptFilter, setUserSchemeDeptFilter] = useState<string>("all");
+  const [userSchemeCatFilter, setUserSchemeCatFilter] = useState<string>("all");
+  const [userSchemeIdFilters, setUserSchemeIdFilters] = useState<string[]>([]);
+  const [userManualSortOrderSet, setUserManualSortOrderSet] = useState(false);
+
+  // Draft Users Filter & Sort states (committed only on Apply Filter)
+  const [draftUserAppStatusFilter, setDraftUserAppStatusFilter] = useState<UserAppStatusFilter>("all");
+  const [draftUserLocationLevel, setDraftUserLocationLevel] = useState<UserLocationLevel>("state");
+  const [draftUserRegionFilter, setDraftUserRegionFilter] = useState<string>("all");
+  const [draftUserOrgDistrictFilter, setDraftUserOrgDistrictFilter] = useState<string>("all");
+  const [draftUserMandalamFilter, setDraftUserMandalamFilter] = useState<string>("all");
+  const [draftUserAreaFilter, setDraftUserAreaFilter] = useState<string>("all");
+  const [draftUserLocalBodyFilter, setDraftUserLocalBodyFilter] = useState<string>("all");
+  const [draftUserWardFilter, setDraftUserWardFilter] = useState<string>("all");
+  const [draftUserBoothFilter, setDraftUserBoothFilter] = useState<string>("all");
+  const [draftUserDesignationFilter, setDraftUserDesignationFilter] = useState<string>("all");
+  const [draftUserRoleFilter, setDraftUserRoleFilter] = useState<string>("all");
+  const [draftUserAccountStatusFilter, setDraftUserAccountStatusFilter] = useState<string>("all");
+  const [draftUserSelectedUserIds, setDraftUserSelectedUserIds] = useState<string[]>([]);
+  const [draftUserGroupBy, setDraftUserGroupBy] = useState<UserGroupKey>("none");
+  const [draftUserSchemeDeptFilter, setDraftUserSchemeDeptFilter] = useState<string>("all");
+  const [draftUserSchemeCatFilter, setDraftUserSchemeCatFilter] = useState<string>("all");
+  const [draftUserSchemeIdFilters, setDraftUserSchemeIdFilters] = useState<string[]>([]);
+  const [draftUserManualSortOrderSet, setDraftUserManualSortOrderSet] = useState(false);
+  const [userListSearchOpen, setUserListSearchOpen] = useState(false);
+  const [userListSearchQuery, setUserListSearchQuery] = useState("");
+  const [userSchemeSearchOpen, setUserSchemeSearchOpen] = useState(false);
+  const [userSchemeSearchQuery, setUserSchemeSearchQuery] = useState("");
+
   const [selectedRoles, setSelectedRoles] = useState<string[]>([]);
   const [selectedStatuses, setSelectedStatuses] = useState<string[]>([]);
   const [selectedDistricts, setSelectedDistricts] = useState<string[]>([]);
@@ -1950,7 +2175,7 @@ export function RoleAccessSettings({
     { key: "contact", en: "Contact", ml: "ബന്ധപ്പെടുക" },
     { key: "status", en: "Status", ml: "സ്റ്റാറ്റസ്" },
     { key: "applications", en: "Applications", ml: "അപേക്ഷകൾ" },
-    { key: "approved", en: "Approved", ml: "അംഗീകരിച്ചത്" },
+    { key: "approved", en: "Beneficiaries", ml: "ഗുണഭോക്താക്കൾ" },
     { key: "rejected", en: "Rejected", ml: "നിരസിച്ചത്" },
     { key: "inReview", en: "In Review", ml: "പരിശോധനയിൽ" },
     { key: "pending", en: "Pending", ml: "തീർപ്പുകൽപ്പിക്കാത്തത്" },
@@ -2135,25 +2360,224 @@ export function RoleAccessSettings({
     }
   };
 
-  const activeFilterCount =
-    selectedRoles.length +
-    selectedStatuses.length +
-    selectedDistricts.length +
-    selectedLocalBodies.length +
-    selectedDesignations.length +
-    selectedRegions.length +
-    selectedOrgDistricts.length +
-    selectedMandalams.length +
-    selectedAreas.length +
-    selectedBooths.length;
+  const availableDepartmentsList = useMemo(
+    () => Array.from(new Set(schemes.map((s) => s.ministry.en))).sort(),
+    [],
+  );
+
+  const filteredUserSchemeOptions = useMemo(() => {
+    return schemes.filter((s) => {
+      if (draftUserSchemeDeptFilter !== "all" && s.ministry.en !== draftUserSchemeDeptFilter) return false;
+      if (draftUserSchemeCatFilter !== "all" && s.category !== draftUserSchemeCatFilter) return false;
+      return true;
+    });
+  }, [draftUserSchemeDeptFilter, draftUserSchemeCatFilter]);
+
+  const draftUserLocationScoped = useMemo(() => {
+    return usersList.filter((u) => {
+      if (draftUserOrgDistrictFilter !== "all" && getUserOrgDistrict(u) !== draftUserOrgDistrictFilter) return false;
+      return true;
+    });
+  }, [usersList, draftUserOrgDistrictFilter]);
+
+  const availableWardsForDraftUser = useMemo(() => {
+    const set = new Set<string>();
+    draftUserLocationScoped.forEach((u) => {
+      if (draftUserMandalamFilter !== "all" && getUserMandalam(u) !== draftUserMandalamFilter) return;
+      if (draftUserAreaFilter !== "all" && getUserArea(u) !== draftUserAreaFilter) return;
+      const w = u.wardEn || u.wardName;
+      if (w) set.add(w);
+    });
+    return Array.from(set).sort();
+  }, [draftUserLocationScoped, draftUserMandalamFilter, draftUserAreaFilter]);
+
+  const isNonDefaultUserSort = userSortBy !== "name" || userSortOrder !== "asc";
+
+  const activeFilterCount = [
+    userAppStatusFilter !== "all",
+    userLocationLevel !== "state",
+    userRegionFilter !== "all",
+    userOrgDistrictFilter !== "all",
+    userMandalamFilter !== "all",
+    userAreaFilter !== "all",
+    userLocalBodyFilter !== "all",
+    userWardFilter !== "all",
+    userBoothFilter !== "all",
+    userDesignationFilter !== "all",
+    userRoleFilter !== "all",
+    userAccountStatusFilter !== "all",
+    userSelectedUserIds.length > 0,
+    userGroupBy !== "none",
+    isNonDefaultUserSort,
+    userSchemeDeptFilter !== "all",
+    userSchemeCatFilter !== "all",
+    userSchemeIdFilters.length > 0,
+    selectedRoles.length > 0,
+    selectedStatuses.length > 0,
+    selectedDistricts.length > 0,
+    selectedLocalBodies.length > 0,
+    selectedDesignations.length > 0,
+    selectedRegions.length > 0,
+    selectedOrgDistricts.length > 0,
+    selectedMandalams.length > 0,
+    selectedAreas.length > 0,
+    selectedBooths.length > 0,
+  ].filter(Boolean).length;
+
+  const isNumericUserSortKey = (key: UserSortKey) =>
+    ["applications", "approved", "rejected", "inReview", "pending"].includes(key);
+
+  const openUserFilterDrawer = (tab: UsersFilterTab = "status") => {
+    setDraftUserAppStatusFilter(userAppStatusFilter);
+    setDraftUserLocationLevel(userLocationLevel);
+    setDraftUserRegionFilter(userRegionFilter);
+    setDraftUserOrgDistrictFilter(userOrgDistrictFilter);
+    setDraftUserMandalamFilter(userMandalamFilter);
+    setDraftUserAreaFilter(userAreaFilter);
+    setDraftUserLocalBodyFilter(userLocalBodyFilter);
+    setDraftUserWardFilter(userWardFilter);
+    setDraftUserBoothFilter(userBoothFilter);
+    setDraftUserDesignationFilter(userDesignationFilter);
+    setDraftUserRoleFilter(userRoleFilter);
+    setDraftUserAccountStatusFilter(userAccountStatusFilter);
+    setDraftUserSelectedUserIds(userSelectedUserIds);
+    setDraftUserGroupBy(userGroupBy);
+    setDraftUserSortBy(userSortBy);
+    setDraftUserSortOrder(userSortOrder);
+    setDraftUserSchemeDeptFilter(userSchemeDeptFilter);
+    setDraftUserSchemeCatFilter(userSchemeCatFilter);
+    setDraftUserSchemeIdFilters(userSchemeIdFilters);
+    setDraftUserManualSortOrderSet(userManualSortOrderSet);
+    setUserListSearchOpen(false);
+    setUserListSearchQuery("");
+    setUserSchemeSearchOpen(false);
+    setUserSchemeSearchQuery("");
+    setActiveUserFilterTab(tab);
+    setIsUserFilterSheetOpen(true);
+  };
+
+  const applyUserFilterDrawer = () => {
+    const willHaveFilter =
+      draftUserAppStatusFilter !== "all" ||
+      draftUserLocationLevel !== "state" ||
+      draftUserRegionFilter !== "all" ||
+      draftUserOrgDistrictFilter !== "all" ||
+      draftUserMandalamFilter !== "all" ||
+      draftUserAreaFilter !== "all" ||
+      draftUserLocalBodyFilter !== "all" ||
+      draftUserWardFilter !== "all" ||
+      draftUserBoothFilter !== "all" ||
+      draftUserDesignationFilter !== "all" ||
+      draftUserRoleFilter !== "all" ||
+      draftUserAccountStatusFilter !== "all" ||
+      draftUserSelectedUserIds.length > 0 ||
+      draftUserGroupBy !== "none" ||
+      draftUserSchemeDeptFilter !== "all" ||
+      draftUserSchemeCatFilter !== "all" ||
+      draftUserSchemeIdFilters.length > 0;
+
+    let finalSortOrder = draftUserSortOrder;
+    if (!draftUserManualSortOrderSet && isNumericUserSortKey(draftUserSortBy)) {
+      finalSortOrder = willHaveFilter ? "desc" : "asc";
+    }
+
+    setUserAppStatusFilter(draftUserAppStatusFilter);
+    setUserLocationLevel(draftUserLocationLevel);
+    setUserRegionFilter(draftUserRegionFilter);
+    setUserOrgDistrictFilter(draftUserOrgDistrictFilter);
+    setUserMandalamFilter(draftUserMandalamFilter);
+    setUserAreaFilter(draftUserAreaFilter);
+    setUserLocalBodyFilter(draftUserLocalBodyFilter);
+    setUserWardFilter(draftUserWardFilter);
+    setUserBoothFilter(draftUserBoothFilter);
+    setUserDesignationFilter(draftUserDesignationFilter);
+    setUserRoleFilter(draftUserRoleFilter);
+    setUserAccountStatusFilter(draftUserAccountStatusFilter);
+    setUserSelectedUserIds(draftUserSelectedUserIds);
+    setUserGroupBy(draftUserGroupBy);
+    setUserSortBy(draftUserSortBy);
+    setUserSortOrder(finalSortOrder);
+    setUserSchemeDeptFilter(draftUserSchemeDeptFilter);
+    setUserSchemeCatFilter(draftUserSchemeCatFilter);
+    setUserSchemeIdFilters(draftUserSchemeIdFilters);
+    setUserManualSortOrderSet(draftUserManualSortOrderSet);
+    setUserPage(1);
+    setIsUserFilterSheetOpen(false);
+  };
+
+  const resetDraftUserFilters = () => {
+    setDraftUserAppStatusFilter("all");
+    setDraftUserLocationLevel("state");
+    setDraftUserRegionFilter("all");
+    setDraftUserOrgDistrictFilter("all");
+    setDraftUserMandalamFilter("all");
+    setDraftUserAreaFilter("all");
+    setDraftUserLocalBodyFilter("all");
+    setDraftUserWardFilter("all");
+    setDraftUserBoothFilter("all");
+    setDraftUserDesignationFilter("all");
+    setDraftUserRoleFilter("all");
+    setDraftUserAccountStatusFilter("all");
+    setDraftUserSelectedUserIds([]);
+    setDraftUserGroupBy("none");
+    setDraftUserSortBy("name");
+    setDraftUserSortOrder("asc");
+    setDraftUserSchemeDeptFilter("all");
+    setDraftUserSchemeCatFilter("all");
+    setDraftUserSchemeIdFilters([]);
+    setDraftUserManualSortOrderSet(false);
+    setUserListSearchOpen(false);
+    setUserListSearchQuery("");
+    setUserSchemeSearchOpen(false);
+    setUserSchemeSearchQuery("");
+  };
+
+  const clearAllUserFilters = () => {
+    setUserAppStatusFilter("all");
+    setUserLocationLevel("state");
+    setUserRegionFilter("all");
+    setUserOrgDistrictFilter("all");
+    setUserMandalamFilter("all");
+    setUserAreaFilter("all");
+    setUserLocalBodyFilter("all");
+    setUserWardFilter("all");
+    setUserBoothFilter("all");
+    setUserDesignationFilter("all");
+    setUserRoleFilter("all");
+    setUserAccountStatusFilter("all");
+    setUserSelectedUserIds([]);
+    setUserGroupBy("none");
+    setUserSortBy("name");
+    setUserSortOrder("asc");
+    setUserSchemeDeptFilter("all");
+    setUserSchemeCatFilter("all");
+    setUserSchemeIdFilters([]);
+    setUserManualSortOrderSet(false);
+    setSelectedRoles([]);
+    setSelectedStatuses([]);
+    setSelectedDistricts([]);
+    setSelectedLocalBodies([]);
+    setSelectedDesignations([]);
+    setSelectedRegions([]);
+    setSelectedOrgDistricts([]);
+    setSelectedMandalams([]);
+    setSelectedAreas([]);
+    setSelectedBooths([]);
+    setUserPage(1);
+  };
 
   const commitUsers = (next: ManagedUser[]) => {
     setUsersList(next);
     saveManagedDesktopUsers(next);
   };
 
+  const getUserScheme = (user: ManagedUser, index: number) => {
+    const seed = (user.id || user.name).split("").reduce((acc, c) => acc + c.charCodeAt(0), 0);
+    return schemes[(seed + index) % schemes.length];
+  };
+
   const filteredUsers = useMemo(() => {
-    return usersList.filter((user) => {
+    return usersList.filter((user, idx) => {
       const q = topSearchQuery.trim().toLowerCase();
       if (q) {
         const nameEn = (user.name || "").toLowerCase();
@@ -2171,6 +2595,44 @@ export function RoleAccessSettings({
           roleName.includes(q);
         if (!matchesQ) return false;
       }
+
+      if (userAppStatusFilter !== "all") {
+        const metrics = getUserMetrics(user);
+        if (userAppStatusFilter === "total" && Number(metrics.applications) <= 0) return false;
+        if (userAppStatusFilter === "beneficiary" && Number(metrics.approved) <= 0) return false;
+        if (userAppStatusFilter === "rejected" && Number(metrics.rejected) <= 0) return false;
+        if (userAppStatusFilter === "review" && Number(metrics.inReview) <= 0) return false;
+        if (userAppStatusFilter === "pending" && Number(metrics.pending) <= 0) return false;
+      }
+
+      if (userRegionFilter !== "all" && getUserRegion(user) !== userRegionFilter) return false;
+      if (userOrgDistrictFilter !== "all" && getUserOrgDistrict(user) !== userOrgDistrictFilter) return false;
+      if (userMandalamFilter !== "all" && getUserMandalam(user) !== userMandalamFilter) return false;
+      if (userAreaFilter !== "all" && getUserArea(user) !== userAreaFilter) return false;
+      if (userLocalBodyFilter !== "all") {
+        const userLb =
+          lang === "ml"
+            ? user.constituencyMl || user.districtNameMl
+            : user.constituencyEn || user.districtNameEn;
+        if (userLb !== userLocalBodyFilter) return false;
+      }
+      if (userWardFilter !== "all" && (user.wardEn || user.wardName) !== userWardFilter) return false;
+      if (userBoothFilter !== "all" && getUserBooth(user) !== userBoothFilter) return false;
+
+      if (userDesignationFilter !== "all" && getUserDesignation(user) !== userDesignationFilter) return false;
+      if (userRoleFilter !== "all" && (user.assignedRole || "Admin") !== userRoleFilter) return false;
+      if (userAccountStatusFilter !== "all") {
+        const isActive = user.status === "Active" || user.status === "Verified";
+        const statusKey = isActive ? "active" : "inactive";
+        if (statusKey !== userAccountStatusFilter) return false;
+      }
+
+      if (userSelectedUserIds.length > 0 && !userSelectedUserIds.includes(user.id)) return false;
+
+      const userScheme = getUserScheme(user, idx);
+      if (userSchemeDeptFilter !== "all" && userScheme.ministry.en !== userSchemeDeptFilter) return false;
+      if (userSchemeCatFilter !== "all" && userScheme.category !== userSchemeCatFilter) return false;
+      if (userSchemeIdFilters.length > 0 && !userSchemeIdFilters.includes(userScheme.id)) return false;
 
       if (selectedRoles.length > 0 && !selectedRoles.includes(user.assignedRole || "Admin")) {
         return false;
@@ -2225,6 +2687,21 @@ export function RoleAccessSettings({
   }, [
     usersList,
     topSearchQuery,
+    userAppStatusFilter,
+    userRegionFilter,
+    userOrgDistrictFilter,
+    userMandalamFilter,
+    userAreaFilter,
+    userLocalBodyFilter,
+    userWardFilter,
+    userBoothFilter,
+    userDesignationFilter,
+    userRoleFilter,
+    userAccountStatusFilter,
+    userSelectedUserIds,
+    userSchemeDeptFilter,
+    userSchemeCatFilter,
+    userSchemeIdFilters,
     selectedRoles,
     selectedStatuses,
     selectedDistricts,
@@ -2240,7 +2717,6 @@ export function RoleAccessSettings({
 
   const totalUserPages = Math.max(1, Math.ceil(filteredUsers.length / 12));
   const sortedUsers = useMemo(() => {
-    if (!desktopSortEnabled) return filteredUsers;
     const collator = new Intl.Collator(lang === "ml" ? "ml" : "en", { sensitivity: "base", numeric: true });
     const hierarchyAliases: Record<string, string> = { district: "organisational district", assembly_constituency: "mandalam", regional: "region", ward: "booth" };
     const hierarchyName = (name: string) => hierarchyAliases[name.trim().toLocaleLowerCase()] || name.trim().toLocaleLowerCase();
@@ -2250,6 +2726,15 @@ export function RoleAccessSettings({
       const parent = hierarchy.findIndex((level) => level.id === hierarchyName(custom.under) || level.name === hierarchyName(custom.under));
       if (parent >= 0) hierarchy.splice(parent + 1, 0, { id: custom.id.toLocaleLowerCase(), name: custom.name.toLocaleLowerCase() });
     }
+    const getGroupKeyVal = (user: ManagedUser): string => {
+      if (userGroupBy === "region") return getUserRegion(user);
+      if (userGroupBy === "orgDistrict") return getUserOrgDistrict(user);
+      if (userGroupBy === "mandalam") return getUserMandalam(user);
+      if (userGroupBy === "area") return getUserArea(user);
+      if (userGroupBy === "ward") return user.wardEn || user.wardName || "";
+      if (userGroupBy === "orgLevel") return user.orgLevel || "";
+      return "";
+    };
     const value = (user: ManagedUser): string | number | null => {
       switch (userSortBy) {
         case "name": return (lang === "ml" ? user.nameMl || user.name : user.name)?.trim() || null;
@@ -2259,17 +2744,200 @@ export function RoleAccessSettings({
         case "region": case "orgDistrict": case "mandalam": case "area": case "localBody": return userLocationValue(user, userSortBy, lang).trim() || null;
         case "ward": { const raw = user.wardNumber ?? (user.wardEn || user.wardName || "").match(/(?:ward\s*)?(\d+)/i)?.[1]; const n = raw == null || String(raw).trim() === "" ? NaN : Number(raw); return Number.isFinite(n) ? n : null; }
         case "status": return user.status ? (user.status === "Active" || user.status === "Verified" ? 0 : 1) : null;
-        case "applications": case "approved": case "rejected": case "inReview": case "pending": return getUserMetrics(user)[userSortBy];
+        case "applications": case "approved": case "rejected": case "inReview": case "pending": return Number(getUserMetrics(user)[userSortBy]);
         case "assignment": return user.assignedRole?.trim() && !["unassigned", "not assigned"].includes(user.assignedRole.trim().toLowerCase()) ? 0 : 1;
         case "createdAt": case "updatedAt": { const date = user[userSortBy] || (userSortBy === "createdAt" ? user.joinedDate : undefined); const timestamp = date ? Date.parse(date) : NaN; return Number.isFinite(timestamp) ? timestamp : null; }
       }
     };
-    return filteredUsers.map((user, index) => ({ user, index, value: value(user) })).sort((a, b) => {
+    return filteredUsers.map((user, index) => ({ user, index, group: getGroupKeyVal(user), value: value(user) })).sort((a, b) => {
+      if (userGroupBy !== "none") {
+        const gCmp = collator.compare(a.group, b.group);
+        if (gCmp !== 0) return gCmp;
+      }
       if (a.value == null || b.value == null) return a.value == null && b.value == null ? a.index - b.index : a.value == null ? 1 : -1;
       const comparison = typeof a.value === "number" && typeof b.value === "number" ? a.value - b.value : collator.compare(String(a.value), String(b.value));
       return (userSortOrder === "asc" ? comparison : -comparison) || a.index - b.index;
     }).map(({ user }) => user);
-  }, [filteredUsers, desktopSortEnabled, lang, userSortBy, userSortOrder, locationOrgLevels]);
+  }, [filteredUsers, lang, userGroupBy, userSortBy, userSortOrder, locationOrgLevels]);
+
+  const appliedUserFilterChips = useMemo(() => {
+    const chips: { id: string; tab: UsersFilterTab; label: string; onRemove: () => void }[] = [];
+
+    const appStatusLabels: Record<UserAppStatusFilter, string> = {
+      all: tr("All Statuses", "എല്ലാ നിലകളും"),
+      total: tr("Total Applications", "ആകെ അപേക്ഷകൾ"),
+      beneficiary: tr("Beneficiaries", "ഗുണഭോക്താക്കൾ"),
+      rejected: tr("Rejected", "നിരസിച്ചവ"),
+      review: tr("In Review", "പരിശോധനയിൽ"),
+      pending: tr("Pending", "തീർപ്പുകൽപ്പിക്കാത്തവ"),
+    };
+    if (userAppStatusFilter !== "all") {
+      chips.push({
+        id: "status",
+        tab: "status",
+        label: `${tr("Status", "നില")}: ${appStatusLabels[userAppStatusFilter]}`,
+        onRemove: () => setUserAppStatusFilter("all"),
+      });
+    }
+
+    if (userLocationLevel !== "state") {
+      const parts: string[] = [];
+      if (userRegionFilter !== "all") parts.push(userRegionFilter);
+      if (userOrgDistrictFilter !== "all") parts.push(userOrgDistrictFilter);
+      if (userMandalamFilter !== "all") parts.push(userMandalamFilter);
+      if (userAreaFilter !== "all") parts.push(userAreaFilter);
+      if (userLocalBodyFilter !== "all") parts.push(userLocalBodyFilter);
+      if (userWardFilter !== "all") parts.push(userWardFilter);
+      if (userBoothFilter !== "all") parts.push(userBoothFilter);
+      if (parts.length > 0) {
+        chips.push({
+          id: "location",
+          tab: "location",
+          label: `${tr("Location", "സ്ഥലം")}: ${parts.join(" · ")}`,
+          onRemove: () => {
+            setUserLocationLevel("state");
+            setUserRegionFilter("all");
+            setUserOrgDistrictFilter("all");
+            setUserMandalamFilter("all");
+            setUserAreaFilter("all");
+            setUserLocalBodyFilter("all");
+            setUserWardFilter("all");
+            setUserBoothFilter("all");
+          },
+        });
+      }
+    }
+
+    if (userDesignationFilter !== "all") {
+      chips.push({
+        id: "user_desig",
+        tab: "users",
+        label: `${tr("Designation", "തസ്തിക")}: ${userDesignationFilter}`,
+        onRemove: () => setUserDesignationFilter("all"),
+      });
+    }
+
+    if (userRoleFilter !== "all") {
+      chips.push({
+        id: "user_role",
+        tab: "users",
+        label: `${tr("Role", "റോൾ")}: ${userRoleFilter}`,
+        onRemove: () => setUserRoleFilter("all"),
+      });
+    }
+
+    if (userAccountStatusFilter !== "all") {
+      chips.push({
+        id: "user_status",
+        tab: "users",
+        label: `${tr("User Status", "ഉപയോക്തൃ നില")}: ${userAccountStatusFilter === "active" ? tr("Active", "സജീവം") : tr("Inactive", "നിഷ്ക്രിയം")}`,
+        onRemove: () => setUserAccountStatusFilter("all"),
+      });
+    }
+
+    if (userSelectedUserIds.length > 0) {
+      chips.push({
+        id: "user_selected",
+        tab: "users",
+        label:
+          userSelectedUserIds.length === 1
+            ? `${tr("User", "ഉപയോക്താവ്")}: ${usersList.find((u) => u.id === userSelectedUserIds[0])?.name || userSelectedUserIds[0]}`
+            : `${tr("Users", "ഉപയോക്താക്കൾ")}: ${userSelectedUserIds.length} ${tr("Selected", "തിരഞ്ഞെടുത്തു")}`,
+        onRemove: () => setUserSelectedUserIds([]),
+      });
+    }
+
+    if (userGroupBy !== "none") {
+      chips.push({
+        id: "group_by",
+        tab: "sort",
+        label: `${tr("Group By", "ഗ്രൂപ്പ്")}: ${userGroupBy}`,
+        onRemove: () => setUserGroupBy("none"),
+      });
+    }
+
+    if (isNonDefaultUserSort) {
+      const opt = USER_SORT_OPTIONS.find((o) => o.key === userSortBy);
+      const sortLabel = opt ? tr(opt.en, opt.ml) : userSortBy;
+      const orderLabel =
+        userSortBy === "name"
+          ? userSortOrder === "asc"
+            ? tr("A to Z", "A മുതൽ Z")
+            : tr("Z to A", "Z മുതൽ A")
+          : userSortOrder === "desc"
+            ? tr("High to Low", "കൂടിയതിൽ നിന്ന് കുറഞ്ഞതിലേക്ക്")
+            : tr("Low to High", "കുറഞ്ഞതിൽ നിന്ന് കൂടിയതിലേക്ക്");
+      chips.push({
+        id: "sort",
+        tab: "sort",
+        label: `${tr("Sort", "ക്രമീകരണം")}: ${sortLabel} (${orderLabel})`,
+        onRemove: () => {
+          setUserSortBy("name");
+          setUserSortOrder("asc");
+          setUserManualSortOrderSet(false);
+        },
+      });
+    }
+
+    if (userSchemeDeptFilter !== "all") {
+      chips.push({
+        id: "scheme_dept",
+        tab: "scheme",
+        label: `${tr("Department", "വകുപ്പ്")}: ${userSchemeDeptFilter}`,
+        onRemove: () => setUserSchemeDeptFilter("all"),
+      });
+    }
+
+    if (userSchemeCatFilter !== "all") {
+      chips.push({
+        id: "scheme_cat",
+        tab: "scheme",
+        label: `${tr("Category", "വിഭാഗം")}: ${userSchemeCatFilter}`,
+        onRemove: () => setUserSchemeCatFilter("all"),
+      });
+    }
+
+    if (userSchemeIdFilters.length > 0) {
+      const labelText =
+        userSchemeIdFilters.length === 1
+          ? (() => {
+              const sObj = schemes.find((s) => s.id === userSchemeIdFilters[0]);
+              return sObj ? (lang === "ml" ? sObj.ml : sObj.en) : userSchemeIdFilters[0];
+            })()
+          : `${userSchemeIdFilters.length} ${tr("schemes", "പദ്ധതികൾ")}`;
+      chips.push({
+        id: "scheme_id",
+        tab: "scheme",
+        label: `${tr("Scheme", "പദ്ധതി")}: ${labelText}`,
+        onRemove: () => setUserSchemeIdFilters([]),
+      });
+    }
+
+    return chips;
+  }, [
+    userAppStatusFilter,
+    userLocationLevel,
+    userRegionFilter,
+    userOrgDistrictFilter,
+    userMandalamFilter,
+    userAreaFilter,
+    userLocalBodyFilter,
+    userWardFilter,
+    userBoothFilter,
+    userDesignationFilter,
+    userRoleFilter,
+    userAccountStatusFilter,
+    userSelectedUserIds,
+    userGroupBy,
+    isNonDefaultUserSort,
+    userSortBy,
+    userSortOrder,
+    userSchemeDeptFilter,
+    userSchemeCatFilter,
+    userSchemeIdFilters,
+    usersList,
+    lang,
+  ]);
   const groupOptions: UserGroupKey[] = selectedBooths.length ? ["none"]
     : selectedAreas.length ? ["none", "ward"]
     : selectedMandalams.length ? ["none", "area"]
@@ -2975,8 +3643,8 @@ export function RoleAccessSettings({
               )}
             </div>
           ) : (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <div className="inline-flex items-center gap-1 rounded-lg border border-border/80 bg-white dark:bg-card p-0.5 shadow-2xs">
+            <div className="flex flex-wrap items-center gap-2 md:min-w-0 md:flex-1 md:flex-nowrap md:overflow-x-auto md:desktop-hide-scrollbar">
+              <div className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-border/80 bg-white dark:bg-card p-0.5 shadow-2xs">
                 <button
                   type="button"
                   onClick={() => setActiveTab("roles")}
@@ -3056,7 +3724,7 @@ export function RoleAccessSettings({
               )}
 
               {activeTab === "users" && selectedTableUserIds.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2.5 bg-white dark:bg-card border border-border/80 rounded-full px-3 py-1 text-xs shadow-2xs animate-in fade-in transition-all">
+                <div className="flex flex-wrap items-center gap-2.5 bg-white dark:bg-card border border-border/80 rounded-full px-3 py-1 text-xs shadow-2xs animate-in fade-in transition-all md:flex-nowrap md:shrink-0 md:whitespace-nowrap">
                   <span className="font-extrabold text-foreground text-[11px]">
                     {tr(
                       `${selectedTableUserIds.length}/${filteredUsers.length} selected`,
@@ -3074,6 +3742,22 @@ export function RoleAccessSettings({
                   </button>
                   <button
                     type="button"
+                    onClick={handleBulkEnableUsers}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 dark:border-emerald-800 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 cursor-pointer transition-colors"
+                  >
+                    <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span>{tr("Enable", "സജീവമാക്കുക")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleBulkDisableUsers}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-800 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-300 hover:bg-amber-100 cursor-pointer transition-colors"
+                  >
+                    <X className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                    <span>{tr("Disable", "നിർജ്ജീവമാക്കുക")}</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() =>
                       toast.success(
                         lang === "ml"
@@ -3088,6 +3772,14 @@ export function RoleAccessSettings({
                   </button>
                   <button
                     type="button"
+                    onClick={handleBulkMessageUsers}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-card px-2.5 py-0.5 text-[11px] font-bold text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
+                  >
+                    <Mail className="h-3.5 w-3.5 text-slate-900 dark:text-slate-100" />
+                    <span>{tr("Message User", "യൂസർക്ക് സന്ദേശം")}</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={handleBulkDeleteUsers}
                     className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-rose-300 bg-rose-50 dark:bg-rose-950/40 dark:border-rose-800 px-2.5 py-0.5 text-[11px] font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-100 cursor-pointer transition-colors"
                   >
@@ -3098,7 +3790,7 @@ export function RoleAccessSettings({
               )}
             </div>
           )}
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5 md:flex-nowrap md:shrink-0">
             {activeTab === "designations" && (
               <select
                 value={selectedOrgLevelFilter}
@@ -3115,6 +3807,272 @@ export function RoleAccessSettings({
             )}
 
 
+            {/* Date Filter Button & Popup (Desktop) */}
+            {activeTab === "users" && (
+              <div className="hidden md:inline-flex h-8 items-center gap-1 rounded-md border border-[#FF6900]/30 bg-white dark:bg-slate-800 dark:border-slate-700 px-2 text-xs font-bold text-slate-800 dark:text-slate-200 shadow-2xs shrink-0">
+                <button
+                  type="button"
+                  onClick={handleUserPrevMonth}
+                  title={tr("Previous Month", "മുൻപത്തെ മാസം")}
+                  className="p-0.5 hover:bg-[#FF6900]/10 dark:hover:bg-slate-700 rounded-full text-slate-500 dark:text-slate-400 hover:text-slate-800 cursor-pointer transition-colors"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                </button>
+
+                <Sheet open={isUserDatePopoverOpen} onOpenChange={setIsUserDatePopoverOpen}>
+                  <button
+                    type="button"
+                    onClick={() => setIsUserDatePopoverOpen(true)}
+                    className="inline-flex items-center gap-1 px-1 py-0.5 hover:text-[#FF6900] cursor-pointer rounded transition-colors"
+                    title={tr("Open Date Filter Popup", "തീയതി ഫിൽട്ടർ പോപ്പപ്പ് കാണിക്കുക")}
+                  >
+                    <Calendar className="h-3.5 w-3.5 text-[#FF6900] shrink-0" />
+                    <span className="font-bold text-slate-900 dark:text-slate-100">
+                      {userSelectedMonthDate.toLocaleDateString(lang === "ml" ? "ml-IN" : "en-US", {
+                        month: "long",
+                        year: "numeric",
+                      })}
+                    </span>
+                    <ChevronDown className="h-3 w-3 text-slate-400 ml-0.5" />
+                  </button>
+                <SheetContent
+                  side="right"
+                  className="w-[540px] sm:w-[560px] max-w-[95vw] p-6 flex flex-col justify-between h-full bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 shadow-2xl z-50 space-y-4 [&>button.absolute]:hidden"
+                >
+                  {/* Sheet Header */}
+                  <div className="flex items-start justify-between">
+                    <div className="flex items-start gap-2.5">
+                      <div className="p-1.5 rounded-lg bg-[#FF6900]/10 text-[#FF6900] shrink-0 mt-0.5">
+                        <Calendar className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                          {tr("Date filter", "തീയതി ഫിൽട്ടർ")}
+                        </h3>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                          {tr(
+                            "Choose a preset, single date, or date range.",
+                            "പ്രീസെറ്റ്, ഒറ്റ തീയതി അല്ലെങ്കിൽ തീയതി പരിധി തിരഞ്ഞെടുക്കുക.",
+                          )}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsUserDatePopoverOpen(false)}
+                      className="text-[#FF6900]/70 hover:text-[#FF6900] p-1 rounded-full cursor-pointer transition-colors"
+                    >
+                      <XCircle className="h-6 w-6" />
+                    </button>
+                  </div>
+
+                  {/* Presets Pills in 2 Rows */}
+                  <div className="space-y-2">
+                    <div className="flex flex-nowrap items-center gap-1.5">
+                      {["All time", "Today", "Yesterday", "This week", "Last week"].map((preset) => {
+                        const isActive = userSelectedPreset === preset;
+                        return (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => handleUserSelectPreset(preset)}
+                            className={cn(
+                              "px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer border whitespace-nowrap shrink-0",
+                              isActive
+                                ? "bg-[#FF6900] text-white font-bold border-[#FF6900] shadow-xs"
+                                : "border-[#FF6900]/20 bg-[#FF6900]/[0.04] dark:bg-slate-800 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-[#FF6900]/10",
+                            )}
+                          >
+                            {preset}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="flex flex-nowrap items-center gap-1.5">
+                      {["This month", "Last month", "This year", "Last year"].map((preset) => {
+                        const isActive = userSelectedPreset === preset;
+                        return (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => handleUserSelectPreset(preset)}
+                            className={cn(
+                              "px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer border whitespace-nowrap shrink-0",
+                              isActive
+                                ? "bg-[#FF6900] text-white font-bold border-[#FF6900] shadow-xs"
+                                : "border-[#FF6900]/20 bg-[#FF6900]/[0.04] dark:bg-slate-800 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-[#FF6900]/10",
+                            )}
+                          >
+                            {preset}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Mode Switcher */}
+                  <div className="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-slate-800 text-xs">
+                    <span className="font-semibold text-slate-500 dark:text-slate-400">
+                      {tr("Select date", "തീയതി തിരഞ്ഞെടുക്കുക")}
+                    </span>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setUserDateSelectionMode("single")}
+                        className={cn(
+                          "pb-0.5 font-bold transition-colors cursor-pointer",
+                          userDateSelectionMode === "single"
+                            ? "text-[#FF6900] border-b-2 border-[#FF6900]"
+                            : "text-slate-400 hover:text-slate-600",
+                        )}
+                      >
+                        {tr("Single Date", "ഒറ്റ തീയതി")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setUserDateSelectionMode("range")}
+                        className={cn(
+                          "pb-0.5 font-bold transition-colors cursor-pointer",
+                          userDateSelectionMode === "range"
+                            ? "text-[#FF6900] border-b-2 border-[#FF6900]"
+                            : "text-slate-400 hover:text-slate-600",
+                        )}
+                      >
+                        {tr("Date Range", "തീയതി പരിധി")}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Calendar Card Container */}
+                  <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 bg-white dark:bg-slate-900 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                        {userSelectedMonthDate.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+                      </span>
+                      <div className="flex items-center gap-2 text-slate-500">
+                        <button
+                          type="button"
+                          onClick={handleUserPrevMonth}
+                          className="p-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                        >
+                          <ChevronLeft className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleUserNextMonth}
+                          className="p-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                        >
+                          <ChevronRight className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-7 text-center text-xs font-semibold text-slate-400">
+                      {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
+                        <div key={i} className="py-1">
+                          {d}
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-7 text-center gap-y-1 text-xs">
+                      {(() => {
+                        const firstDayIdx = new Date(
+                          userSelectedMonthDate.getFullYear(),
+                          userSelectedMonthDate.getMonth(),
+                          1,
+                        ).getDay();
+                        const totalDays = new Date(
+                          userSelectedMonthDate.getFullYear(),
+                          userSelectedMonthDate.getMonth() + 1,
+                          0,
+                        ).getDate();
+                        const cells: (number | null)[] = [];
+                        for (let i = 0; i < firstDayIdx; i++) cells.push(null);
+                        for (let d = 1; d <= totalDays; d++) cells.push(d);
+
+                        return cells.map((day, idx) => {
+                          if (!day) return <div key={`empty-${idx}`} />;
+                          const cellDate = new Date(
+                            userSelectedMonthDate.getFullYear(),
+                            userSelectedMonthDate.getMonth(),
+                            day,
+                          );
+                          const isSelected = userSelectedSingleDate.toDateString() === cellDate.toDateString();
+
+                          return (
+                            <div key={day} className="py-0.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setUserSelectedSingleDate(cellDate);
+                                  setUserSelectedPreset("");
+                                  setUserDateFilter("single_date");
+                                }}
+                                className={cn(
+                                  "h-7 w-7 rounded-full text-xs transition-all cursor-pointer flex items-center justify-center mx-auto",
+                                  isSelected
+                                    ? "bg-[#FF6900] text-white font-bold shadow-xs"
+                                    : "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium",
+                                )}
+                              >
+                                {day}
+                              </button>
+                            </div>
+                          );
+                        });
+                      })()}
+                    </div>
+                  </div>
+
+                  {/* Footer Bar */}
+                  <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between mt-auto">
+                    <span className="text-xs text-slate-500 font-medium">
+                      {formatUserSingleDateDisplay(userSelectedSingleDate)}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setIsUserDatePopoverOpen(false)}
+                        className="rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                      >
+                        {tr("Cancel", "റദ്ദാക്കുക")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (userSelectedPreset === "All time") setUserDateFilter("all");
+                          else if (userSelectedPreset === "Today") setUserDateFilter("today");
+                          else if (userSelectedPreset === "Yesterday") setUserDateFilter("yesterday");
+                          else if (userSelectedPreset === "This week") setUserDateFilter("this_week");
+                          else if (userSelectedPreset === "Last week") setUserDateFilter("last_week");
+                          else if (userSelectedPreset === "This month") setUserDateFilter("this_month");
+                          else if (userSelectedPreset === "Last month") setUserDateFilter("last_month");
+                          else if (userSelectedPreset === "This year") setUserDateFilter("this_year");
+                          else if (userSelectedPreset === "Last year") setUserDateFilter("last_year");
+                          else setUserDateFilter("single_date");
+                          setIsUserDatePopoverOpen(false);
+                        }}
+                        className="rounded-full bg-[#FF6900] hover:bg-[#e55e00] px-5 py-1.5 text-xs font-bold text-white shadow-xs transition-colors cursor-pointer"
+                      >
+                        {tr("Done", "പൂർത്തിയായി")}
+                      </button>
+                    </div>
+                  </div>
+                </SheetContent>
+                </Sheet>
+
+                <button
+                  type="button"
+                  onClick={handleUserNextMonth}
+                  title={tr("Next Month", "അടുത്ത മാസം")}
+                  className="p-0.5 hover:bg-[#FF6900]/10 dark:hover:bg-slate-700 rounded-full text-slate-500 dark:text-slate-400 hover:text-slate-800 cursor-pointer transition-colors"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+
             {/* Manage Columns Button */}
             <button
               type="button"
@@ -3123,218 +4081,859 @@ export function RoleAccessSettings({
               aria-label={tr("Column Settings", "കോളം സെറ്റിംഗ്സ്")}
               className={cn("inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-white dark:bg-slate-800 text-muted-foreground transition-colors hover:border-[#FF6900]/30 hover:bg-muted hover:text-foreground cursor-pointer shrink-0", (activeTab === "roles" || activeTab === "users" || activeTab === "designations") && "md:bg-white dark:md:bg-slate-800")}
             >
-              <Columns3 className="h-4 w-4" />
+              <Columns3 className={cn("h-4 w-4", activeTab === "users" && "text-[#FF6900]")} />
             </button>
 
-            {activeTab === "users" && desktopSortEnabled && (
-              <Popover open={userSortOpen} onOpenChange={(open) => { if (open) { setDraftUserSortBy(userSortBy); setDraftUserSortOrder(userSortOrder); } setUserSortOpen(open); }}>
-                <PopoverTrigger asChild>
-                  <button type="button" className={cn("inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-semibold transition-colors cursor-pointer shrink-0", userSortBy !== "createdAt" || userSortOrder !== "desc" ? "border-primary bg-primary/10 text-primary" : "border-border bg-white dark:bg-slate-800 text-foreground hover:bg-muted")}>
-                    <ArrowUpDown className="h-3.5 w-3.5" /><span>{tr("Sort", "ക്രമീകരിക്കുക")}</span>{(userSortBy !== "createdAt" || userSortOrder !== "desc") && <span className="h-1.5 w-1.5 rounded-full bg-primary" />}
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent align="end" sideOffset={6} className="w-72 rounded-xl border border-border bg-white dark:bg-slate-900 p-4 shadow-xl z-50 space-y-3.5 font-sans">
-                  <div className="flex items-center justify-between border-b border-border/60 pb-2.5"><div className="flex items-center gap-2"><ArrowUpDown className="h-4 w-4 text-primary" /><span className="text-xs font-bold">{tr("Sort Users", "ഉപയോക്താക്കളെ ക്രമീകരിക്കുക")}</span></div><button type="button" onClick={() => setUserSortOpen(false)} className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-300" aria-label={tr("Close sort popup", "ക്രമീകരണ വിൻഡോ അടയ്ക്കുക")}><X className="h-3.5 w-3.5" /></button></div>
-                  <div className="space-y-3 text-xs">
-                    <div><label htmlFor="users-sort-by" className="block font-semibold mb-1">{tr("Sort By", "ക്രമീകരിക്കേണ്ട ഫീൽഡ്")}</label><select id="users-sort-by" value={draftUserSortBy} onChange={(e) => { const key = e.target.value as UserSortKey; setDraftUserSortBy(key); setDraftUserSortOrder(defaultUserSortOrder(key)); }} className="w-full h-9 px-2.5 rounded-lg border border-border bg-white dark:bg-slate-800 font-semibold text-foreground">{USER_SORT_OPTIONS.map((option) => <option key={option.key} value={option.key}>{tr(option.en, option.ml)}</option>)}</select></div>
-                    <div><label htmlFor="users-sort-order" className="block font-semibold mb-1">{tr("Sort Order", "ക്രമം")}</label><select id="users-sort-order" value={draftUserSortOrder} onChange={(e) => setDraftUserSortOrder(e.target.value as UserSortOrder)} className="w-full h-9 px-2.5 rounded-lg border border-border bg-white dark:bg-slate-800 font-semibold text-foreground">
-                      <option value="asc">{draftUserSortBy === "orgLevel" ? tr("Highest to Lowest", "ഉയർന്നതിൽ നിന്ന് താഴേക്ക്") : draftUserSortBy === "ward" ? tr("Low to High", "കുറഞ്ഞതിൽ നിന്ന് കൂടിയതിലേക്ക്") : draftUserSortBy === "status" ? tr("Active First", "സജീവമായവ ആദ്യം") : draftUserSortBy === "assignment" ? tr("Assigned First", "നിയോഗിച്ചവ ആദ്യം") : draftUserSortBy === "createdAt" ? tr("Oldest First", "പഴയവ ആദ്യം") : draftUserSortBy === "updatedAt" ? tr("Oldest Updated", "പഴയ പുതുക്കലുകൾ ആദ്യം") : tr("A to Z", "അ മുതൽ ഹ വരെ")}</option>
-                      <option value="desc">{draftUserSortBy === "orgLevel" ? tr("Lowest to Highest", "താഴ്ന്നതിൽ നിന്ന് മുകളിലേക്ക്") : draftUserSortBy === "ward" ? tr("High to Low", "കൂടിയതിൽ നിന്ന് കുറഞ്ഞതിലേക്ക്") : draftUserSortBy === "status" ? tr("Inactive First", "നിഷ്ക്രിയമായവ ആദ്യം") : draftUserSortBy === "assignment" ? tr("Unassigned First", "നിയോഗിക്കാത്തവ ആദ്യം") : draftUserSortBy === "createdAt" ? tr("Newest First", "പുതിയവ ആദ്യം") : draftUserSortBy === "updatedAt" ? tr("Recently Updated", "അടുത്തിടെ പുതുക്കിയവ") : tr("Z to A", "ഹ മുതൽ അ വരെ")}</option>
-                    </select></div>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/60"><Button type="button" variant="outline" size="sm" onClick={() => { setUserSortBy("createdAt"); setUserSortOrder("desc"); setUserPage(1); setUserSortOpen(false); }} className="h-8 px-3 text-xs font-semibold bg-white dark:bg-slate-900">{tr("Reset", "റീസെറ്റ്")}</Button><Button type="button" size="sm" onClick={() => { setUserSortBy(draftUserSortBy); setUserSortOrder(draftUserSortOrder); setUserPage(1); setUserSortOpen(false); }} className="h-8 px-4 text-xs font-bold">{tr("Apply Sorting", "ക്രമീകരണം പ്രയോഗിക്കുക")}</Button></div>
-                </PopoverContent>
-              </Popover>
-            )}
             {activeTab === "users" && (
               <>
                 <button
                   type="button"
-                  onClick={() => setIsUserFilterSheetOpen(true)}
+                  onClick={() => openUserFilterDrawer("status")}
                   className={cn(
-                    "inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-semibold transition-colors cursor-pointer",
+                    "inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-semibold transition-colors cursor-pointer shrink-0",
                     activeFilterCount > 0
                       ? "border-[#FF6900] bg-[#FF6900]/10 text-[#FF6900] font-bold"
                       : "border-border bg-background text-foreground hover:bg-muted",
                     "md:bg-white dark:md:bg-slate-800",
                   )}
                 >
-                  <Filter className="h-3.5 w-3.5 text-muted-foreground" />
+                  <SlidersHorizontal className="h-3.5 w-3.5 text-[#FF6900]" />
                   <span>{tr("Filter", "ഫിൽട്ടർ")}</span>
                   {activeFilterCount > 0 && (
-                    <span className="ml-1 inline-flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">
+                    <span className="ml-0.5 inline-flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-[#FF6900] text-[10px] font-bold text-white leading-none">
                       {activeFilterCount}
                     </span>
                   )}
                 </button>
 
                 <Sheet open={isUserFilterSheetOpen} onOpenChange={setIsUserFilterSheetOpen}>
-                  <SheetContent side="right" className="w-full sm:max-w-md flex flex-col h-full p-0 gap-0 bg-white dark:bg-card border-l border-border z-50">
-                    <SheetHeader className="p-5 border-b border-border bg-white dark:bg-card text-left space-y-1">
-                      <div className="flex items-center justify-between pr-6">
-                        <SheetTitle className="text-base font-bold flex items-center gap-2 text-foreground">
-                          <Filter className="h-5 w-5 text-primary" />
-                          <span>{tr("Filter Users", "ഉപയോക്താക്കളെ ഫിൽട്ടർ ചെയ്യുക")}</span>
-                        </SheetTitle>
+                  <SheetContent
+                    side="right"
+                    hideCloseButton
+                    className="w-full sm:w-[600px] sm:max-w-[600px] flex flex-col h-full p-0 gap-0 bg-white dark:bg-slate-900 border-l border-border z-50"
+                  >
+                    {/* Fixed Header */}
+                    <SheetHeader className="px-5 py-4 border-b border-border bg-white dark:bg-slate-900 flex flex-row items-center justify-between space-y-0 shrink-0">
+                      <SheetTitle className="text-base font-extrabold flex items-center gap-2 text-foreground">
+                        <SlidersHorizontal className="h-4 w-4 text-[#FF6900] shrink-0" />
+                        <span>{tr("Filter & Sort Users", "ഉപയോക്തൃ ഫിൽട്ടറും ക്രമീകരണവും")}</span>
                         {activeFilterCount > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedRoles([]);
-                              setSelectedStatuses([]);
-                              setSelectedDistricts([]);
-                              setSelectedLocalBodies([]);
-                              setSelectedDesignations([]);
-                              setSelectedRegions([]);
-                              setSelectedOrgDistricts([]);
-                              setSelectedMandalams([]);
-                              setSelectedAreas([]);
-                              setSelectedBooths([]);
-                            }}
-                            className="text-xs font-semibold text-primary hover:underline cursor-pointer"
-                          >
-                            {tr("Reset All", "എല്ലാം റീസെറ്റ് ചെയ്യുക")}
-                          </button>
+                          <span className="inline-flex h-5 min-w-5 px-1.5 items-center justify-center rounded-full bg-[#FF6900] text-[11px] font-extrabold text-white shrink-0">
+                            {activeFilterCount}
+                          </span>
                         )}
-                      </div>
-                      <SheetDescription className="text-xs text-muted-foreground">
-                        {tr(
-                          "Filter desktop users by designation, location, role, and status.",
-                          "തസ്തിക, ലൊക്കേഷൻ, റോൾ, സ്റ്റാറ്റസ് എന്നിവ അനുസരിച്ച് ഉപയോക്താക്കളെ ഫിൽട്ടർ ചെയ്യുക.",
-                        )}
+                      </SheetTitle>
+                      <SheetDescription className="sr-only">
+                        {tr("Filter and sort users.", "ഉപയോക്താക്കളെ ഫിൽട്ടർ ചെയ്യുകയും ക്രമീകരിക്കുകയും ചെയ്യുക.")}
                       </SheetDescription>
+                      <button
+                        type="button"
+                        onClick={() => setIsUserFilterSheetOpen(false)}
+                        className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
+                        aria-label={tr("Close", "അടയ്ക്കുക")}
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
                     </SheetHeader>
 
-                    <div className="flex-1 overflow-y-auto p-5 space-y-4">
-                      {/* Designation Filter Dropdown */}
-                      <FilterDropdownSelector
-                        title={tr("DESIGNATION", "തസ്തിക")}
-                        placeholder={tr("Select Designation", "തസ്തിക തിരഞ്ഞെടുക്കുക")}
-                        options={availableDesignations}
-                        selectedValues={selectedDesignations}
-                        onChange={setSelectedDesignations}
-                        tr={tr}
-                      />
+                    {/* Main 2-Column Area */}
+                    <div className="flex-1 flex min-h-0 overflow-hidden">
+                      {/* Left-Side Category Navigation (33%) */}
+                      <nav
+                        aria-label="User filter categories"
+                        className="w-[33%] bg-slate-50 dark:bg-slate-800/40 border-r border-border flex flex-col shrink-0"
+                      >
+                        {(
+                          [
+                            { id: "status", label: tr("Status", "നില"), icon: CheckCircle2 },
+                            { id: "location", label: tr("Location", "സ്ഥലം"), icon: MapPin },
+                            { id: "users", label: tr("Users", "ഉപയോക്താക്കൾ"), icon: Users },
+                            { id: "sort", label: tr("Sort", "ക്രമീകരണം"), icon: ArrowUpDown },
+                            { id: "scheme", label: tr("Scheme", "പദ്ധതി"), icon: FileText },
+                          ] as const
+                        ).map((tab) => {
+                          const IconComponent = tab.icon;
+                          const isActive = activeUserFilterTab === tab.id;
+                          return (
+                            <button
+                              key={tab.id}
+                              type="button"
+                              onClick={() => setActiveUserFilterTab(tab.id)}
+                              className={cn(
+                                "w-full text-left px-4 py-3.5 border-b border-border/60 transition-colors cursor-pointer flex items-center gap-2.5 border-l-4",
+                                isActive
+                                  ? "bg-white dark:bg-slate-900 border-l-[#FF6900] font-bold text-[#FF6900]"
+                                  : "border-l-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/60 font-semibold"
+                              )}
+                            >
+                              <IconComponent
+                                className={cn(
+                                  "h-4 w-4 shrink-0",
+                                  isActive ? "text-[#FF6900]" : "text-slate-400 dark:text-slate-500"
+                                )}
+                              />
+                              <span className="text-xs truncate">{tab.label}</span>
+                            </button>
+                          );
+                        })}
+                      </nav>
 
-                      {/* Region Filter Dropdown */}
-                      <FilterDropdownSelector
-                        title={tr("REGION", "മേഖല")}
-                        placeholder={tr("Select Region", "മേഖല തിരഞ്ഞെടുക്കുക")}
-                        options={availableRegions}
-                        selectedValues={selectedRegions}
-                        onChange={setSelectedRegions}
-                        tr={tr}
-                      />
+                      {/* Right-Side Configuration Panel (67%, independently scrollable) */}
+                      <div className="w-[67%] flex-1 overflow-y-auto p-5 space-y-4 min-h-0 bg-white dark:bg-slate-900">
+                        {activeUserFilterTab === "status" && (
+                          <div className="space-y-2">
+                            <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider px-1">
+                              {tr("Application Status", "അപേക്ഷാ നില")}
+                            </h3>
+                            <div role="radiogroup" className="space-y-1">
+                              {(
+                                [
+                                  { id: "all", label: tr("All Statuses", "എല്ലാ നിലകളും"), color: null },
+                                  { id: "total", label: tr("Total Applications", "ആകെ അപേക്ഷകൾ"), color: null },
+                                  { id: "beneficiary", label: tr("Beneficiaries", "ഗുണഭോക്താക്കൾ"), color: "bg-emerald-500" },
+                                  { id: "rejected", label: tr("Rejected", "നിരസിച്ചവ"), color: "bg-red-500" },
+                                  { id: "review", label: tr("In Review", "പരിശോധനയിൽ"), color: "bg-blue-500" },
+                                  { id: "pending", label: tr("Pending", "തീർപ്പുകൽപ്പിക്കാത്തവ"), color: "bg-[#ff5500]" },
+                                ] as const
+                              ).map((opt) => {
+                                const isSelected = draftUserAppStatusFilter === opt.id;
+                                return (
+                                  <button
+                                    key={opt.id}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={isSelected}
+                                    onClick={() => setDraftUserAppStatusFilter(opt.id)}
+                                    className={cn(
+                                      "w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-left transition-all cursor-pointer",
+                                      isSelected
+                                        ? "bg-orange-50/80 dark:bg-orange-950/40 text-[#FF6900] dark:text-orange-400 font-extrabold"
+                                        : "text-slate-800 dark:text-slate-200 font-semibold hover:bg-slate-100/70 dark:hover:bg-slate-800/50"
+                                    )}
+                                  >
+                                    <span className="flex items-center gap-2.5 min-w-0">
+                                      <span className="text-xs truncate">{opt.label}</span>
+                                      {opt.color && (
+                                        <span className={cn("h-2.5 w-2.5 rounded-full shrink-0", opt.color)} />
+                                      )}
+                                    </span>
+                                    {isSelected ? (
+                                      <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-[#FF6900] bg-[#FF6900]">
+                                        <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                                      </span>
+                                    ) : (
+                                      <span className="h-4 w-4 shrink-0 rounded-full border border-slate-300 dark:border-slate-600" />
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
 
-                      {/* Org District Filter Dropdown */}
-                      <FilterDropdownSelector
-                        title={tr("ORG DISTRICT", "സംഘടനാ ജില്ല")}
-                        placeholder={tr("Select Org District", "സംഘടനാ ജില്ല തിരഞ്ഞെടുക്കുക")}
-                        options={availableOrgDistricts}
-                        selectedValues={selectedOrgDistricts}
-                        onChange={setSelectedOrgDistricts}
-                        tr={tr}
-                      />
+                        {activeUserFilterTab === "location" && (
+                          <div className="space-y-4">
+                            <div className="space-y-1.5">
+                              <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                                {tr("Location Level", "ലൊക്കേഷൻ ലെവൽ")}
+                              </label>
+                              <DrawerSelect
+                                value={draftUserLocationLevel}
+                                onChange={(val) => {
+                                  const nextLevel = val as UserLocationLevel;
+                                  setDraftUserLocationLevel(nextLevel);
+                                  if (nextLevel !== "region") setDraftUserRegionFilter("all");
+                                  if (nextLevel === "state" || nextLevel === "region") setDraftUserOrgDistrictFilter("all");
+                                  if (["state", "region", "org_district"].includes(nextLevel)) setDraftUserMandalamFilter("all");
+                                  if (["state", "region", "org_district", "mandalam"].includes(nextLevel)) setDraftUserAreaFilter("all");
+                                  if (["state", "region", "org_district", "mandalam", "area"].includes(nextLevel)) setDraftUserLocalBodyFilter("all");
+                                  if (["state", "region", "org_district", "mandalam", "area", "local_body"].includes(nextLevel)) setDraftUserWardFilter("all");
+                                  if (nextLevel !== "booth") setDraftUserBoothFilter("all");
+                                }}
+                                options={[
+                                  { value: "state", label: tr("State", "സംസ്ഥാനം") },
+                                  { value: "region", label: tr("Region", "മേഖല") },
+                                  { value: "org_district", label: tr("Organisational District", "സംഘടനാ ജില്ല") },
+                                  { value: "mandalam", label: tr("Assembly Mandalam", "അസംബ്ലി മണ്ഡലം") },
+                                  { value: "area", label: tr("Area", "ഏരിയ") },
+                                  { value: "local_body", label: tr("Local Body", "തദ്ദേശ സ്ഥാപനം") },
+                                  { value: "ward", label: tr("Ward", "വാർഡ്") },
+                                  { value: "booth", label: tr("Booth", "ബൂത്ത്") },
+                                ]}
+                              />
+                            </div>
 
-                      {/* Mandalam Filter Dropdown */}
-                      <FilterDropdownSelector
-                        title={tr("MANDALAM", "മണ്ഡലം")}
-                        placeholder={tr("Select Mandalam", "മണ്ഡലം തിരഞ്ഞെടുക്കുക")}
-                        options={availableMandalams}
-                        selectedValues={selectedMandalams}
-                        onChange={setSelectedMandalams}
-                        tr={tr}
-                      />
+                            {draftUserLocationLevel === "region" && (
+                              <div className="space-y-1.5">
+                                <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                                  {tr("Region", "മേഖല")}
+                                </label>
+                                <DrawerSelect
+                                  value={draftUserRegionFilter}
+                                  onChange={setDraftUserRegionFilter}
+                                  options={[
+                                    { value: "all", label: tr("All Regions", "എല്ലാ മേഖലകളും") },
+                                    ...availableRegions.map((r) => ({ value: r, label: r })),
+                                  ]}
+                                />
+                              </div>
+                            )}
 
-                      {/* Area Filter Dropdown */}
-                      <FilterDropdownSelector
-                        title={tr("AREA", "ഏരിയ")}
-                        placeholder={tr("Select Area", "ഏരിയ തിരഞ്ഞെടുക്കുക")}
-                        options={availableAreas}
-                        selectedValues={selectedAreas}
-                        onChange={setSelectedAreas}
-                        tr={tr}
-                      />
+                            {["org_district", "mandalam", "area", "local_body", "ward", "booth"].includes(draftUserLocationLevel) && (
+                              <div className="space-y-1.5">
+                                <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                                  {tr("Organisational District", "സംഘടനാ ജില്ല")}
+                                </label>
+                                <DrawerSelect
+                                  value={draftUserOrgDistrictFilter}
+                                  onChange={(val) => {
+                                    setDraftUserOrgDistrictFilter(val);
+                                    setDraftUserMandalamFilter("all");
+                                    setDraftUserAreaFilter("all");
+                                    setDraftUserLocalBodyFilter("all");
+                                    setDraftUserWardFilter("all");
+                                    setDraftUserBoothFilter("all");
+                                  }}
+                                  options={[
+                                    { value: "all", label: tr("All Organisational Districts", "എല്ലാ സംഘടനാ ജില്ലകളും") },
+                                    ...availableOrgDistricts.map((od) => ({ value: od, label: od })),
+                                  ]}
+                                />
+                              </div>
+                            )}
 
-                      {/* Booth Filter Dropdown */}
-                      <FilterDropdownSelector
-                        title={tr("BOOTH", "ബൂത്ത്")}
-                        placeholder={tr("Select Booth", "ബൂത്ത് തിരഞ്ഞെടുക്കുക")}
-                        options={availableBooths}
-                        selectedValues={selectedBooths}
-                        onChange={setSelectedBooths}
-                        tr={tr}
-                      />
+                            {["mandalam", "area", "local_body", "ward", "booth"].includes(draftUserLocationLevel) && (
+                              <div className="space-y-1.5">
+                                <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                                  {tr("Assembly Mandalam", "അസംബ്ലി മണ്ഡലം")}
+                                </label>
+                                <DrawerSelect
+                                  value={draftUserMandalamFilter}
+                                  onChange={(val) => {
+                                    setDraftUserMandalamFilter(val);
+                                    setDraftUserAreaFilter("all");
+                                    setDraftUserLocalBodyFilter("all");
+                                    setDraftUserWardFilter("all");
+                                    setDraftUserBoothFilter("all");
+                                  }}
+                                  options={[
+                                    { value: "all", label: tr("All Mandalams", "എല്ലാ മണ്ഡലങ്ങളും") },
+                                    ...availableMandalams.map((m) => ({ value: m, label: m })),
+                                  ]}
+                                />
+                              </div>
+                            )}
 
-                      {/* Role Filter Dropdown */}
-                      <FilterDropdownSelector
-                        title={tr("Roles", "റോളുകൾ")}
-                        placeholder={tr("Select Roles", "റോളുകൾ തിരഞ്ഞെടുക്കുക")}
-                        options={["Admin", ...DESKTOP_ROLES]}
-                        selectedValues={selectedRoles}
-                        onChange={setSelectedRoles}
-                        tr={tr}
-                      />
+                            {["area", "local_body", "ward", "booth"].includes(draftUserLocationLevel) && (
+                              <div className="space-y-1.5">
+                                <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                                  {tr("Area", "ഏരിയ")}
+                                </label>
+                                <DrawerSelect
+                                  value={draftUserAreaFilter}
+                                  onChange={(val) => {
+                                    setDraftUserAreaFilter(val);
+                                    setDraftUserLocalBodyFilter("all");
+                                    setDraftUserWardFilter("all");
+                                    setDraftUserBoothFilter("all");
+                                  }}
+                                  options={[
+                                    { value: "all", label: tr("All Areas", "എല്ലാ ഏരിയകളും") },
+                                    ...availableAreas.map((a) => ({ value: a, label: a })),
+                                  ]}
+                                />
+                              </div>
+                            )}
 
-                      {/* Status Filter Dropdown */}
-                      <FilterDropdownSelector
-                        title={tr("Status", "സ്റ്റാറ്റസ്")}
-                        placeholder={tr("Select Status", "സ്റ്റാറ്റസ് തിരഞ്ഞെടുക്കുക")}
-                        options={["Active", "Inactive"]}
-                        selectedValues={selectedStatuses.map((s) => (s === "active" ? "Active" : s === "inactive" ? "Inactive" : s))}
-                        onChange={(vals) =>
-                          setSelectedStatuses(vals.map((v) => (v === "Active" ? "active" : v === "Inactive" ? "inactive" : v)))
-                        }
-                        tr={tr}
-                      />
+                            {["local_body", "ward", "booth"].includes(draftUserLocationLevel) && (
+                              <div className="space-y-1.5">
+                                <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                                  {tr("Local Body", "തദ്ദേശ സ്ഥാപനം")}
+                                </label>
+                                <DrawerSelect
+                                  value={draftUserLocalBodyFilter}
+                                  onChange={(val) => {
+                                    setDraftUserLocalBodyFilter(val);
+                                    setDraftUserWardFilter("all");
+                                    setDraftUserBoothFilter("all");
+                                  }}
+                                  options={[
+                                    { value: "all", label: tr("All Local Bodies", "എല്ലാ തദ്ദേശ സ്ഥാപനങ്ങളും") },
+                                    ...availableLocalBodies.map((lb) => ({ value: lb, label: lb })),
+                                  ]}
+                                />
+                              </div>
+                            )}
 
-                      {/* District Filter Dropdown */}
-                      <FilterDropdownSelector
-                        title={tr("District", "ജില്ല")}
-                        placeholder={tr("Select District", "ജില്ല തിരഞ്ഞെടുക്കുക")}
-                        options={availableDistricts}
-                        selectedValues={selectedDistricts}
-                        onChange={setSelectedDistricts}
-                        tr={tr}
-                      />
+                            {["ward", "booth"].includes(draftUserLocationLevel) && (
+                              <div className="space-y-1.5">
+                                <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                                  {tr("Ward", "വാർഡ്")}
+                                </label>
+                                <DrawerSelect
+                                  value={draftUserWardFilter}
+                                  onChange={(val) => {
+                                    setDraftUserWardFilter(val);
+                                    setDraftUserBoothFilter("all");
+                                  }}
+                                  options={[
+                                    { value: "all", label: tr("All Wards", "എല്ലാ വാർഡുകളും") },
+                                    ...availableWardsForDraftUser.map((w) => ({ value: w, label: w })),
+                                  ]}
+                                />
+                              </div>
+                            )}
 
-                      {/* Local Body Filter Dropdown */}
-                      <FilterDropdownSelector
-                        title={tr("Local Body", "തദ്ദേശ സ്ഥാപനം")}
-                        placeholder={tr("Select Local Body", "തദ്ദേശ സ്ഥാപനം തിരഞ്ഞെടുക്കുക")}
-                        options={availableLocalBodies}
-                        selectedValues={selectedLocalBodies}
-                        onChange={setSelectedLocalBodies}
-                        tr={tr}
-                      />
+                            {draftUserLocationLevel === "booth" && (
+                              <div className="space-y-1.5">
+                                <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                                  {tr("Booth", "ബൂത്ത്")}
+                                </label>
+                                <DrawerSelect
+                                  value={draftUserBoothFilter}
+                                  onChange={setDraftUserBoothFilter}
+                                  options={[
+                                    { value: "all", label: tr("All Booths", "എല്ലാ ബൂത്തുകളും") },
+                                    ...availableBooths.map((b) => ({ value: b, label: b })),
+                                  ]}
+                                />
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {activeUserFilterTab === "users" && (
+                          <div className="space-y-4">
+                            <div className="space-y-1.5">
+                              <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                                {tr("Designation", "തസ്തിക")}
+                              </label>
+                              <DrawerSelect
+                                value={draftUserDesignationFilter}
+                                onChange={(val) => {
+                                  setDraftUserDesignationFilter(val);
+                                  setDraftUserSelectedUserIds([]);
+                                }}
+                                options={[
+                                  { value: "all", label: tr("All designations", "എല്ലാ തസ്തികകളും") },
+                                  ...availableDesignations.map((d) => ({ value: d, label: d })),
+                                ]}
+                              />
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                                {tr("Roles", "റോളുകൾ")}
+                              </label>
+                              <DrawerSelect
+                                value={draftUserRoleFilter}
+                                onChange={(val) => {
+                                  setDraftUserRoleFilter(val);
+                                  setDraftUserSelectedUserIds([]);
+                                }}
+                                options={[
+                                  { value: "all", label: tr("All roles", "എല്ലാ റോളുകളും") },
+                                  ...["Admin", ...DESKTOP_ROLES].map((r) => ({ value: r, label: r })),
+                                ]}
+                              />
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                                {tr("User Status", "ഉപയോക്തൃ നില")}
+                              </label>
+                              <DrawerSelect
+                                value={draftUserAccountStatusFilter}
+                                onChange={(val) => {
+                                  setDraftUserAccountStatusFilter(val);
+                                  setDraftUserSelectedUserIds([]);
+                                }}
+                                options={[
+                                  { value: "all", label: tr("All", "എല്ലാം") },
+                                  { value: "active", label: tr("Active", "സജീവം") },
+                                  { value: "inactive", label: tr("Inactive", "നിഷ്ക്രിയം") },
+                                ]}
+                              />
+                            </div>
+
+                            {(() => {
+                              const eligibleUsers = usersList.filter((u) => {
+                                if (draftUserDesignationFilter !== "all" && getUserDesignation(u) !== draftUserDesignationFilter) return false;
+                                if (draftUserRoleFilter !== "all" && (u.assignedRole || "Admin") !== draftUserRoleFilter) return false;
+                                if (draftUserAccountStatusFilter !== "all") {
+                                  const isActive = u.status === "Active" || u.status === "Verified";
+                                  const key = isActive ? "active" : "inactive";
+                                  if (key !== draftUserAccountStatusFilter) return false;
+                                }
+                                return true;
+                              });
+                              const visibleUsers = userListSearchQuery.trim()
+                                ? eligibleUsers.filter(
+                                    (u) =>
+                                      (u.name || "").toLowerCase().includes(userListSearchQuery.toLowerCase()) ||
+                                      (u.nameMl || "").toLowerCase().includes(userListSearchQuery.toLowerCase()) ||
+                                      getUserDesignation(u).toLowerCase().includes(userListSearchQuery.toLowerCase())
+                                  )
+                                : eligibleUsers;
+                              const allUsersSelected =
+                                visibleUsers.length > 0 &&
+                                visibleUsers.every((u) => draftUserSelectedUserIds.includes(u.id));
+
+                              return (
+                                <div className="space-y-2 pt-2 border-t border-border">
+                                  <div className="flex items-center justify-between">
+                                    <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                                      {tr("Select Users", "ഉപയോക്താക്കളെ തിരഞ്ഞെടുക്കുക")}
+                                    </label>
+                                    <span className="text-[11px] font-semibold text-muted-foreground">
+                                      {draftUserSelectedUserIds.length === 0
+                                        ? tr("All", "എല്ലാം")
+                                        : `${draftUserSelectedUserIds.length}/${eligibleUsers.length}`}
+                                    </span>
+                                  </div>
+
+                                  <div className="rounded-lg border border-border divide-y divide-border/60 bg-white dark:bg-slate-900 max-h-[660px] overflow-y-auto">
+                                    <div className="flex items-center justify-between gap-2 px-3 py-2 bg-white dark:bg-slate-900 sticky top-0 z-10 border-b border-border/60">
+                                      {userListSearchOpen ? (
+                                        <div className="flex items-center gap-2 flex-1 min-w-0">
+                                          <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                                          <input
+                                            type="text"
+                                            value={userListSearchQuery}
+                                            onChange={(e) => setUserListSearchQuery(e.target.value)}
+                                            placeholder={tr("Search users...", "ഉപയോക്താക്കളെ തിരയുക...")}
+                                            autoFocus
+                                            className="flex-1 min-w-0 h-7 text-xs bg-transparent text-foreground placeholder:text-muted-foreground outline-none"
+                                          />
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setUserListSearchQuery("");
+                                              setUserListSearchOpen(false);
+                                            }}
+                                            className="flex h-6 w-6 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                                            aria-label={tr("Cancel search", "തിരയൽ റദ്ദാക്കുക")}
+                                          >
+                                            <X className="h-3.5 w-3.5" />
+                                          </button>
+                                        </div>
+                                      ) : (
+                                        <>
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              if (allUsersSelected) {
+                                                setDraftUserSelectedUserIds([]);
+                                              } else {
+                                                setDraftUserSelectedUserIds(visibleUsers.map((u) => u.id));
+                                              }
+                                            }}
+                                            className="flex-1 text-left text-xs py-0.5 cursor-pointer text-[#FF6900] dark:text-orange-400 font-bold"
+                                          >
+                                            {tr("Select All", "എല്ലാം തിരഞ്ഞെടുക്കുക")}
+                                          </button>
+                                          <div className="flex items-center gap-2 shrink-0">
+                                            <button
+                                              type="button"
+                                              onClick={() => setUserListSearchOpen(true)}
+                                              className="flex h-6 w-6 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 cursor-pointer"
+                                              aria-label={tr("Search users", "ഉപയോക്താക്കളെ തിരയുക")}
+                                            >
+                                              <Search className="h-3.5 w-3.5" />
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                if (allUsersSelected) {
+                                                  setDraftUserSelectedUserIds([]);
+                                                } else {
+                                                  setDraftUserSelectedUserIds(visibleUsers.map((u) => u.id));
+                                                }
+                                              }}
+                                              className={cn(
+                                                "flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors cursor-pointer",
+                                                allUsersSelected
+                                                  ? "border-[#FF6900] bg-[#FF6900] text-white"
+                                                  : "border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900"
+                                              )}
+                                              aria-label={tr("Select All", "എല്ലാം തിരഞ്ഞെടുക്കുക")}
+                                            >
+                                              {allUsersSelected && <Check className="h-3 w-3 stroke-[3]" />}
+                                            </button>
+                                          </div>
+                                        </>
+                                      )}
+                                    </div>
+
+                                    {visibleUsers.length === 0 ? (
+                                      <div className="px-3 py-4 text-center text-xs text-muted-foreground">
+                                        {tr("No matching users", "പൊരുത്തപ്പെടുന്ന ഉപയോക്താക്കളില്ല")}
+                                      </div>
+                                    ) : (
+                                      visibleUsers.map((u) => {
+                                        const isChecked = draftUserSelectedUserIds.includes(u.id);
+                                        return (
+                                          <button
+                                            key={u.id}
+                                            type="button"
+                                            onClick={() => {
+                                              if (isChecked) {
+                                                setDraftUserSelectedUserIds(draftUserSelectedUserIds.filter((id) => id !== u.id));
+                                              } else {
+                                                setDraftUserSelectedUserIds([...draftUserSelectedUserIds, u.id]);
+                                              }
+                                            }}
+                                            className={cn(
+                                              "w-full flex items-center justify-between px-3 py-2 text-left transition-colors cursor-pointer bg-white dark:bg-slate-900",
+                                              isChecked
+                                                ? "text-[#FF6900] dark:text-orange-400 font-bold"
+                                                : "hover:bg-slate-50 dark:hover:bg-slate-800/50 text-slate-800 dark:text-slate-200 font-medium"
+                                            )}
+                                          >
+                                            <span className="flex items-center gap-2.5 min-w-0 pr-2">
+                                              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+                                                <User className="h-3.5 w-3.5" />
+                                              </span>
+                                              <span className="min-w-0">
+                                                <span className="text-xs block truncate">
+                                                  {lang === "ml" ? u.nameMl || u.name : u.name}
+                                                </span>
+                                                <span className="text-[10px] text-muted-foreground block truncate">
+                                                  {getUserDesignation(u)}
+                                                </span>
+                                              </span>
+                                            </span>
+                                            <span
+                                              className={cn(
+                                                "flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors",
+                                                isChecked
+                                                  ? "border-[#FF6900] bg-[#FF6900] text-white"
+                                                  : "border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900"
+                                              )}
+                                            >
+                                              {isChecked && <Check className="h-3 w-3 stroke-[3]" />}
+                                            </span>
+                                          </button>
+                                        );
+                                      })
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })()}
+                          </div>
+                        )}
+
+                        {activeUserFilterTab === "sort" && (
+                          <div className="space-y-4">
+                            <div className="space-y-1.5">
+                              <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                                {tr("Group By", "ഗ്രൂപ്പ് ചെയ്യുക")}
+                              </label>
+                              <DrawerSelect
+                                value={draftUserGroupBy}
+                                onChange={(val) => setDraftUserGroupBy(val as UserGroupKey)}
+                                options={[
+                                  { value: "none", label: tr("No Grouping", "ഗ്രൂപ്പിംഗ് ഇല്ല") },
+                                  { value: "region", label: tr("Region", "മേഖല") },
+                                  { value: "orgDistrict", label: tr("Organisational District", "സംഘടനാ ജില്ല") },
+                                  { value: "orgLevel", label: tr("Organisational Level", "സംഘടനാ തലം") },
+                                  { value: "mandalam", label: tr("Assembly Mandalam", "നിയമസഭാ മണ്ഡലം") },
+                                  { value: "area", label: tr("Area", "ഏരിയ") },
+                                  { value: "ward", label: tr("Ward", "വാർഡ്") },
+                                ]}
+                              />
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                                {tr("Sort By", "ക്രമീകരിക്കേണ്ട ഫീൽഡ്")}
+                              </label>
+                              <DrawerSelect
+                                value={draftUserSortBy}
+                                onChange={(val) => {
+                                  const key = val as UserSortKey;
+                                  setDraftUserSortBy(key);
+                                  setDraftUserManualSortOrderSet(false);
+                                  setDraftUserSortOrder("asc");
+                                }}
+                                options={[
+                                  { value: "name", label: tr("User Name", "ഉപയോക്താവിന്റെ പേര്") },
+                                  { value: "applications", label: tr("Applications", "അപേക്ഷകൾ") },
+                                  { value: "approved", label: tr("Beneficiaries", "ഗുണഭോക്താക്കൾ") },
+                                  { value: "rejected", label: tr("Rejected", "നിരസിച്ചത്") },
+                                  { value: "inReview", label: tr("In Review", "പരിശോധനയിൽ") },
+                                  { value: "pending", label: tr("Pending", "തീർപ്പുകൽപ്പിക്കാത്തത്") },
+                                ]}
+                              />
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                                {tr("Sort Order", "ക്രമം")}
+                              </label>
+                              <div role="radiogroup" className="space-y-1">
+                                {(draftUserSortBy === "name"
+                                  ? [
+                                      { value: "asc" as UserSortOrder, label: tr("A to Z", "A മുതൽ Z വരെ"), Icon: ArrowUp },
+                                      { value: "desc" as UserSortOrder, label: tr("Z to A", "Z മുതൽ A വരെ"), Icon: ArrowDown },
+                                    ]
+                                  : [
+                                      { value: "desc" as UserSortOrder, label: tr("High to Low", "കൂടിയതിൽ നിന്ന് കുറഞ്ഞതിലേക്ക്"), Icon: ArrowDown },
+                                      { value: "asc" as UserSortOrder, label: tr("Low to High", "കുറഞ്ഞതിൽ നിന്ന് കൂടിയതിലേക്ക്"), Icon: ArrowUp },
+                                    ]
+                                ).map((option) => {
+                                  const selected = draftUserSortOrder === option.value;
+                                  const Icon = option.Icon;
+                                  return (
+                                    <button
+                                      key={option.value}
+                                      type="button"
+                                      role="radio"
+                                      aria-checked={selected}
+                                      onClick={() => {
+                                        setDraftUserSortOrder(option.value);
+                                        setDraftUserManualSortOrderSet(true);
+                                      }}
+                                      className={cn(
+                                        "w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-left transition-colors cursor-pointer",
+                                        selected
+                                          ? "bg-orange-50/80 dark:bg-orange-950/40 text-[#FF6900] dark:text-orange-400 font-extrabold"
+                                          : "text-slate-700 dark:text-slate-200 font-medium hover:bg-slate-100/70 dark:hover:bg-slate-800/50"
+                                      )}
+                                    >
+                                      <span className="flex items-center gap-2 min-w-0">
+                                        <Icon
+                                          className={cn(
+                                            "h-3.5 w-3.5 shrink-0",
+                                            selected ? "text-[#FF6900] dark:text-orange-400 stroke-[2.5]" : "text-slate-400 dark:text-slate-500"
+                                          )}
+                                        />
+                                        <span className="text-xs truncate">{option.label}</span>
+                                      </span>
+                                      {selected ? (
+                                        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-[#FF6900] bg-[#FF6900]">
+                                          <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                                        </span>
+                                      ) : (
+                                        <span className="h-4 w-4 shrink-0 rounded-full border border-slate-300 dark:border-slate-600" />
+                                      )}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        {activeUserFilterTab === "scheme" && (
+                          <div className="space-y-4">
+                            <div className="space-y-1.5">
+                              <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                                {tr("Department", "വകുപ്പ്")}
+                              </label>
+                              <DrawerSelect
+                                value={draftUserSchemeDeptFilter}
+                                onChange={(val) => {
+                                  setDraftUserSchemeDeptFilter(val);
+                                  setDraftUserSchemeIdFilters([]);
+                                }}
+                                options={[
+                                  { value: "all", label: tr("All Departments", "എല്ലാ വകുപ്പുകളും") },
+                                  ...availableDepartmentsList.map((dept) => ({ value: dept, label: dept })),
+                                ]}
+                              />
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                                {tr("Scheme Category", "പദ്ധതി വിഭാഗം")}
+                              </label>
+                              <DrawerSelect
+                                value={draftUserSchemeCatFilter}
+                                onChange={(val) => {
+                                  setDraftUserSchemeCatFilter(val);
+                                  setDraftUserSchemeIdFilters([]);
+                                }}
+                                options={[
+                                  { value: "all", label: tr("All Categories", "എല്ലാ വിഭാഗങ്ങളും") },
+                                  { value: "agriculture", label: tr("Agriculture", "കൃഷി") },
+                                  { value: "health", label: tr("Health", "ആരോഗ്യം") },
+                                  { value: "housing", label: tr("Housing", "ഭവനനിർമ്മാണം") },
+                                  { value: "welfare", label: tr("Welfare", "സാമൂഹിക ക്ഷേമം") },
+                                  { value: "women", label: tr("Women & Child", "വനിതാ-ശിശു") },
+                                  { value: "education", label: tr("Education", "വിദ്യാഭ്യാസം") },
+                                  { value: "employment", label: tr("Employment", "തൊഴിൽ") },
+                                  { value: "msme", label: tr("MSME", "എം.എസ്.എം.ഇ") },
+                                ]}
+                              />
+                            </div>
+
+                            <div className="space-y-2">
+                              <div className="flex items-center justify-between">
+                                <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                                  {tr("Scheme Selection", "പദ്ധതി തിരഞ്ഞെടുപ്പ്")}
+                                </label>
+                                <span className="text-[11px] font-semibold text-muted-foreground">
+                                  {draftUserSchemeIdFilters.length === 0
+                                    ? tr("All", "എല്ലാം")
+                                    : `${draftUserSchemeIdFilters.length}/${filteredUserSchemeOptions.length}`}
+                                </span>
+                              </div>
+                              {(() => {
+                                const visibleSchemes = userSchemeSearchQuery.trim()
+                                  ? filteredUserSchemeOptions.filter((s) =>
+                                      (lang === "ml" ? s.ml : s.en)
+                                        .toLowerCase()
+                                        .includes(userSchemeSearchQuery.toLowerCase())
+                                    )
+                                  : filteredUserSchemeOptions;
+                                const allSchemesSelected =
+                                  visibleSchemes.length > 0 &&
+                                  visibleSchemes.every((s) => draftUserSchemeIdFilters.includes(s.id));
+
+                                return (
+                                  <div className="rounded-lg border border-border divide-y divide-border/60 bg-white dark:bg-slate-900 max-h-[600px] overflow-y-auto">
+                                    <div className="flex items-center justify-between gap-2 px-3 py-2 bg-white dark:bg-slate-900 sticky top-0 z-10 border-b border-border/60">
+                                      {userSchemeSearchOpen ? (
+                                        <div className="flex items-center gap-2 flex-1 min-w-0">
+                                          <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                                          <input
+                                            type="text"
+                                            value={userSchemeSearchQuery}
+                                            onChange={(e) => setUserSchemeSearchQuery(e.target.value)}
+                                            placeholder={tr("Search scheme...", "പദ്ധതി തിരയുക...")}
+                                            autoFocus
+                                            className="flex-1 min-w-0 h-7 text-xs bg-transparent text-foreground placeholder:text-muted-foreground outline-none"
+                                          />
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setUserSchemeSearchQuery("");
+                                              setUserSchemeSearchOpen(false);
+                                            }}
+                                            className="flex h-6 w-6 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                                            aria-label={tr("Cancel search", "തിരയൽ റദ്ദാക്കുക")}
+                                          >
+                                            <X className="h-3.5 w-3.5" />
+                                          </button>
+                                        </div>
+                                      ) : (
+                                        <>
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              if (allSchemesSelected) {
+                                                setDraftUserSchemeIdFilters([]);
+                                              } else {
+                                                setDraftUserSchemeIdFilters(visibleSchemes.map((s) => s.id));
+                                              }
+                                            }}
+                                            className="flex-1 text-left text-xs py-0.5 cursor-pointer text-[#FF6900] dark:text-orange-400 font-bold"
+                                          >
+                                            {tr("Select All", "എല്ലാം തിരഞ്ഞെടുക്കുക")}
+                                          </button>
+                                          <div className="flex items-center gap-2 shrink-0">
+                                            <button
+                                              type="button"
+                                              onClick={() => setUserSchemeSearchOpen(true)}
+                                              className="flex h-6 w-6 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 cursor-pointer"
+                                              aria-label={tr("Search schemes", "പദ്ധതികൾ തിരയുക")}
+                                            >
+                                              <Search className="h-3.5 w-3.5" />
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                if (allSchemesSelected) {
+                                                  setDraftUserSchemeIdFilters([]);
+                                                } else {
+                                                  setDraftUserSchemeIdFilters(visibleSchemes.map((s) => s.id));
+                                                }
+                                              }}
+                                              className={cn(
+                                                "flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors cursor-pointer",
+                                                allSchemesSelected
+                                                  ? "border-[#FF6900] bg-[#FF6900] text-white"
+                                                  : "border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900"
+                                              )}
+                                              aria-label={tr("Select All", "എല്ലാം തിരഞ്ഞെടുക്കുക")}
+                                            >
+                                              {allSchemesSelected && <Check className="h-3 w-3 stroke-[3]" />}
+                                            </button>
+                                          </div>
+                                        </>
+                                      )}
+                                    </div>
+
+                                    {visibleSchemes.length === 0 ? (
+                                      <div className="px-3 py-4 text-center text-xs text-muted-foreground">
+                                        {tr("No matching schemes", "പൊരുത്തപ്പെടുന്ന പദ്ധതികളില്ല")}
+                                      </div>
+                                    ) : (
+                                      visibleSchemes.map((s) => {
+                                        const isChecked = draftUserSchemeIdFilters.includes(s.id);
+                                        return (
+                                          <button
+                                            key={s.id}
+                                            type="button"
+                                            onClick={() => {
+                                              if (isChecked) {
+                                                setDraftUserSchemeIdFilters(draftUserSchemeIdFilters.filter((id) => id !== s.id));
+                                              } else {
+                                                setDraftUserSchemeIdFilters([...draftUserSchemeIdFilters, s.id]);
+                                              }
+                                            }}
+                                            className={cn(
+                                              "w-full flex items-center justify-between px-3 py-2.5 text-left transition-colors cursor-pointer bg-white dark:bg-slate-900",
+                                              isChecked
+                                                ? "text-[#FF6900] dark:text-orange-400 font-bold"
+                                                : "hover:bg-slate-50 dark:hover:bg-slate-800/50 text-slate-800 dark:text-slate-200 font-medium"
+                                            )}
+                                          >
+                                            <span className="text-xs truncate pr-2">
+                                              {lang === "ml" ? s.ml : s.en}
+                                            </span>
+                                            <span
+                                              className={cn(
+                                                "flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors",
+                                                isChecked
+                                                  ? "border-[#FF6900] bg-[#FF6900] text-white"
+                                                  : "border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900"
+                                              )}
+                                            >
+                                              {isChecked && <Check className="h-3 w-3 stroke-[3]" />}
+                                            </span>
+                                          </button>
+                                        );
+                                      })
+                                    )}
+                                  </div>
+                                );
+                              })()}
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     </div>
 
-                    <SheetFooter className="p-4 border-t border-border bg-slate-50 dark:bg-slate-900 flex items-center justify-between gap-3 shrink-0">
+                    {/* Fixed Footer (Right-aligned Reset All & Apply Filter) */}
+                    <SheetFooter className="px-5 py-3.5 border-t border-border bg-white dark:bg-slate-900 flex flex-row items-center justify-end gap-2.5 shrink-0">
                       <Button
                         type="button"
                         variant="outline"
-                        onClick={() => {
-                          setSelectedRoles([]);
-                          setSelectedStatuses([]);
-                          setSelectedDistricts([]);
-                          setSelectedLocalBodies([]);
-                          setSelectedDesignations([]);
-                          setSelectedRegions([]);
-                          setSelectedOrgDistricts([]);
-                          setSelectedMandalams([]);
-                          setSelectedAreas([]);
-                          setSelectedBooths([]);
-                        }}
-                        className="flex-1 cursor-pointer"
+                        onClick={resetDraftUserFilters}
+                        className="h-9 px-3.5 text-xs font-bold border-orange-300 dark:border-orange-700 bg-white dark:bg-slate-900 text-[#EA580C] dark:text-orange-400 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer flex items-center justify-center gap-1.5"
                       >
-                        {tr("Reset All", "റീസെറ്റ് ചെയ്യുക")}
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        <span>{tr("Reset All", "റീസെറ്റ് ചെയ്യുക")}</span>
                       </Button>
                       <Button
                         type="button"
-                        onClick={() => setIsUserFilterSheetOpen(false)}
-                        className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer"
+                        onClick={applyUserFilterDrawer}
+                        className="h-9 px-4 text-xs font-bold bg-[#FF6900] hover:bg-[#FF6900]/90 text-white cursor-pointer"
                       >
-                        {tr("Apply Filters", "ഫിൽട്ടറുകൾ പ്രയോഗിക്കുക")}
+                        {tr("Apply Filter", "ഫിൽട്ടർ പ്രയോഗിക്കുക")}
                       </Button>
                     </SheetFooter>
                   </SheetContent>
@@ -4338,15 +5937,60 @@ export function RoleAccessSettings({
           )}
           </div>
         ) : activeTab === "users" ? (
-          <div className="rounded-xl border border-border bg-card overflow-hidden md:rounded-2xl md:shadow-[0_4px_14px_rgba(15,23,42,0.1)] dark:md:shadow-[0_4px_16px_rgba(0,0,0,0.25)]">
-            {desktopSortEnabled && (userSortBy !== "createdAt" || userSortOrder !== "desc") && (
-              <div className="flex items-center border-b border-border px-3 py-2">
-                <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 py-1 text-xs font-semibold text-primary">
-                  {(() => { const option = USER_SORT_OPTIONS.find(item => item.key === userSortBy); return option ? tr(option.en, option.ml) : ""; })()} {userSortOrder === "asc" ? "↑" : "↓"}
-                  <button type="button" aria-label={tr("Remove sorting", "ക്രമീകരണം നീക്കുക")} onClick={() => { setUserSortBy("createdAt"); setUserSortOrder("desc"); setUserPage(1); }}><X className="h-3.5 w-3.5" /></button>
-                </span>
+          <div className="space-y-2.5">
+            {appliedUserFilterChips.length > 0 && (
+              <div className="flex items-center justify-between gap-2.5 rounded-full border border-border bg-card px-2.5 py-1 shadow-2xs">
+                <div className="flex items-center gap-1.5 overflow-x-auto desktop-hide-scrollbar min-w-0 flex-1">
+                  {appliedUserFilterChips.map((chip) => (
+                    <div
+                      key={chip.id}
+                      onClick={() => openUserFilterDrawer(chip.tab)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          openUserFilterDrawer(chip.tab);
+                        }
+                      }}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-primary/25 bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary hover:bg-primary/15 transition-colors cursor-pointer select-none"
+                    >
+                      <span className="whitespace-nowrap">{chip.label}</span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          chip.onRemove();
+                        }}
+                        className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full hover:bg-primary/20 text-primary cursor-pointer shrink-0"
+                        aria-label={`Remove ${chip.label}`}
+                      >
+                        <X className="h-2.5 w-2.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openUserFilterDrawer("sort")}
+                    title={tr("Sort", "ക്രമീകരിക്കുക")}
+                    aria-label={tr("Sort", "ക്രമീകരിക്കുക")}
+                    className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-border bg-white dark:bg-slate-800 text-primary hover:bg-primary/10 transition-colors cursor-pointer shrink-0"
+                  >
+                    <ArrowUpDown className="h-3 w-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={clearAllUserFilters}
+                    className="shrink-0 text-xs font-bold text-primary hover:underline cursor-pointer whitespace-nowrap pr-1"
+                  >
+                    {tr("Clear All", "എല്ലാം മായ്ക്കുക")}
+                  </button>
+                </div>
               </div>
             )}
+          <div className="rounded-xl border border-border bg-card overflow-hidden md:rounded-2xl md:shadow-[0_4px_14px_rgba(15,23,42,0.1)] dark:md:shadow-[0_4px_16px_rgba(0,0,0,0.25)]">
             <div className="overflow-x-auto">
             <table className="w-full min-w-max text-left text-xs">
               <thead className="bg-slate-50/70 dark:bg-slate-900/70 font-bold text-muted-foreground border-b border-border">
@@ -4579,7 +6223,7 @@ export function RoleAccessSettings({
                                       className="cursor-pointer gap-2.5 text-xs font-semibold"
                                     >
                                       <MessageCircle className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-                                      {tr("Message", "സന്ദേശം")}
+                                      {tr("Message User", "യൂസർക്ക് സന്ദേശം")}
                                     </DropdownMenuItem>
                                     <DropdownMenuItem
                                       onClick={() => {
@@ -4589,8 +6233,21 @@ export function RoleAccessSettings({
                                       }}
                                       className="cursor-pointer gap-2.5 text-xs font-semibold"
                                     >
-                                      <MessageCircle className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                                      {tr("WhatsApp", "വാട്ട്സ്ആപ്പ്")}
+                                      <svg
+                                        viewBox="0 0 24 24"
+                                        className="h-3.5 w-3.5 shrink-0"
+                                        aria-hidden="true"
+                                      >
+                                        <path
+                                          fill="#25D366"
+                                          d="M12 2a10 10 0 0 0-8.66 15l-1.3 4.75 4.88-1.28A10 10 0 1 0 12 2Z"
+                                        />
+                                        <path
+                                          fill="#FFFFFF"
+                                          d="M16.57 14.37c-.24-.12-1.43-.71-1.65-.79-.22-.08-.38-.12-.54.12s-.62.79-.76.95c-.14.16-.28.18-.52.06a6.56 6.56 0 0 1-1.93-1.19 7.25 7.25 0 0 1-1.33-1.66c-.14-.24-.01-.37.11-.49.11-.11.24-.28.36-.42.12-.14.16-.24.24-.4.08-.16.04-.3-.02-.42-.06-.12-.54-1.3-.74-1.78-.2-.47-.4-.41-.54-.42h-.46a.89.89 0 0 0-.64.3 2.7 2.7 0 0 0-.84 2c0 1.18.86 2.32.98 2.48.12.16 1.69 2.58 4.1 3.62.57.25 1.02.4 1.37.51.58.18 1.1.16 1.52.1.46-.07 1.43-.58 1.63-1.15.2-.57.2-1.05.14-1.15-.06-.1-.22-.16-.46-.28Z"
+                                        />
+                                      </svg>
+                                      {tr("WhatsApp to User", "യൂസർക്ക് വാട്ട്സ്ആപ്പ്")}
                                     </DropdownMenuItem>
                                     <DropdownMenuItem
                                       onClick={() => handleToggleUserStatus(user)}
@@ -4679,6 +6336,7 @@ export function RoleAccessSettings({
               </div>
             </div>
           )}
+          </div>
           </div>
         ) : (
           <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">

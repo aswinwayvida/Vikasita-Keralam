@@ -8,6 +8,9 @@ import {
   ChevronRight,
   Calendar,
   Filter,
+  SlidersHorizontal,
+  RotateCcw,
+  FileText,
   Download,
   Upload,
   LayoutGrid,
@@ -25,6 +28,7 @@ import {
   Pencil,
   RefreshCw,
   UserCheck,
+  User,
   Trash2,
   ExternalLink,
   Link as LinkIcon,
@@ -79,7 +83,10 @@ import {
   districts,
   getDistrictName,
   getWardsForLocalBody,
+  organisationalDistricts,
   panchayats,
+  REGION_ORGANISATIONAL_DISTRICTS,
+  regions,
 } from "@/data/geo";
 import { schemes } from "@/data/schemes";
 import { useLang } from "@/i18n/LanguageProvider";
@@ -95,6 +102,72 @@ const applicationsThemeStyles = {
   "--color-ring": "#FF6900",
 } as React.CSSProperties;
 
+function DrawerSelect({
+  value,
+  onChange,
+  options,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  options: { value: string; label: string }[];
+}) {
+  const [open, setOpen] = useState(false);
+  const selectedOpt = options.find((o) => o.value === value) ?? options[0];
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className={cn(
+            "w-full h-9 px-3 rounded-lg border bg-white dark:bg-slate-900 flex items-center justify-between gap-2 text-xs font-semibold text-foreground shadow-2xs transition-colors cursor-pointer text-left",
+            open
+              ? "border-[#FF6900] ring-2 ring-[#FF6900]/15"
+              : "border-border hover:border-slate-300 dark:hover:border-slate-700"
+          )}
+        >
+          <span className="truncate">{selectedOpt?.label ?? ""}</span>
+          <ChevronDown
+            className={cn(
+              "h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200",
+              open && "rotate-180 text-[#FF6900]"
+            )}
+          />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        sideOffset={4}
+        style={applicationsThemeStyles}
+        className="w-[var(--radix-popover-trigger-width)] p-1.5 bg-white dark:bg-slate-900 border border-border rounded-xl shadow-xl z-50 max-h-64 overflow-y-auto space-y-0.5"
+      >
+        {options.map((opt) => {
+          const isSelected = opt.value === value;
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => {
+                onChange(opt.value);
+                setOpen(false);
+              }}
+              className={cn(
+                "w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs text-left transition-colors cursor-pointer",
+                isSelected
+                  ? "bg-slate-100 dark:bg-slate-800 text-[#FF6900] font-bold"
+                  : "text-slate-700 dark:text-slate-200 font-medium hover:bg-slate-50 dark:hover:bg-slate-800/60"
+              )}
+            >
+              <span className="truncate">{opt.label}</span>
+              {isSelected && <Check className="h-3.5 w-3.5 shrink-0 text-[#FF6900]" />}
+            </button>
+          );
+        })}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function FilterDropdownSelector({
   title,
   placeholder,
@@ -102,6 +175,7 @@ function FilterDropdownSelector({
   selectedValues,
   onChange,
   tr,
+  getOptionColor,
 }: {
   title: string;
   placeholder: string;
@@ -109,6 +183,7 @@ function FilterDropdownSelector({
   selectedValues: string[];
   onChange: (newValues: string[]) => void;
   tr: (en: string, ml: string) => string;
+  getOptionColor?: (option: string) => string | undefined;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -152,7 +227,17 @@ function FilterDropdownSelector({
                 : "border-border text-slate-800 hover:border-primary/40 hover:bg-slate-50/50"
             )}
           >
-            <span className="truncate pr-2">{getLabelText()}</span>
+            <span className="flex items-center gap-2 truncate pr-2">
+              {selectedValues.length === 1 && getOptionColor?.(selectedValues[0]) && (
+                <span
+                  className={cn(
+                    "h-2 w-2 rounded-full shrink-0",
+                    getOptionColor(selectedValues[0])
+                  )}
+                />
+              )}
+              <span className="truncate">{getLabelText()}</span>
+            </span>
             <ChevronDown
               className={cn(
                 "h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-200",
@@ -235,6 +320,14 @@ function FilterDropdownSelector({
                   >
                     {isChecked && <Check className="h-3 w-3 stroke-[3]" />}
                   </div>
+                  {getOptionColor?.(opt) && (
+                    <span
+                      className={cn(
+                        "h-2 w-2 rounded-full shrink-0",
+                        getOptionColor(opt)
+                      )}
+                    />
+                  )}
                   <span className="truncate flex-1">{opt}</span>
                 </div>
               );
@@ -381,6 +474,18 @@ const reviewerDesignations: Record<string, string> = {
   "District desk": "District Helpdesk",
 };
 
+function getStatusIndicatorColor(status: ApplicationStatus | string): string {
+  if (status === "Received") return "bg-sky-500";
+  if (status === "Follow Up Required" || status === "Follow-up needed") return "bg-destructive";
+  if (status === "Document Verified" || status === "Checking documents") return "bg-purple-500";
+  if (status === "Applied" || status === "Ready to submit" || status === "New") return "bg-blue-500";
+  if (status === "Submitted") return "bg-cyan-500";
+  if (status === "Approved" || status === "Completed") return "bg-emerald-500";
+  if (status === "Rejected") return "bg-red-500";
+  if (status === "In Review" || status === "Pending") return "bg-amber-500";
+  return "bg-muted-foreground";
+}
+
 export function StatusPill({ status }: { status: ApplicationStatus | string }) {
   let badgeClass = "bg-muted text-muted-foreground border-border";
   let Icon = Clock;
@@ -414,10 +519,12 @@ export function StatusPill({ status }: { status: ApplicationStatus | string }) {
     Icon = Clock3;
   }
 
+  const displayLabel = status === "Approved" ? "Beneficiaries" : status;
+
   return (
     <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[10px] font-extrabold border ${badgeClass}`}>
       <Icon className="h-3 w-3 shrink-0" />
-      {status}
+      {displayLabel}
     </span>
   );
 }
@@ -649,7 +756,7 @@ function getPageNumbers(current: number, total: number): (number | string)[] {
   return [1, "...", current - 1, current, current + 1, "...", total];
 }
 
-function ApplicationsPage() {
+export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesOnly?: boolean } = {}) {
   const { lang } = useLang();
   const navigate = useNavigate();
   const topSearchQuery = useAdminTopSearch();
@@ -737,12 +844,69 @@ function ApplicationsPage() {
   const [exportScope, setExportScope] = useState<"filtered" | "all" | "selected">("filtered");
   const [exportFormat, setExportFormat] = useState<"csv" | "xlsx" | "pdf">("csv");
   const [exportColumnsMode, setExportColumnsMode] = useState<"visible" | "all">("visible");
-  const [selectedStatuses, setSelectedStatuses] = useState<string[]>([]);
-  const [selectedSchemes, setSelectedSchemes] = useState<string[]>([]);
-  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
-  const [selectedDistricts, setSelectedDistricts] = useState<string[]>([]);
-  const [selectedAreas, setSelectedAreas] = useState<string[]>([]);
-  const [selectedCreatedBys, setSelectedCreatedBys] = useState<string[]>([]);
+  type AppFilterTab = "status" | "location" | "view" | "scheme" | "sort";
+  type AppStatusFilter =
+    | "all"
+    | "beneficiary"
+    | "rejected"
+    | "review"
+    | "pending"
+    | "applied"
+    | "application_received"
+    | "follow_up";
+  type AppLocationLevel =
+    | "state"
+    | "region"
+    | "org_district"
+    | "mandalam"
+    | "area"
+    | "local_body"
+    | "ward"
+    | "booth";
+  type AppViewScope = "my_view" | "team";
+  type AppGroupBy = "none" | "status" | "district" | "mandalam" | "scheme" | "createdBy";
+
+  const [activeFilterTab, setActiveFilterTab] = useState<AppFilterTab>(beneficiariesOnly ? "location" : "status");
+
+  // Applied Filter & Sort states
+  const [statusFilter, setStatusFilter] = useState<AppStatusFilter>("all");
+  const [locationLevel, setLocationLevel] = useState<AppLocationLevel>("state");
+  const [regionFilter, setRegionFilter] = useState<string>("all");
+  const [orgDistrictFilter, setOrgDistrictFilter] = useState<string>("all");
+  const [mandalamFilter, setMandalamFilter] = useState<string>("all");
+  const [areaFilter, setAreaFilter] = useState<string>("all");
+  const [localBodyFilter, setLocalBodyFilter] = useState<string>("all");
+  const [wardFilter, setWardFilter] = useState<string>("all");
+  const [boothFilter, setBoothFilter] = useState<string>("all");
+  const [viewScope, setViewScope] = useState<AppViewScope>("my_view");
+  const [viewDesignation, setViewDesignation] = useState<string>("all");
+  const [viewOfficers, setViewOfficers] = useState<string[]>([]);
+  const [schemeDepartment, setSchemeDepartment] = useState<string>("all");
+  const [schemeCategory, setSchemeCategory] = useState<string>("all");
+  const [schemeIdFilters, setSchemeIdFilters] = useState<string[]>([]);
+  const [groupBy, setGroupBy] = useState<AppGroupBy>("none");
+
+  // Draft Filter & Sort states (committed only on Apply Filters)
+  const [draftStatusFilter, setDraftStatusFilter] = useState<AppStatusFilter>("all");
+  const [draftLocationLevel, setDraftLocationLevel] = useState<AppLocationLevel>("state");
+  const [draftRegionFilter, setDraftRegionFilter] = useState<string>("all");
+  const [draftOrgDistrictFilter, setDraftOrgDistrictFilter] = useState<string>("all");
+  const [draftMandalamFilter, setDraftMandalamFilter] = useState<string>("all");
+  const [draftAreaFilter, setDraftAreaFilter] = useState<string>("all");
+  const [draftLocalBodyFilter, setDraftLocalBodyFilter] = useState<string>("all");
+  const [draftWardFilter, setDraftWardFilter] = useState<string>("all");
+  const [draftBoothFilter, setDraftBoothFilter] = useState<string>("all");
+  const [draftViewScope, setDraftViewScope] = useState<AppViewScope>("my_view");
+  const [draftViewDesignation, setDraftViewDesignation] = useState<string>("all");
+  const [draftViewOfficers, setDraftViewOfficers] = useState<string[]>([]);
+  const [draftSchemeDepartment, setDraftSchemeDepartment] = useState<string>("all");
+  const [draftSchemeCategory, setDraftSchemeCategory] = useState<string>("all");
+  const [draftSchemeIdFilters, setDraftSchemeIdFilters] = useState<string[]>([]);
+  const [draftGroupBy, setDraftGroupBy] = useState<AppGroupBy>("none");
+  const [schemeSearchOpen, setSchemeSearchOpen] = useState(false);
+  const [schemeSearchQuery, setSchemeSearchQuery] = useState("");
+  const [teamMemberSearchOpen, setTeamMemberSearchOpen] = useState(false);
+  const [teamMemberSearchQuery, setTeamMemberSearchQuery] = useState("");
   const [dateFilter, setDateFilter] = useState("all");
   const [selectedMonthDate, setSelectedMonthDate] = useState<Date>(new Date(2026, 9, 1));
   const [isDatePopoverOpen, setIsDatePopoverOpen] = useState(false);
@@ -950,7 +1114,7 @@ function ApplicationsPage() {
     );
     toast.success(
       lang === "ml"
-        ? `${count} അപേക്ഷകൾ 'Approved' ആക്കി.`
+        ? `${count} അപേക്ഷകൾ 'Beneficiaries' ആക്കി.`
         : `Enabled ${count} selected application(s).`
     );
   };
@@ -1100,6 +1264,14 @@ function ApplicationsPage() {
     );
   };
 
+  const handleBulkMessageUser = () => {
+    toast.info(
+      lang === "ml"
+        ? `${selectedIds.size} അപേക്ഷകളിലെ ഉപയോക്താക്കൾക്ക് സന്ദേശം അയയ്ക്കുന്നു.`
+        : `Sending message to user(s) for ${selectedIds.size} selected application(s).`
+    );
+  };
+
   const handleUpdateStatus = (id: string, newStatus: ApplicationStatus) => {
     setApplicationsList((prev) =>
       prev.map((item) =>
@@ -1164,6 +1336,105 @@ function ApplicationsPage() {
     setDraggedColumnIndex(null);
   };
 
+  const regionDistrictIds: Record<string, string[]> = {
+    "reg-south": ["tvm", "klm", "pta", "alp"],
+    "reg-central": ["ktm", "idk", "ekm", "tsr", "pkd"],
+    "reg-north": ["mlp", "kkd", "wyd", "knr", "ksd"],
+  };
+
+  const orgDistMatchesRecord = (orgDistId: string, record: RichApplicationRecord) => {
+    const od = organisationalDistricts.find((o) => o.id === orgDistId);
+    if (!od) return true;
+    const odLower = od.en.toLowerCase();
+    const recDist = (record.districtEn || record.orgDistrict || "").toLowerCase();
+    if (odLower.includes(recDist) || recDist.includes(odLower)) return true;
+    if (orgDistId.startsWith("od-tvm") && record.districtId === "tvm") return true;
+    if (orgDistId.startsWith("od-klm") && record.districtId === "klm") return true;
+    if (orgDistId.startsWith("od-pta") && record.districtId === "pta") return true;
+    if (orgDistId.startsWith("od-alp") && record.districtId === "alp") return true;
+    if (orgDistId.startsWith("od-ktm") && record.districtId === "ktm") return true;
+    if (orgDistId.startsWith("od-idk") && record.districtId === "idk") return true;
+    if (orgDistId.startsWith("od-ekm") && record.districtId === "ekm") return true;
+    if (orgDistId.startsWith("od-tsr") && record.districtId === "tsr") return true;
+    if (orgDistId.startsWith("od-pkd") && record.districtId === "pkd") return true;
+    if (orgDistId.startsWith("od-mlp") && record.districtId === "mlp") return true;
+    if (orgDistId.startsWith("od-kkd") && record.districtId === "kkd") return true;
+    if (orgDistId.startsWith("od-wyd") && record.districtId === "wyd") return true;
+    if (orgDistId.startsWith("od-knr") && record.districtId === "knr") return true;
+    if (orgDistId.startsWith("od-ksd") && record.districtId === "ksd") return true;
+    return false;
+  };
+
+  const availableDepartmentsList = useMemo(
+    () => Array.from(new Set(schemes.map((s) => s.ministry.en))).sort(),
+    []
+  );
+
+  const filteredSchemeOptions = useMemo(() => {
+    return schemes.filter((s) => {
+      if (draftSchemeDepartment !== "all" && s.ministry.en !== draftSchemeDepartment) return false;
+      if (draftSchemeCategory !== "all" && s.category !== draftSchemeCategory) return false;
+      return true;
+    });
+  }, [draftSchemeDepartment, draftSchemeCategory]);
+
+  const draftLocationRecords = useMemo(() => {
+    return applicationsList.filter((rec) => {
+      if (draftOrgDistrictFilter !== "all" && !orgDistMatchesRecord(draftOrgDistrictFilter, rec)) return false;
+      return true;
+    });
+  }, [applicationsList, draftOrgDistrictFilter]);
+
+  const availableMandalamsForDraft = useMemo(() => {
+    return Array.from(new Set(draftLocationRecords.map((r) => r.mandalamEn).filter(Boolean))).sort();
+  }, [draftLocationRecords]);
+
+  const availableAreasForDraft = useMemo(() => {
+    return Array.from(
+      new Set(
+        draftLocationRecords
+          .filter((r) => draftMandalamFilter === "all" || r.mandalamEn === draftMandalamFilter)
+          .map((r) => r.area)
+          .filter(Boolean)
+      )
+    ).sort();
+  }, [draftLocationRecords, draftMandalamFilter]);
+
+  const availableLocalBodiesForDraft = useMemo(() => {
+    return Array.from(
+      new Set(
+        draftLocationRecords
+          .filter(
+            (r) =>
+              (draftMandalamFilter === "all" || r.mandalamEn === draftMandalamFilter) &&
+              (draftAreaFilter === "all" || r.area === draftAreaFilter)
+          )
+          .map((r) => r.localBodyEn)
+          .filter(Boolean)
+      )
+    ).sort();
+  }, [draftLocationRecords, draftMandalamFilter, draftAreaFilter]);
+
+  const availableWardsForDraft = useMemo(() => {
+    return Array.from(
+      new Set(
+        draftLocationRecords
+          .filter(
+            (r) =>
+              (draftMandalamFilter === "all" || r.mandalamEn === draftMandalamFilter) &&
+              (draftAreaFilter === "all" || r.area === draftAreaFilter) &&
+              (draftLocalBodyFilter === "all" || r.localBodyEn === draftLocalBodyFilter)
+          )
+          .map((r) => r.wardEn)
+          .filter(Boolean)
+      )
+    ).sort();
+  }, [draftLocationRecords, draftMandalamFilter, draftAreaFilter, draftLocalBodyFilter]);
+
+  const availableBoothsForDraft = useMemo(() => {
+    return ["Booth 101", "Booth 102", "Booth 103", "Booth 104", "Booth 105"];
+  }, []);
+
   const filtered = useMemo(() => {
     return applicationsList.filter((record) => {
       const q = topSearchQuery.trim().toLowerCase();
@@ -1181,53 +1452,59 @@ function ApplicationsPage() {
         record.orgDistrict.toLowerCase().includes(q) ||
         record.schemeId.toLowerCase().includes(q);
 
+      const st = record.appStatus || record.queueStage || "";
+      if (beneficiariesOnly && st !== "Approved" && st !== "Completed") return false;
       const statusMatch =
-        selectedStatuses.length === 0 ||
-        selectedStatuses.includes(record.appStatus || "") ||
-        selectedStatuses.includes(record.queueStage || "");
+        statusFilter === "all"
+          ? true
+          : statusFilter === "beneficiary"
+            ? st === "Approved" || st === "Completed"
+            : statusFilter === "rejected"
+              ? st === "Rejected"
+              : statusFilter === "review"
+                ? st === "In Review"
+                : statusFilter === "pending"
+                  ? st === "Pending"
+                  : statusFilter === "applied"
+                    ? st === "Applied" || st === "Ready to submit" || st === "New"
+                    : statusFilter === "application_received"
+                      ? st === "Received" || st === "Document Verified" || st === "Submitted" || st === "Checking documents"
+                      : statusFilter === "follow_up"
+                        ? st === "Follow Up Required" || st === "Follow-up needed"
+                        : true;
 
-      const districtMatch =
-        selectedDistricts.length === 0 ||
-        selectedDistricts.includes(record.orgDistrict) ||
-        selectedDistricts.some((dName) => {
-          const dObj = districts.find((d) => d.en.toLowerCase() === dName.toLowerCase() || d.id === record.districtId);
-          return dObj?.id === record.districtId;
-        });
+      const regionMatch =
+        regionFilter === "all" ||
+        (regionDistrictIds[regionFilter] || []).includes(record.districtId);
+
+      const orgDistrictMatch =
+        orgDistrictFilter === "all" || orgDistMatchesRecord(orgDistrictFilter, record);
+
+      const mandalamMatch =
+        mandalamFilter === "all" || record.mandalamEn === mandalamFilter;
 
       const areaMatch =
-        selectedAreas.length === 0 || selectedAreas.includes(record.area);
+        areaFilter === "all" || record.area === areaFilter;
 
-      const createdByMatch =
-        selectedCreatedBys.length === 0 || selectedCreatedBys.includes(record.reviewer);
+      const localBodyMatch =
+        localBodyFilter === "all" || record.localBodyEn === localBodyFilter;
 
-      const schemeMatch =
-        selectedSchemes.length === 0 ||
-        selectedSchemes.some((sTitle) => {
-          const sch = schemes.find((s) => s.id === record.schemeId);
-          if (!sch) return false;
-          return (
-            sch.en.toLowerCase() === sTitle.toLowerCase() ||
-            sch.ml === sTitle
-          );
-        });
+      const wardMatch =
+        wardFilter === "all" || record.wardEn === wardFilter;
 
-      let categoryMatch = true;
-      if (selectedCategories.length > 0) {
-        const sch = schemes.find((s) => s.id === record.schemeId);
-        if (!sch) {
-          categoryMatch = false;
-        } else {
-          categoryMatch = selectedCategories.some((cat) => {
-            const catLower = cat.toLowerCase();
-            const schCat = sch.category.toLowerCase();
-            if (schCat === catLower) return true;
-            if (catLower.includes("welfare") && schCat === "welfare") return true;
-            if (catLower.includes("women") && schCat === "women") return true;
-            if (catLower.includes("msme") && schCat === "msme") return true;
-            return false;
-          });
-        }
-      }
+      const viewMatch =
+        viewScope === "my_view"
+          ? true
+          : (viewDesignation === "all" || reviewerDesignations[record.reviewer] === viewDesignation) &&
+            (viewOfficers.length === 0 || viewOfficers.includes(record.reviewer));
+
+      const sch = schemes.find((s) => s.id === record.schemeId);
+      const schemeDeptMatch =
+        schemeDepartment === "all" || (sch ? sch.ministry.en === schemeDepartment : false);
+      const schemeCatMatch =
+        schemeCategory === "all" || (sch ? sch.category === schemeCategory : false);
+      const schemeIdMatch =
+        schemeIdFilters.length === 0 || schemeIdFilters.includes(record.schemeId);
 
       let dateMatch = true;
       if (dateFilter !== "all") {
@@ -1266,23 +1543,35 @@ function ApplicationsPage() {
       return (
         searchMatch &&
         statusMatch &&
-        districtMatch &&
+        regionMatch &&
+        orgDistrictMatch &&
+        mandalamMatch &&
         areaMatch &&
-        createdByMatch &&
-        schemeMatch &&
-        categoryMatch &&
+        localBodyMatch &&
+        wardMatch &&
+        viewMatch &&
+        schemeDeptMatch &&
+        schemeCatMatch &&
+        schemeIdMatch &&
         dateMatch
       );
     });
   }, [
     applicationsList,
     topSearchQuery,
-    selectedStatuses,
-    selectedSchemes,
-    selectedCategories,
-    selectedDistricts,
-    selectedAreas,
-    selectedCreatedBys,
+    statusFilter,
+    regionFilter,
+    orgDistrictFilter,
+    mandalamFilter,
+    areaFilter,
+    localBodyFilter,
+    wardFilter,
+    viewScope,
+    viewDesignation,
+    viewOfficers,
+    schemeDepartment,
+    schemeCategory,
+    schemeIdFilters,
     dateFilter,
     selectedMonthDate,
     selectedSingleDate,
@@ -1341,7 +1630,23 @@ function ApplicationsPage() {
       return sortOrder === "asc" ? cmp : -cmp;
     };
 
+    const getGroupVal = (rec: RichApplicationRecord) => {
+      if (groupBy === "status") return rec.appStatus || rec.queueStage || "";
+      if (groupBy === "district") return lang === "ml" ? rec.districtMl : rec.districtEn;
+      if (groupBy === "mandalam") return lang === "ml" ? rec.mandalamMl : rec.mandalamEn;
+      if (groupBy === "scheme") {
+        const s = schemes.find((item) => item.id === rec.schemeId);
+        return s ? (lang === "ml" ? s.ml : s.en) : rec.schemeId;
+      }
+      if (groupBy === "createdBy") return rec.reviewer || "";
+      return "";
+    };
+
     return [...filtered].sort((a, b) => {
+      if (groupBy !== "none") {
+        const gCmp = collator.compare(getGroupVal(a), getGroupVal(b));
+        if (gCmp !== 0) return gCmp;
+      }
       switch (sortBy) {
         case "appDate":
           return compareDates(a.submittedAt || a.createdAt, b.submittedAt || b.createdAt);
@@ -1390,18 +1695,27 @@ function ApplicationsPage() {
           return 0;
       }
     });
-  }, [filtered, sortBy, sortOrder, lang]);
+  }, [filtered, groupBy, sortBy, sortOrder, lang]);
 
   useEffect(() => {
     setCurrentPage(1);
   }, [
     topSearchQuery,
-    selectedStatuses,
-    selectedSchemes,
-    selectedCategories,
-    selectedDistricts,
-    selectedAreas,
-    selectedCreatedBys,
+    statusFilter,
+    regionFilter,
+    orgDistrictFilter,
+    mandalamFilter,
+    areaFilter,
+    localBodyFilter,
+    wardFilter,
+    boothFilter,
+    viewScope,
+    viewDesignation,
+    viewOfficers,
+    schemeDepartment,
+    schemeCategory,
+    schemeIdFilters,
+    groupBy,
     dateFilter,
     selectedMonthDate,
     selectedSingleDate,
@@ -1442,14 +1756,282 @@ function ApplicationsPage() {
     });
   }
 
-  const activeFilterCount =
-    selectedStatuses.length +
-    selectedSchemes.length +
-    selectedCategories.length +
-    selectedDistricts.length +
-    selectedAreas.length +
-    selectedCreatedBys.length +
-    (dateFilter !== "all" ? 1 : 0);
+  const openFilterDrawer = (tab: AppFilterTab = "status") => {
+    setDraftStatusFilter(statusFilter);
+    setDraftLocationLevel(locationLevel);
+    setDraftRegionFilter(regionFilter);
+    setDraftOrgDistrictFilter(orgDistrictFilter);
+    setDraftMandalamFilter(mandalamFilter);
+    setDraftAreaFilter(areaFilter);
+    setDraftLocalBodyFilter(localBodyFilter);
+    setDraftWardFilter(wardFilter);
+    setDraftBoothFilter(boothFilter);
+    setDraftViewScope(viewScope);
+    setDraftViewDesignation(viewDesignation);
+    setDraftViewOfficers(viewOfficers);
+    setDraftSchemeDepartment(schemeDepartment);
+    setDraftSchemeCategory(schemeCategory);
+    setDraftSchemeIdFilters(schemeIdFilters);
+    setDraftGroupBy(groupBy);
+    setDraftSortBy(sortBy);
+    setDraftSortOrder(sortOrder);
+    setActiveFilterTab(tab);
+    setIsFilterSheetOpen(true);
+  };
+
+  const applyFilterDrawer = () => {
+    setStatusFilter(draftStatusFilter);
+    setLocationLevel(draftLocationLevel);
+    setRegionFilter(draftRegionFilter);
+    setOrgDistrictFilter(draftOrgDistrictFilter);
+    setMandalamFilter(draftMandalamFilter);
+    setAreaFilter(draftAreaFilter);
+    setLocalBodyFilter(draftLocalBodyFilter);
+    setWardFilter(draftWardFilter);
+    setBoothFilter(draftBoothFilter);
+    setViewScope(draftViewScope);
+    setViewDesignation(draftViewDesignation);
+    setViewOfficers(draftViewOfficers);
+    setSchemeDepartment(draftSchemeDepartment);
+    setSchemeCategory(draftSchemeCategory);
+    setSchemeIdFilters(draftSchemeIdFilters);
+    setGroupBy(draftGroupBy);
+    setSortBy(draftSortBy);
+    setSortOrder(draftSortOrder);
+    setCurrentPage(1);
+    setIsFilterSheetOpen(false);
+  };
+
+  const resetDraftFilters = () => {
+    setDraftStatusFilter("all");
+    setDraftLocationLevel("state");
+    setDraftRegionFilter("all");
+    setDraftOrgDistrictFilter("all");
+    setDraftMandalamFilter("all");
+    setDraftAreaFilter("all");
+    setDraftLocalBodyFilter("all");
+    setDraftWardFilter("all");
+    setDraftBoothFilter("all");
+    setDraftViewScope("my_view");
+    setDraftViewDesignation("all");
+    setDraftViewOfficers([]);
+    setDraftSchemeDepartment("all");
+    setDraftSchemeCategory("all");
+    setDraftSchemeIdFilters([]);
+    setDraftGroupBy("none");
+    setDraftSortBy(DEFAULT_SORT_BY);
+    setDraftSortOrder(DEFAULT_SORT_ORDER);
+  };
+
+  const clearAllFilters = () => {
+    setStatusFilter("all");
+    setLocationLevel("state");
+    setRegionFilter("all");
+    setOrgDistrictFilter("all");
+    setMandalamFilter("all");
+    setAreaFilter("all");
+    setLocalBodyFilter("all");
+    setWardFilter("all");
+    setBoothFilter("all");
+    setViewScope("my_view");
+    setViewDesignation("all");
+    setViewOfficers([]);
+    setSchemeDepartment("all");
+    setSchemeCategory("all");
+    setSchemeIdFilters([]);
+    setGroupBy("none");
+    setSortBy(DEFAULT_SORT_BY);
+    setSortOrder(DEFAULT_SORT_ORDER);
+    setDateFilter("all");
+    setCurrentPage(1);
+  };
+
+  const activeFilterCount = [
+    statusFilter !== "all",
+    locationLevel !== "state",
+    regionFilter !== "all",
+    orgDistrictFilter !== "all",
+    mandalamFilter !== "all",
+    areaFilter !== "all",
+    localBodyFilter !== "all",
+    wardFilter !== "all",
+    boothFilter !== "all",
+    viewScope !== "my_view",
+    schemeDepartment !== "all",
+    schemeCategory !== "all",
+    schemeIdFilters.length > 0,
+    groupBy !== "none",
+    isNonDefaultSort,
+    dateFilter !== "all",
+  ].filter(Boolean).length;
+
+  const appliedFilterChips = useMemo(() => {
+    const chips: { id: string; tab: AppFilterTab; label: string; onRemove: () => void }[] = [];
+
+    const statusLabels: Record<AppStatusFilter, string> = {
+      all: tr("All Statuses", "എല്ലാ നിലകളും"),
+      beneficiary: tr("Beneficiaries", "ഗുണഭോക്താക്കൾ"),
+      rejected: tr("Rejected", "നിരസിച്ചവ"),
+      review: tr("In Review", "പരിശോധനയിൽ"),
+      pending: tr("Pending", "പെൻഡിംഗ്"),
+      applied: tr("Applied", "അപേക്ഷിച്ചു"),
+      application_received: tr("Application Received", "ലഭിച്ച അപേക്ഷകൾ"),
+      follow_up: tr("Follow Up", "തുടർനടപടി"),
+    };
+    if (statusFilter !== "all") {
+      chips.push({
+        id: "status",
+        tab: "status",
+        label: `${tr("Status", "നില")}: ${statusLabels[statusFilter]}`,
+        onRemove: () => setStatusFilter("all"),
+      });
+    }
+
+    if (locationLevel !== "state") {
+      const parts: string[] = [];
+      if (regionFilter !== "all") {
+        const rObj = regions.find((r) => r.id === regionFilter);
+        if (rObj) parts.push(lang === "ml" ? rObj.ml : rObj.en);
+      }
+      if (orgDistrictFilter !== "all") {
+        const odObj = organisationalDistricts.find((o) => o.id === orgDistrictFilter);
+        if (odObj) parts.push(lang === "ml" ? odObj.ml : odObj.en);
+      }
+      if (mandalamFilter !== "all") parts.push(mandalamFilter);
+      if (areaFilter !== "all") parts.push(areaFilter);
+      if (localBodyFilter !== "all") parts.push(localBodyFilter);
+      if (wardFilter !== "all") parts.push(wardFilter);
+      if (boothFilter !== "all") parts.push(boothFilter);
+
+      if (parts.length > 0) {
+        chips.push({
+          id: "location",
+          tab: "location",
+          label: `${tr("Location", "സ്ഥലം")}: ${parts.join(" · ")}`,
+          onRemove: () => {
+            setLocationLevel("state");
+            setRegionFilter("all");
+            setOrgDistrictFilter("all");
+            setMandalamFilter("all");
+            setAreaFilter("all");
+            setLocalBodyFilter("all");
+            setWardFilter("all");
+            setBoothFilter("all");
+          },
+        });
+      }
+    }
+
+    if (viewScope === "team") {
+      const teamSub: string[] = [];
+      if (viewDesignation !== "all") teamSub.push(viewDesignation);
+      if (viewOfficers.length === 1) teamSub.push(viewOfficers[0]);
+      else if (viewOfficers.length > 1) teamSub.push(`${viewOfficers.length} ${tr("members", "അംഗങ്ങൾ")}`);
+      chips.push({
+        id: "view",
+        tab: "view",
+        label: `${tr("View", "കാഴ്ച")}: ${teamSub.length > 0 ? `${tr("Team", "ടീം")} (${teamSub.join(" · ")})` : tr("Team", "ടീം")}`,
+        onRemove: () => {
+          setViewScope("my_view");
+          setViewDesignation("all");
+          setViewOfficers([]);
+        },
+      });
+    }
+
+    if (schemeDepartment !== "all") {
+      chips.push({
+        id: "scheme_dept",
+        tab: "scheme",
+        label: `${tr("Department", "വകുപ്പ്")}: ${schemeDepartment}`,
+        onRemove: () => setSchemeDepartment("all"),
+      });
+    }
+
+    if (schemeCategory !== "all") {
+      chips.push({
+        id: "scheme_cat",
+        tab: "scheme",
+        label: `${tr("Category", "വിഭാഗം")}: ${schemeCategory}`,
+        onRemove: () => setSchemeCategory("all"),
+      });
+    }
+
+    if (schemeIdFilters.length > 0) {
+      const labelText =
+        schemeIdFilters.length === 1
+          ? (() => {
+              const sObj = schemes.find((s) => s.id === schemeIdFilters[0]);
+              return sObj ? (lang === "ml" ? sObj.ml : sObj.en) : schemeIdFilters[0];
+            })()
+          : `${schemeIdFilters.length} ${tr("schemes", "പദ്ധതികൾ")}`;
+      chips.push({
+        id: "scheme_id",
+        tab: "scheme",
+        label: `${tr("Scheme", "പദ്ധതി")}: ${labelText}`,
+        onRemove: () => setSchemeIdFilters([]),
+      });
+    }
+
+    if (groupBy !== "none") {
+      const groupLabels: Record<AppGroupBy, string> = {
+        none: tr("No Grouping", "ഗ്രൂപ്പിംഗ് ഇല്ല"),
+        status: tr("Status", "സ്റ്റാറ്റസ്"),
+        district: tr("District", "ജില്ല"),
+        mandalam: tr("Mandalam", "മണ്ഡലം"),
+        scheme: tr("Scheme", "പദ്ധതി"),
+        createdBy: tr("Created By", "സൃഷ്ടിച്ചത്"),
+      };
+      chips.push({
+        id: "group_by",
+        tab: "sort",
+        label: `${tr("Group By", "ഗ്രൂപ്പ്")}: ${groupLabels[groupBy]}`,
+        onRemove: () => setGroupBy("none"),
+      });
+    }
+
+    if (isNonDefaultSort) {
+      const sortOpt = SORT_OPTIONS.find((o) => o.key === sortBy);
+      const sortLabel = sortOpt ? (lang === "ml" ? sortOpt.ml : sortOpt.en) : sortBy;
+      const orderLabel = sortOpt
+        ? sortOrder === "asc"
+          ? lang === "ml" ? sortOpt.ascMl : sortOpt.ascEn
+          : lang === "ml" ? sortOpt.descMl : sortOpt.descEn
+        : sortOrder.toUpperCase();
+      chips.push({
+        id: "sort",
+        tab: "sort",
+        label: `${tr("Sort", "ക്രമീകരണം")}: ${sortLabel} (${orderLabel})`,
+        onRemove: () => {
+          setSortBy(DEFAULT_SORT_BY);
+          setSortOrder(DEFAULT_SORT_ORDER);
+        },
+      });
+    }
+
+    return chips;
+  }, [
+    statusFilter,
+    locationLevel,
+    regionFilter,
+    orgDistrictFilter,
+    mandalamFilter,
+    areaFilter,
+    localBodyFilter,
+    wardFilter,
+    boothFilter,
+    viewScope,
+    viewDesignation,
+    viewOfficers,
+    schemeDepartment,
+    schemeCategory,
+    schemeIdFilters,
+    groupBy,
+    isNonDefaultSort,
+    sortBy,
+    sortOrder,
+    lang,
+  ]);
 
   const renderPagination = (insideTable = false) => {
     if (filtered.length === 0) return null;
@@ -1523,7 +2105,11 @@ function ApplicationsPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b sm:border-b-0 border-border/80 pb-1.5 sm:pb-0 md:px-0 md:py-0">
           <div className="flex flex-wrap items-center gap-2.5 md:min-w-0 md:flex-1 md:flex-nowrap md:overflow-x-auto md:desktop-hide-scrollbar">
             <h2 className="text-base font-bold text-foreground md:shrink-0 md:whitespace-nowrap">
-              {lang === "ml" ? "അപേക്ഷകളുടെ ലിസ്റ്റ്" : "Applications List"}
+              {beneficiariesOnly
+                ? tr("Beneficiaries List", "ഗുണഭോക്താക്കളുടെ പട്ടിക")
+                : lang === "ml"
+                  ? "അപേക്ഷകളുടെ ലിസ്റ്റ്"
+                  : "Applications List"}
             </h2>
 
             {selectedIds.size > 0 && (
@@ -1545,19 +2131,27 @@ function ApplicationsPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={handleBulkMessage}
-                  className="inline-flex md:hidden shrink-0 items-center gap-1.5 rounded-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-card px-2.5 py-0.5 text-[11px] font-bold text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
-                >
-                  <MessageCircle className="h-3.5 w-3.5 text-slate-900 dark:text-slate-100" />
-                  <span>{tr("Message", "സന്ദേശം")}</span>
-                </button>
-                <button
-                  type="button"
                   onClick={handleBulkExport}
                   className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-card px-2.5 py-0.5 text-[11px] font-bold text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
                 >
                   <Download className="h-3.5 w-3.5 text-slate-900 dark:text-slate-100" />
                   <span>{tr("Export", "എക്സ്പോർട്ട്")}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleBulkMessage}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-card px-2.5 py-0.5 text-[11px] font-bold text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
+                >
+                  <MessageCircle className="h-3.5 w-3.5 text-slate-900 dark:text-slate-100" />
+                  <span>{tr("Message Applicant", "അപേക്ഷകന് സന്ദേശം")}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleBulkMessageUser}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-card px-2.5 py-0.5 text-[11px] font-bold text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
+                >
+                  <Mail className="h-3.5 w-3.5 text-slate-900 dark:text-slate-100" />
+                  <span>{tr("Message User", "ഉപയോക്താവിന് സന്ദേശം")}</span>
                 </button>
                 <button
                   type="button"
@@ -1838,146 +2432,15 @@ function ApplicationsPage() {
               type="button"
               onClick={() => setIsManageColumnsOpen(true)}
               title={lang === "ml" ? "കോളങ്ങൾ ക്രമീകരിക്കുക" : "Manage columns"}
-              className="hidden md:flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background md:bg-white dark:md:bg-slate-800 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer shrink-0"
+              className="hidden md:flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background md:bg-white dark:md:bg-slate-800 text-[#FF6900] hover:bg-muted transition-colors cursor-pointer shrink-0"
             >
-              <Columns3 className="h-4 w-4" />
+              <Columns3 className="h-4 w-4 text-[#FF6900]" />
             </button>
 
-            {/* Sort Button & Popover (Between Manage Columns and Filter) */}
-            <Popover
-              open={isSortPopoverOpen}
-              onOpenChange={(open) => {
-                if (open) {
-                  setDraftSortBy(sortBy);
-                  setDraftSortOrder(sortOrder);
-                }
-                setIsSortPopoverOpen(open);
-              }}
-            >
-              <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  title={tr("Sort applications", "അപേക്ഷകൾ ക്രമീകരിക്കുക")}
-                  className={cn(
-                    "inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-semibold transition-colors cursor-pointer shrink-0 md:bg-white dark:md:bg-slate-800",
-                    isNonDefaultSort
-                      ? "border-primary bg-primary/10 text-primary font-bold"
-                      : "border-border bg-background text-foreground hover:bg-muted"
-                  )}
-                >
-                  <ArrowUpDown className={cn("h-3.5 w-3.5", isNonDefaultSort ? "text-primary" : "text-muted-foreground")} />
-                  <span>{tr("Sort", "ക്രമീകരിക്കുക")}</span>
-                  {isNonDefaultSort && (
-                    <span className="h-1.5 w-1.5 rounded-full bg-primary shrink-0" />
-                  )}
-                </button>
-              </PopoverTrigger>
-              <PopoverContent
-                align="end"
-                sideOffset={6}
-                style={applicationsThemeStyles}
-                className="w-72 rounded-xl border border-border bg-white dark:bg-slate-900 p-4 shadow-xl z-50 space-y-3.5 font-sans"
-              >
-                <div className="flex items-center justify-between border-b border-border/60 pb-2.5">
-                  <div className="flex items-center gap-2">
-                    <ArrowUpDown className="h-4 w-4 text-primary" />
-                    <span className="text-xs font-bold text-foreground">
-                      {tr("Sort Applications", "അപേക്ഷകൾ ക്രമീകരിക്കുക")}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setIsSortPopoverOpen(false)}
-                    className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-300 cursor-pointer"
-                    aria-label="Close sort popup"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-
-                <div className="space-y-3 text-xs">
-                  <div>
-                    <label className="block font-semibold text-foreground mb-1">
-                      {tr("Sort By", "ക്രമീകരിക്കേണ്ട ഫീൽഡ്")}
-                    </label>
-                    <select
-                      value={draftSortBy}
-                      onChange={(e) => {
-                        const nextKey = e.target.value as SortByKey;
-                        const opt = SORT_OPTIONS.find((o) => o.key === nextKey);
-                        setDraftSortBy(nextKey);
-                        setDraftSortOrder(opt ? opt.defaultOrder : "asc");
-                      }}
-                      className="w-full h-8.5 px-2.5 rounded-lg border border-border bg-white dark:bg-slate-800 font-semibold text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary cursor-pointer"
-                    >
-                      {SORT_OPTIONS.map((opt) => (
-                        <option key={opt.key} value={opt.key}>
-                          {lang === "ml" ? opt.ml : opt.en}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block font-semibold text-foreground mb-1">
-                      {tr("Sort Order", "ക്രമം")}
-                    </label>
-                    {(() => {
-                      const activeOpt = SORT_OPTIONS.find((o) => o.key === draftSortBy) ?? SORT_OPTIONS[0];
-                      return (
-                        <select
-                          value={draftSortOrder}
-                          onChange={(e) => setDraftSortOrder(e.target.value as SortOrder)}
-                          className="w-full h-8.5 px-2.5 rounded-lg border border-border bg-white dark:bg-slate-800 font-semibold text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary cursor-pointer"
-                        >
-                          <option value="desc">
-                            {lang === "ml" ? activeOpt.descMl : activeOpt.descEn}
-                          </option>
-                          <option value="asc">
-                            {lang === "ml" ? activeOpt.ascMl : activeOpt.ascEn}
-                          </option>
-                        </select>
-                      );
-                    })()}
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/60">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setDraftSortBy(DEFAULT_SORT_BY);
-                      setDraftSortOrder(DEFAULT_SORT_ORDER);
-                      setSortBy(DEFAULT_SORT_BY);
-                      setSortOrder(DEFAULT_SORT_ORDER);
-                      setIsSortPopoverOpen(false);
-                    }}
-                    className="h-8 px-3 text-xs font-semibold cursor-pointer bg-white dark:bg-slate-900"
-                  >
-                    {tr("Reset", "റീസെറ്റ്")}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => {
-                      setSortBy(draftSortBy);
-                      setSortOrder(draftSortOrder);
-                      setIsSortPopoverOpen(false);
-                    }}
-                    className="h-8 px-4 text-xs font-bold bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer"
-                  >
-                    {tr("Apply Sorting", "പ്രയോഗിക്കുക")}
-                  </Button>
-                </div>
-              </PopoverContent>
-            </Popover>
-
-            {/* Filter Button with Multi-Select Dropdowns & Date Range Inside Filter Right-Sided Popup Sheet */}
+            {/* Filter Applications Right-Sided Sliding Drawer Trigger */}
             <button
               type="button"
-              onClick={() => setIsFilterSheetOpen(true)}
+              onClick={() => openFilterDrawer(beneficiariesOnly ? "location" : "status")}
               className={cn(
                 "inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-semibold transition-colors cursor-pointer shrink-0 md:bg-white dark:md:bg-slate-800",
                 activeFilterCount > 0
@@ -1985,131 +2448,875 @@ function ApplicationsPage() {
                   : "border-border bg-background text-foreground hover:bg-muted"
               )}
             >
-              <Filter className="h-3.5 w-3.5 text-muted-foreground" />
+              <SlidersHorizontal className="h-3.5 w-3.5 text-[#FF6900]" />
               <span>{tr("Filter", "ഫിൽട്ടർ")}</span>
               {activeFilterCount > 0 && (
-                <span className="ml-1 inline-flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">
+                <span className="ml-0.5 inline-flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground leading-none">
                   {activeFilterCount}
                 </span>
               )}
             </button>
 
             <Sheet open={isFilterSheetOpen} onOpenChange={setIsFilterSheetOpen}>
-              <SheetContent side="right" style={applicationsThemeStyles} className="w-full sm:max-w-md flex flex-col h-full p-0 gap-0 bg-white dark:bg-card border-l border-border z-50">
-                <SheetHeader className="p-4 border-b border-border flex flex-row items-center justify-between space-y-0">
-                  <div>
-                    <SheetTitle className="text-base font-bold text-foreground flex items-center gap-2">
-                      <Filter className="h-4 w-4 text-primary" />
-                      {tr("Filter Applications", "അപേക്ഷകളെ ഫിൽട്ടർ ചെയ്യുക")}
-                    </SheetTitle>
-                    <SheetDescription className="text-xs text-muted-foreground mt-0.5">
-                      {tr("Refine application records by category, status, district, and dates.", "വിഭാഗം, സ്റ്റാറ്റസ്, ജില്ല, തീയതികൾ എന്നിവ പ്രകാരം അപേക്ഷകൾ ക്രമീകരിക്കുക.")}
-                    </SheetDescription>
-                  </div>
+              <SheetContent
+                side="right"
+                hideCloseButton
+                style={applicationsThemeStyles}
+                className="w-full sm:w-[600px] sm:max-w-[600px] flex flex-col h-full p-0 gap-0 bg-white dark:bg-slate-900 border-l border-border z-50"
+              >
+                {/* Fixed Header */}
+                <SheetHeader className="px-5 py-4 border-b border-border bg-white dark:bg-slate-900 flex flex-row items-center justify-between space-y-0 shrink-0">
+                  <SheetTitle className="text-base font-extrabold text-foreground flex items-center gap-2">
+                    <SlidersHorizontal className="h-4 w-4 text-[#FF6900] shrink-0" />
+                    <span>
+                      {beneficiariesOnly
+                        ? tr("Filter & Sort Beneficiaries", "ഗുണഭോക്താക്കളെ ഫിൽട്ടറും ക്രമീകരണവും")
+                        : tr("Filter & Sort Applications", "അപേക്ഷകൾ ഫിൽട്ടറും ക്രമീകരണവും")}
+                    </span>
+                  </SheetTitle>
+                  <SheetDescription className="sr-only">
+                    {tr("Filter and sort application records.", "അപേക്ഷകൾ ഫിൽട്ടർ ചെയ്യുകയും ക്രമീകരിക്കുകയും ചെയ്യുക.")}
+                  </SheetDescription>
+                  <button
+                    type="button"
+                    onClick={() => setIsFilterSheetOpen(false)}
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
+                    aria-label={tr("Close", "അടയ്ക്കുക")}
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
                 </SheetHeader>
 
-                <div className="flex-1 overflow-y-auto p-4 space-y-4 text-xs">
-                  {/* Date Range Filter */}
-                  <div className="space-y-1.5">
-                    <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-                      {tr("DATE RANGE", "തീയതി")}
-                    </label>
-                    <select
-                      value={dateFilter}
-                      onChange={(e) => setDateFilter(e.target.value)}
-                      className="w-full h-9 rounded-lg border border-border bg-background px-3 text-xs font-semibold text-foreground focus:border-primary focus:outline-none cursor-pointer"
-                    >
-                      <option value="all">{lang === "ml" ? "എല്ലാ തീയതികളും (All Time)" : "All Time"}</option>
-                      <option value="today">{lang === "ml" ? "ഇന്ന്" : "Today"}</option>
-                      <option value="week">{lang === "ml" ? "കഴിഞ്ഞ 1 ആഴ്ച" : "Last Week"}</option>
-                      <option value="month">{lang === "ml" ? "കഴിഞ്ഞ 1 മാസം" : "Last Month"}</option>
-                      <option value="6months">{lang === "ml" ? "കഴിഞ്ഞ 6 മാസം" : "Last 6 Months"}</option>
-                      <option value="year">{lang === "ml" ? "കഴിഞ്ഞ 1 വർഷം" : "Last Year"}</option>
-                    </select>
+                {/* Main 2-Column Area */}
+                <div className="flex-1 flex min-h-0 overflow-hidden">
+                  {/* Left-Side Category Navigation (33%) */}
+                  <nav
+                    aria-label="Application filter categories"
+                    className="w-[33%] bg-slate-50 dark:bg-slate-800/40 border-r border-border flex flex-col shrink-0"
+                  >
+                    {(
+                      [
+                        { id: "status", label: tr("Status", "നില"), icon: CheckCircle2 },
+                        { id: "location", label: tr("Location", "സ്ഥലം"), icon: MapPin },
+                        { id: "view", label: tr("View", "കാഴ്ച"), icon: Eye },
+                        { id: "scheme", label: tr("Scheme", "പദ്ധതി"), icon: FileText },
+                        { id: "sort", label: tr("Sort", "ക്രമീകരണം"), icon: ArrowUpDown },
+                      ] as const
+                    )
+                      .filter((tab) => !(beneficiariesOnly && tab.id === "status"))
+                      .map((tab) => {
+                      const IconComponent = tab.icon;
+                      const isActive = activeFilterTab === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setActiveFilterTab(tab.id)}
+                          className={cn(
+                            "w-full text-left px-4 py-3.5 border-b border-border/60 transition-colors cursor-pointer flex items-center gap-2.5 border-l-4",
+                            isActive
+                              ? "bg-white dark:bg-slate-900 border-l-[#FF6900] font-bold text-[#FF6900]"
+                              : "border-l-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/60 font-semibold"
+                          )}
+                        >
+                          <IconComponent
+                            className={cn(
+                              "h-4 w-4 shrink-0",
+                              isActive ? "text-[#FF6900]" : "text-slate-400 dark:text-slate-500"
+                            )}
+                          />
+                          <span className="text-xs truncate">{tab.label}</span>
+                        </button>
+                      );
+                    })}
+                  </nav>
+
+                  {/* Right-Side Configuration Panel (67%, independently scrollable) */}
+                  <div className="w-[67%] flex-1 overflow-y-auto p-5 space-y-4 min-h-0 bg-white dark:bg-slate-900">
+                    {activeFilterTab === "status" && (
+                      <div className="space-y-2">
+                        <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider px-1">
+                          {tr("Application Status", "അപേക്ഷാ നില")}
+                        </h3>
+                        <div role="radiogroup" className="space-y-1">
+                          {(
+                            [
+                              { id: "all", label: tr("All Statuses", "എല്ലാ നിലകളും"), color: null },
+                              { id: "beneficiary", label: tr("Beneficiaries", "ഗുണഭോക്താക്കൾ"), color: "bg-emerald-500" },
+                              { id: "rejected", label: tr("Rejected", "നിരസിച്ചവ"), color: "bg-red-500" },
+                              { id: "review", label: tr("In Review", "പരിശോധനയിൽ"), color: "bg-blue-600" },
+                              { id: "pending", label: tr("Pending", "പെൻഡിംഗ്"), color: "bg-orange-500" },
+                              { id: "applied", label: tr("Applied", "അപേക്ഷിച്ചു"), color: "bg-teal-600" },
+                              { id: "application_received", label: tr("Application Received", "ലഭിച്ച അപേക്ഷകൾ"), color: "bg-sky-500" },
+                              { id: "follow_up", label: tr("Follow Up", "തുടർനടപടി"), color: "bg-rose-500" },
+                            ] as const
+                          ).map((opt) => {
+                            const isSelected = draftStatusFilter === opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                role="radio"
+                                aria-checked={isSelected}
+                                onClick={() => setDraftStatusFilter(opt.id)}
+                                className={cn(
+                                  "w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-left transition-all cursor-pointer",
+                                  isSelected
+                                    ? "bg-orange-50/80 dark:bg-orange-950/40 text-[#FF6900] dark:text-orange-400 font-extrabold"
+                                    : "text-slate-800 dark:text-slate-200 font-semibold hover:bg-slate-100/70 dark:hover:bg-slate-800/50"
+                                )}
+                              >
+                                <span className="flex items-center gap-2.5 min-w-0">
+                                  {opt.color && (
+                                    <span className={cn("h-2.5 w-2.5 rounded-full shrink-0", opt.color)} />
+                                  )}
+                                  <span className="text-xs truncate">{opt.label}</span>
+                                </span>
+                                {isSelected ? (
+                                  <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-[#FF6900] bg-[#FF6900]">
+                                    <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                                  </span>
+                                ) : (
+                                  <span className="h-4 w-4 shrink-0 rounded-full border border-slate-300 dark:border-slate-600" />
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {activeFilterTab === "location" && (
+                      <div className="space-y-4">
+                        <div className="space-y-1.5">
+                          <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                            {tr("Select Location Level", "ലൊക്കേഷൻ ലെവൽ തിരഞ്ഞെടുക്കുക")}
+                          </label>
+                          <DrawerSelect
+                            value={draftLocationLevel}
+                            onChange={(val) => {
+                              const nextLevel = val as AppLocationLevel;
+                              setDraftLocationLevel(nextLevel);
+                              if (nextLevel !== "region") setDraftRegionFilter("all");
+                              if (nextLevel === "state" || nextLevel === "region") setDraftOrgDistrictFilter("all");
+                              if (["state", "region", "org_district"].includes(nextLevel)) setDraftMandalamFilter("all");
+                              if (["state", "region", "org_district", "mandalam"].includes(nextLevel)) setDraftAreaFilter("all");
+                              if (["state", "region", "org_district", "mandalam", "area"].includes(nextLevel)) setDraftLocalBodyFilter("all");
+                              if (["state", "region", "org_district", "mandalam", "area", "local_body"].includes(nextLevel)) setDraftWardFilter("all");
+                              if (nextLevel !== "booth") setDraftBoothFilter("all");
+                            }}
+                            options={[
+                              { value: "state", label: tr("State", "സംസ്ഥാനം") },
+                              { value: "region", label: tr("Region", "മേഖല") },
+                              { value: "org_district", label: tr("Organisational District", "സംഘടനാ ജില്ല") },
+                              { value: "mandalam", label: tr("Assembly Mandalam", "അസംബ്ലി മണ്ഡലം") },
+                              { value: "area", label: tr("Area", "ഏരിയ") },
+                              { value: "local_body", label: tr("Local Body", "തദ്ദേശ സ്വയംഭരണ സ്ഥാപനം") },
+                              { value: "ward", label: tr("Ward", "വാർഡ്") },
+                              { value: "booth", label: tr("Booth", "ബൂത്ത്") },
+                            ]}
+                          />
+                        </div>
+
+                        {/* Region dropdown ONLY when Region level is selected */}
+                        {draftLocationLevel === "region" && (
+                          <div className="space-y-1.5">
+                            <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                              {tr("Region", "മേഖല")}
+                            </label>
+                            <DrawerSelect
+                              value={draftRegionFilter}
+                              onChange={setDraftRegionFilter}
+                              options={[
+                                { value: "all", label: tr("All Regions", "എല്ലാ മേഖലകളും") },
+                                ...regions.map((r) => ({ value: r.id, label: lang === "ml" ? r.ml : r.en })),
+                              ]}
+                            />
+                          </div>
+                        )}
+
+                        {/* Organisational District dropdown */}
+                        {["org_district", "mandalam", "area", "local_body", "ward", "booth"].includes(draftLocationLevel) && (
+                          <div className="space-y-1.5">
+                            <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                              {tr("Organisational District", "സംഘടനാ ജില്ല")}
+                            </label>
+                            <DrawerSelect
+                              value={draftOrgDistrictFilter}
+                              onChange={(val) => {
+                                setDraftOrgDistrictFilter(val);
+                                setDraftMandalamFilter("all");
+                                setDraftAreaFilter("all");
+                                setDraftLocalBodyFilter("all");
+                                setDraftWardFilter("all");
+                                setDraftBoothFilter("all");
+                              }}
+                              options={[
+                                { value: "all", label: tr("All Organisational Districts", "എല്ലാ സംഘടനാ ജില്ലകളും") },
+                                ...organisationalDistricts.map((od) => ({
+                                  value: od.id,
+                                  label: lang === "ml" ? od.ml : od.en,
+                                })),
+                              ]}
+                            />
+                          </div>
+                        )}
+
+                        {/* Assembly Mandalam dropdown */}
+                        {["mandalam", "area", "local_body", "ward", "booth"].includes(draftLocationLevel) && (
+                          <div className="space-y-1.5">
+                            <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                              {tr("Assembly Mandalam", "അസംബ്ലി മണ്ഡലം")}
+                            </label>
+                            <DrawerSelect
+                              value={draftMandalamFilter}
+                              onChange={(val) => {
+                                setDraftMandalamFilter(val);
+                                setDraftAreaFilter("all");
+                                setDraftLocalBodyFilter("all");
+                                setDraftWardFilter("all");
+                                setDraftBoothFilter("all");
+                              }}
+                              options={[
+                                { value: "all", label: tr("All Mandalams", "എല്ലാ മണ്ഡലങ്ങളും") },
+                                ...availableMandalamsForDraft.map((m) => ({ value: m, label: m })),
+                              ]}
+                            />
+                          </div>
+                        )}
+
+                        {/* Area dropdown */}
+                        {["area", "local_body", "ward", "booth"].includes(draftLocationLevel) && (
+                          <div className="space-y-1.5">
+                            <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                              {tr("Area", "ഏരിയ")}
+                            </label>
+                            <DrawerSelect
+                              value={draftAreaFilter}
+                              onChange={(val) => {
+                                setDraftAreaFilter(val);
+                                setDraftLocalBodyFilter("all");
+                                setDraftWardFilter("all");
+                                setDraftBoothFilter("all");
+                              }}
+                              options={[
+                                { value: "all", label: tr("All Areas", "എല്ലാ ഏരിയകളും") },
+                                ...availableAreasForDraft.map((a) => ({ value: a, label: a })),
+                              ]}
+                            />
+                          </div>
+                        )}
+
+                        {/* Local Body dropdown */}
+                        {["local_body", "ward", "booth"].includes(draftLocationLevel) && (
+                          <div className="space-y-1.5">
+                            <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                              {tr("Local Body", "തദ്ദേശ സ്വയംഭരണ സ്ഥാപനം")}
+                            </label>
+                            <DrawerSelect
+                              value={draftLocalBodyFilter}
+                              onChange={(val) => {
+                                setDraftLocalBodyFilter(val);
+                                setDraftWardFilter("all");
+                                setDraftBoothFilter("all");
+                              }}
+                              options={[
+                                { value: "all", label: tr("All Local Bodies", "എല്ലാ തദ്ദേശ സ്ഥാപനങ്ങളും") },
+                                ...availableLocalBodiesForDraft.map((lb) => ({ value: lb, label: lb })),
+                              ]}
+                            />
+                          </div>
+                        )}
+
+                        {/* Ward dropdown */}
+                        {["ward", "booth"].includes(draftLocationLevel) && (
+                          <div className="space-y-1.5">
+                            <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                              {tr("Ward", "വാർഡ്")}
+                            </label>
+                            <DrawerSelect
+                              value={draftWardFilter}
+                              onChange={(val) => {
+                                setDraftWardFilter(val);
+                                setDraftBoothFilter("all");
+                              }}
+                              options={[
+                                { value: "all", label: tr("All Wards", "എല്ലാ വാർഡുകളും") },
+                                ...availableWardsForDraft.map((w) => ({ value: w, label: w })),
+                              ]}
+                            />
+                          </div>
+                        )}
+
+                        {/* Booth dropdown */}
+                        {draftLocationLevel === "booth" && (
+                          <div className="space-y-1.5">
+                            <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                              {tr("Booth", "ബൂത്ത്")}
+                            </label>
+                            <DrawerSelect
+                              value={draftBoothFilter}
+                              onChange={setDraftBoothFilter}
+                              options={[
+                                { value: "all", label: tr("All Booths", "എല്ലാ ബൂത്തുകളും") },
+                                ...availableBoothsForDraft.map((b) => ({ value: b, label: b })),
+                              ]}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {activeFilterTab === "view" && (
+                      <div className="space-y-5">
+                        {/* Select View: Single-row radio buttons */}
+                        <div className="space-y-2">
+                          <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                            {tr("Select View", "കാഴ്ച തിരഞ്ഞെടുക്കുക")}
+                          </label>
+                          <div role="radiogroup" className="grid grid-cols-2 gap-2">
+                            {(
+                              [
+                                { id: "my_view", label: tr("My View", "എന്റെ കാഴ്ച") },
+                                { id: "team", label: tr("Team", "ടീം") },
+                              ] as const
+                            ).map((opt) => {
+                              const isSelected = draftViewScope === opt.id;
+                              return (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  role="radio"
+                                  aria-checked={isSelected}
+                                  onClick={() => {
+                                    setDraftViewScope(opt.id);
+                                    if (opt.id === "my_view") {
+                                      setDraftViewDesignation("all");
+                                      setDraftViewOfficers([]);
+                                    }
+                                  }}
+                                  className={cn(
+                                    "flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg border text-left transition-all cursor-pointer",
+                                    isSelected
+                                      ? "border-[#FF6900] bg-white dark:bg-slate-900 text-[#FF6900] dark:text-orange-400 font-extrabold"
+                                      : "border-border bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 font-semibold hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                                  )}
+                                >
+                                  <span className="text-xs truncate">{opt.label}</span>
+                                  {isSelected ? (
+                                    <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-[#FF6900] bg-[#FF6900]">
+                                      <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                                    </span>
+                                  ) : (
+                                    <span className="h-4 w-4 shrink-0 rounded-full border border-slate-300 dark:border-slate-600" />
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* Team: Designation dropdown + Team Members list with Select All, inline search & profile icon */}
+                        {draftViewScope === "team" && (() => {
+                          const allDesignations = Array.from(new Set(Object.values(reviewerDesignations))).sort();
+                          const membersForDesignation = availableCreatedBys.filter(
+                            (officer) =>
+                              draftViewDesignation === "all" ||
+                              reviewerDesignations[officer] === draftViewDesignation
+                          );
+                          const visibleMembers = teamMemberSearchQuery.trim()
+                            ? membersForDesignation.filter(
+                                (officer) =>
+                                  officer.toLowerCase().includes(teamMemberSearchQuery.toLowerCase()) ||
+                                  (reviewerDesignations[officer] || "").toLowerCase().includes(teamMemberSearchQuery.toLowerCase())
+                              )
+                            : membersForDesignation;
+                          const allSelected =
+                            visibleMembers.length > 0 &&
+                            visibleMembers.every((m) => draftViewOfficers.includes(m));
+
+                          return (
+                            <div className="space-y-4 pt-3 border-t border-border">
+                              <div className="space-y-1.5">
+                                <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                                  {tr("Select Designation", "പദവി തിരഞ്ഞെടുക്കുക")}
+                                </label>
+                                <DrawerSelect
+                                  value={draftViewDesignation}
+                                  onChange={(val) => {
+                                    setDraftViewDesignation(val);
+                                    setDraftViewOfficers([]);
+                                  }}
+                                  options={[
+                                    { value: "all", label: tr("All Designations", "എല്ലാ പദവികളും") },
+                                    ...allDesignations.map((desig) => ({ value: desig, label: desig })),
+                                  ]}
+                                />
+                              </div>
+
+                              <div className="space-y-2">
+                                <div className="flex items-center justify-between">
+                                  <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                                    {tr("Select User / Team Member", "ഉപയോക്താവിനെ / ടീം അംഗത്തെ തിരഞ്ഞെടുക്കുക")}
+                                  </label>
+                                  <span className="text-[11px] font-semibold text-muted-foreground">
+                                    {draftViewOfficers.length === 0
+                                      ? tr("All", "എല്ലാം")
+                                      : `${draftViewOfficers.length}/${membersForDesignation.length}`}
+                                  </span>
+                                </div>
+
+                                <div className="rounded-lg border border-border divide-y divide-border/60 bg-white dark:bg-slate-900 max-h-[660px] overflow-y-auto">
+                                  {/* Select All Row with expandable inline search */}
+                                  <div className="flex items-center justify-between gap-2 px-3 py-2 bg-white dark:bg-slate-900 sticky top-0 z-10 border-b border-border/60">
+                                    {teamMemberSearchOpen ? (
+                                      <div className="flex items-center gap-2 flex-1 min-w-0">
+                                        <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                                        <input
+                                          type="text"
+                                          value={teamMemberSearchQuery}
+                                          onChange={(e) => setTeamMemberSearchQuery(e.target.value)}
+                                          placeholder={tr("Search team member...", "ടീം അംഗത്തെ തിരയുക...")}
+                                          autoFocus
+                                          className="flex-1 min-w-0 h-7 text-xs bg-transparent text-foreground placeholder:text-muted-foreground outline-none"
+                                        />
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setTeamMemberSearchQuery("");
+                                            setTeamMemberSearchOpen(false);
+                                          }}
+                                          className="flex h-6 w-6 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                                          aria-label={tr("Cancel search", "തിരയൽ റദ്ദാക്കുക")}
+                                        >
+                                          <X className="h-3.5 w-3.5" />
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            if (allSelected) {
+                                              setDraftViewOfficers([]);
+                                            } else {
+                                              setDraftViewOfficers([...visibleMembers]);
+                                            }
+                                          }}
+                                          className={cn(
+                                            "flex-1 text-left text-xs py-0.5 cursor-pointer",
+                                            allSelected || draftViewOfficers.length === 0
+                                              ? "text-[#FF6900] dark:text-orange-400 font-bold"
+                                              : "text-foreground font-semibold"
+                                          )}
+                                        >
+                                          {tr("Select All", "എല്ലാം തിരഞ്ഞെടുക്കുക")}
+                                        </button>
+                                        <div className="flex items-center gap-2 shrink-0">
+                                          <button
+                                            type="button"
+                                            onClick={() => setTeamMemberSearchOpen(true)}
+                                            className="flex h-6 w-6 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 cursor-pointer"
+                                            aria-label={tr("Search team members", "ടീം അംഗങ്ങളെ തിരയുക")}
+                                          >
+                                            <Search className="h-3.5 w-3.5" />
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              if (allSelected) {
+                                                setDraftViewOfficers([]);
+                                              } else {
+                                                setDraftViewOfficers([...visibleMembers]);
+                                              }
+                                            }}
+                                            className={cn(
+                                              "flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors cursor-pointer",
+                                              allSelected
+                                                ? "border-[#FF6900] bg-[#FF6900] text-white"
+                                                : "border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900"
+                                            )}
+                                            aria-label={tr("Select All", "എല്ലാം തിരഞ്ഞെടുക്കുക")}
+                                          >
+                                            {allSelected && <Check className="h-3 w-3 stroke-[3]" />}
+                                          </button>
+                                        </div>
+                                      </>
+                                    )}
+                                  </div>
+
+                                  {/* Individual Team Members */}
+                                  {visibleMembers.length === 0 ? (
+                                    <div className="px-3 py-4 text-center text-xs text-muted-foreground">
+                                      {tr("No matching team members", "പൊരുത്തപ്പെടുന്ന ടീം അംഗങ്ങളില്ല")}
+                                    </div>
+                                  ) : (
+                                    visibleMembers.map((officer) => {
+                                      const isChecked = draftViewOfficers.includes(officer);
+                                      return (
+                                        <button
+                                          key={officer}
+                                          type="button"
+                                          onClick={() => {
+                                            if (isChecked) {
+                                              setDraftViewOfficers(draftViewOfficers.filter((m) => m !== officer));
+                                            } else {
+                                              setDraftViewOfficers([...draftViewOfficers, officer]);
+                                            }
+                                          }}
+                                          className={cn(
+                                            "w-full flex items-center justify-between px-3 py-2 text-left transition-colors cursor-pointer bg-white dark:bg-slate-900",
+                                            isChecked
+                                              ? "text-[#FF6900] dark:text-orange-400 font-bold"
+                                              : "hover:bg-slate-50 dark:hover:bg-slate-800/50 text-slate-800 dark:text-slate-200 font-medium"
+                                          )}
+                                        >
+                                          <span className="flex items-center gap-2.5 min-w-0 pr-2">
+                                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+                                              <User className="h-3.5 w-3.5" />
+                                            </span>
+                                            <span className="min-w-0">
+                                              <span className="text-xs block truncate">{officer}</span>
+                                              {reviewerDesignations[officer] && (
+                                                <span className="text-[10px] text-muted-foreground block truncate">
+                                                  {reviewerDesignations[officer]}
+                                                </span>
+                                              )}
+                                            </span>
+                                          </span>
+                                          <span
+                                            className={cn(
+                                              "flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors",
+                                              isChecked
+                                                ? "border-[#FF6900] bg-[#FF6900] text-white"
+                                                : "border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900"
+                                            )}
+                                          >
+                                            {isChecked && <Check className="h-3 w-3 stroke-[3]" />}
+                                          </span>
+                                        </button>
+                                      );
+                                    })
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })()}
+
+                      </div>
+                    )}
+
+                    {activeFilterTab === "scheme" && (
+                      <div className="space-y-4">
+                        <div className="space-y-1.5">
+                          <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                            {tr("Department", "വകുപ്പ്")}
+                          </label>
+                          <DrawerSelect
+                            value={draftSchemeDepartment}
+                            onChange={(val) => {
+                              setDraftSchemeDepartment(val);
+                              setDraftSchemeIdFilters([]);
+                            }}
+                            options={[
+                              { value: "all", label: tr("All Departments", "എല്ലാ വകുപ്പുകളും") },
+                              ...availableDepartmentsList.map((dept) => ({ value: dept, label: dept })),
+                            ]}
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                            {tr("Scheme Category", "പദ്ധതി വിഭാഗം")}
+                          </label>
+                          <DrawerSelect
+                            value={draftSchemeCategory}
+                            onChange={(val) => {
+                              setDraftSchemeCategory(val);
+                              setDraftSchemeIdFilters([]);
+                            }}
+                            options={[
+                              { value: "all", label: tr("All Categories", "എല്ലാ വിഭാഗങ്ങളും") },
+                              { value: "agriculture", label: tr("Agriculture", "കൃഷി") },
+                              { value: "health", label: tr("Health", "ആരോഗ്യം") },
+                              { value: "housing", label: tr("Housing", "ഭവനനിർമ്മാണം") },
+                              { value: "welfare", label: tr("Welfare", "സാമൂഹിക ക്ഷേമം") },
+                              { value: "women", label: tr("Women & Child", "വനിതാ-ശിശു") },
+                              { value: "education", label: tr("Education", "വിദ്യാഭ്യാസം") },
+                              { value: "employment", label: tr("Employment", "തൊഴിൽ") },
+                              { value: "msme", label: tr("MSME", "എം.എസ്.എം.ഇ") },
+                            ]}
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                              {tr("Scheme Selection", "പദ്ധതി തിരഞ്ഞെടുപ്പ്")}
+                            </label>
+                            <span className="text-[11px] font-semibold text-muted-foreground">
+                              {draftSchemeIdFilters.length === 0
+                                ? tr("All", "എല്ലാം")
+                                : `${draftSchemeIdFilters.length}/${filteredSchemeOptions.length}`}
+                            </span>
+                          </div>
+                          {(() => {
+                            const visibleSchemes = schemeSearchQuery.trim()
+                              ? filteredSchemeOptions.filter((s) =>
+                                  (lang === "ml" ? s.ml : s.en)
+                                    .toLowerCase()
+                                    .includes(schemeSearchQuery.toLowerCase())
+                                )
+                              : filteredSchemeOptions;
+                            const allSchemesSelected =
+                              visibleSchemes.length > 0 &&
+                              visibleSchemes.every((s) => draftSchemeIdFilters.includes(s.id));
+                            return (
+                              <div className="rounded-lg border border-border divide-y divide-border/60 bg-white dark:bg-slate-900 max-h-[600px] overflow-y-auto">
+                                {/* Select All Row with expandable inline search */}
+                                <div className="flex items-center justify-between gap-2 px-3 py-2 bg-white dark:bg-slate-900 sticky top-0 z-10 border-b border-border/60">
+                                  {schemeSearchOpen ? (
+                                    <div className="flex items-center gap-2 flex-1 min-w-0">
+                                      <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                                      <input
+                                        type="text"
+                                        value={schemeSearchQuery}
+                                        onChange={(e) => setSchemeSearchQuery(e.target.value)}
+                                        placeholder={tr("Search scheme...", "പദ്ധതി തിരയുക...")}
+                                        autoFocus
+                                        className="flex-1 min-w-0 h-7 text-xs bg-transparent text-foreground placeholder:text-muted-foreground outline-none"
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setSchemeSearchQuery("");
+                                          setSchemeSearchOpen(false);
+                                        }}
+                                        className="flex h-6 w-6 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                                        aria-label={tr("Cancel search", "തിരയൽ റദ്ദാക്കുക")}
+                                      >
+                                        <X className="h-3.5 w-3.5" />
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          if (allSchemesSelected) {
+                                            setDraftSchemeIdFilters([]);
+                                          } else {
+                                            setDraftSchemeIdFilters(visibleSchemes.map((s) => s.id));
+                                          }
+                                        }}
+                                        className={cn(
+                                          "flex-1 text-left text-xs py-0.5 cursor-pointer",
+                                          allSchemesSelected || draftSchemeIdFilters.length === 0
+                                            ? "text-[#FF6900] dark:text-orange-400 font-bold"
+                                            : "text-foreground font-semibold"
+                                        )}
+                                      >
+                                        {tr("Select All", "എല്ലാം തിരഞ്ഞെടുക്കുക")}
+                                      </button>
+                                      <div className="flex items-center gap-2 shrink-0">
+                                        <button
+                                          type="button"
+                                          onClick={() => setSchemeSearchOpen(true)}
+                                          className="flex h-6 w-6 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 cursor-pointer"
+                                          aria-label={tr("Search schemes", "പദ്ധതികൾ തിരയുക")}
+                                        >
+                                          <Search className="h-3.5 w-3.5" />
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            if (allSchemesSelected) {
+                                              setDraftSchemeIdFilters([]);
+                                            } else {
+                                              setDraftSchemeIdFilters(visibleSchemes.map((s) => s.id));
+                                            }
+                                          }}
+                                          className={cn(
+                                            "flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors cursor-pointer",
+                                            allSchemesSelected
+                                              ? "border-[#FF6900] bg-[#FF6900] text-white"
+                                              : "border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900"
+                                          )}
+                                          aria-label={tr("Select All", "എല്ലാം തിരഞ്ഞെടുക്കുക")}
+                                        >
+                                          {allSchemesSelected && <Check className="h-3 w-3 stroke-[3]" />}
+                                        </button>
+                                      </div>
+                                    </>
+                                  )}
+                                </div>
+                                {visibleSchemes.length === 0 ? (
+                                  <div className="px-3 py-4 text-center text-xs text-muted-foreground">
+                                    {tr("No matching schemes", "പൊരുത്തപ്പെടുന്ന പദ്ധതികളില്ല")}
+                                  </div>
+                                ) : (
+                                  visibleSchemes.map((s) => {
+                                    const isChecked = draftSchemeIdFilters.includes(s.id);
+                                    return (
+                                      <button
+                                        key={s.id}
+                                        type="button"
+                                        onClick={() => {
+                                          if (isChecked) {
+                                            setDraftSchemeIdFilters(draftSchemeIdFilters.filter((id) => id !== s.id));
+                                          } else {
+                                            setDraftSchemeIdFilters([...draftSchemeIdFilters, s.id]);
+                                          }
+                                        }}
+                                        className={cn(
+                                          "w-full flex items-center justify-between px-3 py-2.5 text-left transition-colors cursor-pointer bg-white dark:bg-slate-900",
+                                          isChecked
+                                            ? "text-[#FF6900] dark:text-orange-400 font-bold"
+                                            : "hover:bg-slate-50 dark:hover:bg-slate-800/50 text-slate-800 dark:text-slate-200 font-medium"
+                                        )}
+                                      >
+                                        <span className="text-xs truncate pr-2">
+                                          {lang === "ml" ? s.ml : s.en}
+                                        </span>
+                                        <span
+                                          className={cn(
+                                            "flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors",
+                                            isChecked
+                                              ? "border-[#FF6900] bg-[#FF6900] text-white"
+                                              : "border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900"
+                                          )}
+                                        >
+                                          {isChecked && <Check className="h-3 w-3 stroke-[3]" />}
+                                        </span>
+                                      </button>
+                                    );
+                                  })
+                                )}
+                              </div>
+                            );
+                          })()}
+                        </div>
+                      </div>
+                    )}
+
+                    {activeFilterTab === "sort" && (
+                      <div className="space-y-4">
+                        <div className="space-y-1.5">
+                          <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                            {tr("Group By", "ഗ്രൂപ്പ് ചെയ്യുക")}
+                          </label>
+                          <DrawerSelect
+                            value={draftGroupBy}
+                            onChange={(val) => setDraftGroupBy(val as AppGroupBy)}
+                            options={[
+                              { value: "none", label: tr("No Grouping", "ഗ്രൂപ്പിംഗ് ഇല്ല") },
+                              { value: "status", label: tr("Status", "സ്റ്റാറ്റസ്") },
+                              { value: "district", label: tr("District", "ജില്ല") },
+                              { value: "mandalam", label: tr("Mandalam", "മണ്ഡലം") },
+                              { value: "scheme", label: tr("Scheme", "പദ്ധതി") },
+                              { value: "createdBy", label: tr("Created By", "സൃഷ്ടിച്ചത്") },
+                            ]}
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                            {tr("Sort By", "ക്രമീകരിക്കേണ്ട ഫീൽഡ്")}
+                          </label>
+                          <DrawerSelect
+                            value={draftSortBy}
+                            onChange={(val) => {
+                              const nextKey = val as SortByKey;
+                              const opt = SORT_OPTIONS.find((o) => o.key === nextKey);
+                              setDraftSortBy(nextKey);
+                              setDraftSortOrder(opt ? opt.defaultOrder : "asc");
+                            }}
+                            options={SORT_OPTIONS.map((opt) => ({
+                              value: opt.key,
+                              label: lang === "ml" ? opt.ml : opt.en,
+                            }))}
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                            {tr("Sort Order", "ക്രമം")}
+                          </label>
+                          <div role="radiogroup" className="space-y-1">
+                            {(() => {
+                              const activeOpt = SORT_OPTIONS.find((o) => o.key === draftSortBy) ?? SORT_OPTIONS[0];
+                              const orderOptions = [
+                                {
+                                  value: "desc" as SortOrder,
+                                  label: lang === "ml" ? activeOpt.descMl : activeOpt.descEn,
+                                  Icon: ArrowDown,
+                                },
+                                {
+                                  value: "asc" as SortOrder,
+                                  label: lang === "ml" ? activeOpt.ascMl : activeOpt.ascEn,
+                                  Icon: ArrowUp,
+                                },
+                              ];
+                              return orderOptions.map((option) => {
+                                const selected = draftSortOrder === option.value;
+                                const Icon = option.Icon;
+                                return (
+                                  <button
+                                    key={option.value}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={selected}
+                                    onClick={() => setDraftSortOrder(option.value)}
+                                    className={cn(
+                                      "w-full flex items-center justify-between px-3 py-2.5 rounded-lg border text-left transition-colors cursor-pointer bg-white dark:bg-slate-900",
+                                      selected
+                                        ? "border-[#FF6900] text-[#FF6900] dark:text-orange-400 font-extrabold"
+                                        : "border-border text-slate-700 dark:text-slate-200 font-medium hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                                    )}
+                                  >
+                                    <span className="flex items-center gap-2 min-w-0">
+                                      <Icon
+                                        className={cn(
+                                          "h-3.5 w-3.5 shrink-0",
+                                          selected ? "text-[#FF6900] dark:text-orange-400 stroke-[2.5]" : "text-slate-400 dark:text-slate-500"
+                                        )}
+                                      />
+                                      <span className="text-xs truncate">{option.label}</span>
+                                    </span>
+                                    {selected ? (
+                                      <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-[#FF6900] bg-[#FF6900]">
+                                        <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                                      </span>
+                                    ) : (
+                                      <span className="h-4 w-4 shrink-0 rounded-full border border-slate-300 dark:border-slate-600" />
+                                    )}
+                                  </button>
+                                );
+                              });
+                            })()}
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
-
-                  {/* Status Filter */}
-                  <FilterDropdownSelector
-                    title={tr("STATUS", "സ്റ്റാറ്റസ്")}
-                    placeholder={tr("Select Status", "സ്റ്റാറ്റസ് തിരഞ്ഞെടുക്കുക")}
-                    options={availableStatuses}
-                    selectedValues={selectedStatuses}
-                    onChange={setSelectedStatuses}
-                    tr={tr}
-                  />
-
-                  {/* Scheme Filter */}
-                  <FilterDropdownSelector
-                    title={tr("SCHEME", "പദ്ധതി")}
-                    placeholder={tr("Select Scheme", "പദ്ധതി തിരഞ്ഞെടുക്കുക")}
-                    options={availableSchemes}
-                    selectedValues={selectedSchemes}
-                    onChange={setSelectedSchemes}
-                    tr={tr}
-                  />
-
-                  {/* Scheme Category Filter */}
-                  <FilterDropdownSelector
-                    title={tr("SCHEME CATEGORY", "പദ്ധതി വിഭാഗം")}
-                    placeholder={tr("Select Category", "വിഭാഗം തിരഞ്ഞെടുക്കുക")}
-                    options={availableCategories}
-                    selectedValues={selectedCategories}
-                    onChange={setSelectedCategories}
-                    tr={tr}
-                  />
-
-                  {/* District / Org District Filter */}
-                  <FilterDropdownSelector
-                    title={tr("ORG DISTRICT", "സംഘടനാ ജില്ല")}
-                    placeholder={tr("Select District", "ജില്ല തിരഞ്ഞെടുക്കുക")}
-                    options={availableDistricts}
-                    selectedValues={selectedDistricts}
-                    onChange={setSelectedDistricts}
-                    tr={tr}
-                  />
-
-                  {/* Area Filter */}
-                  <FilterDropdownSelector
-                    title={tr("AREA", "പ്രദേശം")}
-                    placeholder={tr("Select Area", "പ്രദേശം തിരഞ്ഞെടുക്കുക")}
-                    options={availableAreas}
-                    selectedValues={selectedAreas}
-                    onChange={setSelectedAreas}
-                    tr={tr}
-                  />
-
-                  {/* Created By Filter */}
-                  <FilterDropdownSelector
-                    title={tr("CREATED BY", "സൃഷ്ടിച്ചത്")}
-                    placeholder={tr("Select Officer", "ഉദ്യോഗസ്ഥനെ തിരഞ്ഞെടുക്കുക")}
-                    options={availableCreatedBys}
-                    selectedValues={selectedCreatedBys}
-                    onChange={setSelectedCreatedBys}
-                    tr={tr}
-                  />
                 </div>
 
-                <SheetFooter className="p-4 border-t border-border flex items-center justify-between gap-3 bg-muted/20">
+                {/* Fixed Footer (Right-aligned Reset All & Apply Filters) */}
+                <SheetFooter className="px-5 py-3.5 border-t border-border bg-white dark:bg-slate-900 flex flex-row items-center justify-end gap-2.5 shrink-0">
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => {
-                      setSelectedStatuses([]);
-                      setSelectedSchemes([]);
-                      setSelectedCategories([]);
-                      setSelectedDistricts([]);
-                      setSelectedAreas([]);
-                      setSelectedCreatedBys([]);
-                      setDateFilter("all");
-                    }}
-                    className="w-1/2 h-9 text-xs font-semibold cursor-pointer"
+                    onClick={resetDraftFilters}
+                    className="h-9 px-3.5 text-xs font-bold border-orange-300 dark:border-orange-700 bg-white dark:bg-slate-900 text-[#EA580C] dark:text-orange-400 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer flex items-center justify-center gap-1.5"
                   >
-                    {tr("Reset All", "എല്ലാം റീസെറ്റ് ചെയ്യുക")}
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>{tr("Reset All", "എല്ലാം റീസെറ്റ് ചെയ്യുക")}</span>
                   </Button>
                   <Button
                     type="button"
-                    onClick={() => setIsFilterSheetOpen(false)}
-                    className="w-1/2 h-9 text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer"
+                    onClick={applyFilterDrawer}
+                    className="h-9 px-4 text-xs font-bold bg-[#FF6900] hover:bg-[#FF6900]/90 text-white cursor-pointer"
                   >
                     {tr("Apply Filters", "ഫിൽട്ടറുകൾ പ്രയോഗിക്കുക")}
                   </Button>
@@ -2177,6 +3384,60 @@ function ApplicationsPage() {
             </div>
           </div>
         </div>
+
+        {/* Applied Filter Chips Bar (horizontally scrollable, fixed Sort + Clear All on right) */}
+        {appliedFilterChips.length > 0 && (
+          <div className="flex items-center justify-between gap-2.5 rounded-full border border-border bg-card px-2.5 py-1 shadow-2xs">
+            <div className="flex items-center gap-1.5 overflow-x-auto desktop-hide-scrollbar min-w-0 flex-1">
+              {appliedFilterChips.map((chip) => (
+                <div
+                  key={chip.id}
+                  onClick={() => openFilterDrawer(chip.tab)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      openFilterDrawer(chip.tab);
+                    }
+                  }}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full border border-primary/25 bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary hover:bg-primary/15 transition-colors cursor-pointer select-none"
+                >
+                  <span className="whitespace-nowrap">{chip.label}</span>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      chip.onRemove();
+                    }}
+                    className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full hover:bg-primary/20 text-primary cursor-pointer shrink-0"
+                    aria-label={`Remove ${chip.label}`}
+                  >
+                    <X className="h-2.5 w-2.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => openFilterDrawer("sort")}
+                title={tr("Sort", "ക്രമീകരിക്കുക")}
+                aria-label={tr("Sort", "ക്രമീകരിക്കുക")}
+                className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-border bg-white dark:bg-slate-800 text-primary hover:bg-primary/10 transition-colors cursor-pointer shrink-0"
+              >
+                <ArrowUpDown className="h-3 w-3" />
+              </button>
+              <button
+                type="button"
+                onClick={clearAllFilters}
+                className="shrink-0 text-xs font-bold text-primary hover:underline cursor-pointer whitespace-nowrap pr-1"
+              >
+                {tr("Clear All", "എല്ലാം മായ്ക്കുക")}
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Cards View */}
         {viewMode === "cards" && (
@@ -2582,7 +3843,7 @@ function ApplicationsPage() {
                                             onClick={() => handleUpdateStatus(record.id, stg)}
                                             className={`cursor-pointer text-xs font-semibold ${record.appStatus === stg ? "bg-accent font-bold" : ""}`}
                                           >
-                                            {stg}
+                                            {stg === "Approved" ? "Beneficiaries" : stg}
                                           </DropdownMenuItem>
                                         ))}
                                       </DropdownMenuSubContent>
@@ -2598,6 +3859,34 @@ function ApplicationsPage() {
                                     >
                                       <UserCheck className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
                                       {lang === "ml" ? "മറ്റൊരാൾക്ക് അസൈൻ ചെയ്യുക" : "Assign to User"}
+                                    </DropdownMenuItem>
+
+                                    <DropdownMenuItem
+                                      onClick={() => {
+                                        toast.info(
+                                          lang === "ml"
+                                            ? `${getApplicantName(record.applicant, "ml")} എന്ന അപേക്ഷകന് സന്ദേശം അയയ്ക്കുന്നു.`
+                                            : `Sending message to applicant ${getApplicantName(record.applicant, "en")}.`
+                                        );
+                                      }}
+                                      className="cursor-pointer text-xs font-semibold"
+                                    >
+                                      <MessageCircle className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
+                                      {lang === "ml" ? "അപേക്ഷകന് സന്ദേശം" : "Message Applicant"}
+                                    </DropdownMenuItem>
+
+                                    <DropdownMenuItem
+                                      onClick={() => {
+                                        toast.info(
+                                          lang === "ml"
+                                            ? `${record.reviewer || "ഉപയോക്താവ്"} എന്നയാളിലേക്ക് സന്ദേശം അയയ്ക്കുന്നു.`
+                                            : `Sending message to user ${record.reviewer || "Unassigned"}.`
+                                        );
+                                      }}
+                                      className="cursor-pointer text-xs font-semibold"
+                                    >
+                                      <Mail className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
+                                      {lang === "ml" ? "ഉപയോക്താവിന് സന്ദേശം" : "Message User"}
                                     </DropdownMenuItem>
 
                                     <DropdownMenuSeparator />
@@ -2677,7 +3966,7 @@ function ApplicationsPage() {
                     className="w-full h-8 px-2.5 rounded-lg border border-border bg-background font-semibold outline-none focus:ring-1 focus:ring-primary"
                   >
                     {applicationStatuses.map((stg) => (
-                      <option key={stg} value={stg}>{stg}</option>
+                      <option key={stg} value={stg}>{stg === "Approved" ? "Beneficiaries" : stg}</option>
                     ))}
                   </select>
                 </div>

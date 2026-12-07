@@ -1400,7 +1400,7 @@ function ApplicantProfileDetailsPage() {
                           <th className="p-3">{lang === "ml" ? "ജില്ല" : "DISTRICT"}</th>
                           <th className="p-3">{lang === "ml" ? "മണ്ഡലം" : "MANDALAM"}</th>
                           <th className="p-3 text-center">{lang === "ml" ? "അപേക്ഷകൾ" : "APPLICATIONS"}</th>
-                          <th className="p-3 text-center">{lang === "ml" ? "അംഗീകരിച്ചത്" : "APPROVED"}</th>
+                          <th className="p-3 text-center">{lang === "ml" ? "ഗുണഭോക്താക്കൾ" : "BENEFICIARIES"}</th>
                           <th className="p-3 text-center">{lang === "ml" ? "നിരസിച്ചത്" : "REJECTED"}</th>
                           <th className="p-3 text-center">{lang === "ml" ? "പരിശോധനയിൽ" : "IN REVIEW"}</th>
                           <th className="p-3 text-center">{lang === "ml" ? "തീർപ്പാകാത്തത്" : "PENDING"}</th>
@@ -1612,7 +1612,7 @@ function ApplicantProfileDetailsPage() {
                       {approvedCount}
                     </span>
                     <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 leading-tight">
-                      {lang === "ml" ? "അംഗീകരിച്ചത്" : "Approved"}
+                      {lang === "ml" ? "ഗുണഭോക്താക്കൾ" : "Beneficiaries"}
                     </span>
                   </button>
 

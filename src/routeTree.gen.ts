@@ -21,6 +21,7 @@ import { Route as VolunteerRouteImport } from './routes/volunteer'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminApplicationsRouteImport } from './routes/admin.applications'
 import { Route as AdminBeneficiariesRouteImport } from './routes/admin.beneficiaries'
+import { Route as AdminBeneficiariesListRouteImport } from './routes/admin.beneficiaries-list'
 import { Route as AdminConnectionsRouteImport } from './routes/admin.connections'
 import { Route as AdminCopilotRouteImport } from './routes/admin.copilot'
 import { Route as AdminGrowthRouteImport } from './routes/admin.growth'
@@ -113,6 +114,11 @@ const AdminApplicationsRoute = AdminApplicationsRouteImport.update({
 const AdminBeneficiariesRoute = AdminBeneficiariesRouteImport.update({
   id: '/beneficiaries',
   path: '/beneficiaries',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminBeneficiariesListRoute = AdminBeneficiariesListRouteImport.update({
+  id: '/beneficiaries-list',
+  path: '/beneficiaries-list',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminConnectionsRoute = AdminConnectionsRouteImport.update({
@@ -299,6 +305,7 @@ export interface FileRoutesByFullPath {
   '/volunteer': typeof VolunteerRoute
   '/admin/applications': typeof AdminApplicationsRoute
   '/admin/beneficiaries': typeof AdminBeneficiariesRoute
+  '/admin/beneficiaries-list': typeof AdminBeneficiariesListRoute
   '/admin/connections': typeof AdminConnectionsRoute
   '/admin/copilot': typeof AdminCopilotRoute
   '/admin/growth': typeof AdminGrowthRoute
@@ -344,6 +351,7 @@ export interface FileRoutesByTo {
   '/volunteer': typeof VolunteerRoute
   '/admin/applications': typeof AdminApplicationsRoute
   '/admin/beneficiaries': typeof AdminBeneficiariesRoute
+  '/admin/beneficiaries-list': typeof AdminBeneficiariesListRoute
   '/admin/connections': typeof AdminConnectionsRoute
   '/admin/copilot': typeof AdminCopilotRoute
   '/admin/growth': typeof AdminGrowthRoute
@@ -392,6 +400,7 @@ export interface FileRoutesById {
   '/volunteer': typeof VolunteerRoute
   '/admin/applications': typeof AdminApplicationsRoute
   '/admin/beneficiaries': typeof AdminBeneficiariesRoute
+  '/admin/beneficiaries-list': typeof AdminBeneficiariesListRoute
   '/admin/connections': typeof AdminConnectionsRoute
   '/admin/copilot': typeof AdminCopilotRoute
   '/admin/growth': typeof AdminGrowthRoute
@@ -441,6 +450,7 @@ export interface FileRouteTypes {
     | '/volunteer'
     | '/admin/applications'
     | '/admin/beneficiaries'
+    | '/admin/beneficiaries-list'
     | '/admin/connections'
     | '/admin/copilot'
     | '/admin/growth'
@@ -486,6 +496,7 @@ export interface FileRouteTypes {
     | '/volunteer'
     | '/admin/applications'
     | '/admin/beneficiaries'
+    | '/admin/beneficiaries-list'
     | '/admin/connections'
     | '/admin/copilot'
     | '/admin/growth'
@@ -533,6 +544,7 @@ export interface FileRouteTypes {
     | '/volunteer'
     | '/admin/applications'
     | '/admin/beneficiaries'
+    | '/admin/beneficiaries-list'
     | '/admin/connections'
     | '/admin/copilot'
     | '/admin/growth'
@@ -669,6 +681,13 @@ declare module '@tanstack/react-router' {
       path: '/beneficiaries'
       fullPath: '/admin/beneficiaries'
       preLoaderRoute: typeof AdminBeneficiariesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/beneficiaries-list': {
+      id: '/admin/beneficiaries-list'
+      path: '/beneficiaries-list'
+      fullPath: '/admin/beneficiaries-list'
+      preLoaderRoute: typeof AdminBeneficiariesListRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/connections': {
@@ -908,6 +927,7 @@ declare module '@tanstack/react-router' {
 interface AdminRouteChildren {
   AdminApplicationsRoute: typeof AdminApplicationsRoute
   AdminBeneficiariesRoute: typeof AdminBeneficiariesRoute
+  AdminBeneficiariesListRoute: typeof AdminBeneficiariesListRoute
   AdminConnectionsRoute: typeof AdminConnectionsRoute
   AdminCopilotRoute: typeof AdminCopilotRoute
   AdminGrowthRoute: typeof AdminGrowthRoute
@@ -938,6 +958,7 @@ interface AdminRouteChildren {
 const AdminRouteChildren: AdminRouteChildren = {
   AdminApplicationsRoute: AdminApplicationsRoute,
   AdminBeneficiariesRoute: AdminBeneficiariesRoute,
+  AdminBeneficiariesListRoute: AdminBeneficiariesListRoute,
   AdminConnectionsRoute: AdminConnectionsRoute,
   AdminCopilotRoute: AdminCopilotRoute,
   AdminGrowthRoute: AdminGrowthRoute,

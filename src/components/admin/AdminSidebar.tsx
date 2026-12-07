@@ -24,6 +24,7 @@ import {
   Settings,
   ShieldCheck,
   Sparkles,
+  UserCheck,
   Users,
 } from "lucide-react";
 
@@ -45,6 +46,7 @@ export function AdminSidebar() {
       items: [
         { to: "/admin", icon: LayoutDashboard, label: "Dashboard", exact: true },
         { to: "/admin/applications", icon: FileText, label: "Applications" },
+        { to: "/admin/beneficiaries-list", icon: UserCheck, label: "Beneficiaries" },
         { to: "/admin/beneficiaries", icon: HeartHandshake, label: "Applicant Profiles" },
         { to: "/admin/volunteers", icon: Users, label: "Users" },
         { to: "/admin/schemes", icon: Sparkles, label: "Schemes" },
