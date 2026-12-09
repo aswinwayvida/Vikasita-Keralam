@@ -1695,14 +1695,14 @@ function SchemesPage() {
                 type="button"
                 onClick={() => openFilterDrawer("scheme")}
                 className={cn(
-                  "inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-bold transition-colors shrink-0 cursor-pointer md:bg-white dark:md:bg-slate-800",
+                  "inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-xs font-bold transition-colors shrink-0 cursor-pointer md:bg-white dark:md:bg-slate-800",
                   activeFilterCount > 0
                     ? "border-primary bg-primary/10 text-primary font-bold"
                     : "border-border bg-background text-foreground hover:bg-muted",
                 )}
               >
                 <SlidersHorizontal className={cn("h-3.5 w-3.5", activeFilterCount > 0 ? "text-primary" : "text-muted-foreground")} />
-                <span>{tr("Filter & Sort", "ഫിൽട്ടർ & സോർട്ട്")}</span>
+                <span>{tr("Filter", "ഫിൽട്ടർ")}</span>
                 {activeFilterCount > 0 && (
                   <span className="ml-0.5 inline-flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground leading-none">
                     {activeFilterCount}
@@ -1715,10 +1715,10 @@ function SchemesPage() {
             <div className="flex items-center gap-2 shrink-0">
               <Link
                 to="/admin/schemes/new"
-                className="hidden sm:inline-flex h-8 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 px-3.5 text-xs font-bold shadow-xs items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+                className="hidden sm:inline-flex h-8 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 px-3.5 text-xs font-bold shadow-xs items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
               >
                 <Plus className="h-4 w-4" />
-                {lang === "ml" ? "പുതിയ പദ്ധതി ചേർക്കുക" : "Add scheme"}
+                {lang === "ml" ? "പുതിയ പദ്ധതി ചേർക്കുക" : "Create New Scheme"}
               </Link>
 
               {/* 3-dot menu near Add scheme for Import / Export */}
@@ -2694,7 +2694,7 @@ function SchemesPage() {
         <Link
           to="/admin/schemes/new"
           className="flex h-13 w-13 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl hover:bg-primary/90 active:scale-95 transition-all"
-          aria-label={lang === "ml" ? "പുതിയ പദ്ധതി ചേർക്കുക" : "Add scheme"}
+          aria-label={lang === "ml" ? "പുതിയ പദ്ധതി ചേർക്കുക" : "Create New Scheme"}
         >
           <Plus className="h-6 w-6" />
         </Link>
