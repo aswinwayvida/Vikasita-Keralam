@@ -54,7 +54,7 @@ export function AdminSidebar() {
     },
     {
       label: "Operations",
-      items: [{ to: "/admin/whatsapp", icon: MessageCircle, label: "Citizen messages" }],
+      items: [{ to: "/admin/whatsapp", icon: MessageCircle, label: "Chat" }],
     },
     {
       label: "Settings",
