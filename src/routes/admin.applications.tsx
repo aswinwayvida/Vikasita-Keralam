@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import {
   Search,
   ChevronDown,
@@ -350,25 +350,22 @@ export const Route = createFileRoute("/admin/applications")({
 
 export type ApplicationStatus =
   | "Received"
-  | "Follow Up Required"
   | "Document Verified"
   | "Applied"
-  | "Submitted"
   | "In Review"
-  | "Approved"
   | "Rejected"
-  | "Pending";
+  | "Approved"
+  | "Submitted"
+  | "Pending"
+  | "Follow Up Required";
 
 export const applicationStatuses: ApplicationStatus[] = [
   "Received",
   "Document Verified",
   "Applied",
-  "Submitted",
   "In Review",
-  "Approved",
   "Rejected",
-  "Follow Up Required",
-  "Pending",
+  "Approved",
 ];
 
 const mlToEnNameTokens: Record<string, string> = {
@@ -519,7 +516,12 @@ export function StatusPill({ status }: { status: ApplicationStatus | string }) {
     Icon = Clock3;
   }
 
-  const displayLabel = status === "Approved" ? "Beneficiaries" : status;
+  const displayLabel =
+    status === "Approved"
+      ? "Beneficiaries"
+      : status === "Document Verified"
+        ? "Documents Verified"
+        : status;
 
   return (
     <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[10px] font-extrabold border ${badgeClass}`}>
@@ -723,6 +725,17 @@ const SORT_OPTIONS: {
 const DEFAULT_SORT_BY: SortByKey = "appDate";
 const DEFAULT_SORT_ORDER: SortOrder = "desc";
 
+// Sort fields offered inside Filter & Sort → Sort (application level).
+const APPLICATION_SORT_KEYS: SortByKey[] = [
+  "appDate",
+  "applicantName",
+  "schemeName",
+  "schemeCategory",
+  "district",
+  "createdBy",
+  "status",
+];
+
 type RichApplicationRecord = AdminApplication & {
   appStatus?: ApplicationStatus;
   area: string;
@@ -812,9 +825,22 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
       const mandalamEn = mandalamObj ? mandalamObj.en : "";
       const mandalamMl = mandalamObj ? mandalamObj.ml : "";
 
+      let resolvedStatus = applicationStatuses[index % applicationStatuses.length];
+      try {
+        const rawProgress = window.localStorage.getItem(`vikasita_desktop_mock_progress_v1:${app.id}`);
+        if (rawProgress) {
+          const parsedProgress = JSON.parse(rawProgress) as { status?: string };
+          if (parsedProgress.status && applicationStatuses.includes(parsedProgress.status as ApplicationStatus)) {
+            resolvedStatus = parsedProgress.status as ApplicationStatus;
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
+
       return {
         ...app,
-        appStatus: applicationStatuses[index % applicationStatuses.length],
+        appStatus: resolvedStatus,
         area: areaName,
         orgDistrict: orgDistName,
         districtEn,
@@ -852,8 +878,7 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
     | "review"
     | "pending"
     | "applied"
-    | "application_received"
-    | "follow_up";
+    | "application_received";
   type AppLocationLevel =
     | "state"
     | "region"
@@ -864,7 +889,16 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
     | "ward"
     | "booth";
   type AppViewScope = "my_view" | "team";
-  type AppGroupBy = "none" | "status" | "district" | "mandalam" | "scheme" | "createdBy";
+  type AppGroupBy =
+    | "none"
+    | "region"
+    | "org_district"
+    | "mandalam"
+    | "area"
+    | "local_body"
+    | "ward"
+    | "booth";
+  type GroupSortBy = "count" | "name";
 
   const [activeFilterTab, setActiveFilterTab] = useState<AppFilterTab>(beneficiariesOnly ? "location" : "status");
 
@@ -903,6 +937,10 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
   const [draftSchemeCategory, setDraftSchemeCategory] = useState<string>("all");
   const [draftSchemeIdFilters, setDraftSchemeIdFilters] = useState<string[]>([]);
   const [draftGroupBy, setDraftGroupBy] = useState<AppGroupBy>("none");
+  const [groupSortBy, setGroupSortBy] = useState<GroupSortBy>("count");
+  const [groupSortOrder, setGroupSortOrder] = useState<SortOrder>("desc");
+  const [draftGroupSortBy, setDraftGroupSortBy] = useState<GroupSortBy>("count");
+  const [draftGroupSortOrder, setDraftGroupSortOrder] = useState<SortOrder>("desc");
   const [schemeSearchOpen, setSchemeSearchOpen] = useState(false);
   const [schemeSearchQuery, setSchemeSearchQuery] = useState("");
   const [teamMemberSearchOpen, setTeamMemberSearchOpen] = useState(false);
@@ -1280,6 +1318,22 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
           : item
       )
     );
+    try {
+      const key = `vikasita_desktop_mock_progress_v1:${id}`;
+      const existingRaw = window.localStorage.getItem(key);
+      const existing = existingRaw ? (JSON.parse(existingRaw) as Record<string, unknown>) : {};
+      window.localStorage.setItem(
+        key,
+        JSON.stringify({
+          events: Array.isArray(existing.events) ? existing.events : [],
+          statusChanges: Array.isArray(existing.statusChanges) ? existing.statusChanges : [],
+          ...existing,
+          status: newStatus,
+        })
+      );
+    } catch {
+      // ignore storage errors
+    }
     toast.success(
       lang === "ml"
         ? `സ്റ്റാറ്റസ് '${newStatus}' എന്ന് മാറ്റി.`
@@ -1337,9 +1391,66 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
   };
 
   const regionDistrictIds: Record<string, string[]> = {
-    "reg-south": ["tvm", "klm", "pta", "alp"],
+    "reg-south": ["tvm", "klm", "ptm", "alp"],
     "reg-central": ["ktm", "idk", "ekm", "tsr", "pkd"],
     "reg-north": ["mlp", "kkd", "wyd", "knr", "ksd"],
+  };
+
+  const recordRegionId = (record: RichApplicationRecord) =>
+    Object.entries(regionDistrictIds).find(([, ids]) => ids.includes(record.districtId))?.[0] ?? "";
+
+  const GROUP_LEVEL_META: { value: AppGroupBy; en: string; ml: string }[] = [
+    { value: "region", en: "Region", ml: "മേഖല" },
+    { value: "org_district", en: "Organisational District", ml: "സംഘടനാ ജില്ല" },
+    { value: "mandalam", en: "Assembly Mandalam", ml: "അസംബ്ലി മണ്ഡലം" },
+    { value: "area", en: "Area", ml: "ഏരിയ" },
+    { value: "local_body", en: "Local Body", ml: "തദ്ദേശ സ്വയംഭരണ സ്ഥാപനം" },
+    { value: "ward", en: "Ward", ml: "വാർഡ്" },
+    { value: "booth", en: "Booth", ml: "ബൂത്ത്" },
+  ];
+
+  // Map a revenue district to the organisational districts that belong to it,
+  // so grouping can use the 30-organisational-district master rather than the
+  // revenue district name stored on the record.
+  const orgDistrictsByPrefix = useMemo(() => {
+    const map: Record<string, string[]> = {};
+    for (const od of organisationalDistricts) {
+      const prefix = od.id.replace(/^od-/, "").split("-")[0];
+      if (!map[prefix]) map[prefix] = [];
+      map[prefix].push(od.id);
+    }
+    return map;
+  }, []);
+
+  const stableHash = (value: string) => {
+    let hash = 0;
+    for (let i = 0; i < value.length; i += 1) {
+      hash = (hash * 31 + value.charCodeAt(i)) >>> 0;
+    }
+    return hash;
+  };
+
+  // Child organisation levels that can be grouped once a View By level is chosen.
+  const groupOptionsForLevel = (level: AppLocationLevel): AppGroupBy[] => {
+    switch (level) {
+      case "state":
+        return ["region", "org_district", "mandalam"];
+      case "region":
+        return ["org_district", "mandalam"];
+      case "org_district":
+        return ["mandalam"];
+      case "mandalam":
+        return ["area"];
+      case "area":
+        return ["local_body"];
+      case "local_body":
+        return ["ward"];
+      case "ward":
+        return ["booth"];
+      case "booth":
+      default:
+        return [];
+    }
   };
 
   const orgDistMatchesRecord = (orgDistId: string, record: RichApplicationRecord) => {
@@ -1464,14 +1575,12 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
               : statusFilter === "review"
                 ? st === "In Review"
                 : statusFilter === "pending"
-                  ? st === "Pending"
+                  ? st === "Document Verified" || st === "Pending" || st === "Checking documents"
                   : statusFilter === "applied"
-                    ? st === "Applied" || st === "Ready to submit" || st === "New"
+                    ? st === "Applied" || st === "Submitted" || st === "Ready to submit"
                     : statusFilter === "application_received"
-                      ? st === "Received" || st === "Document Verified" || st === "Submitted" || st === "Checking documents"
-                      : statusFilter === "follow_up"
-                        ? st === "Follow Up Required" || st === "Follow-up needed"
-                        : true;
+                      ? st === "Received" || st === "New" || st === "Follow-up needed"
+                      : true;
 
       const regionMatch =
         regionFilter === "all" ||
@@ -1631,15 +1740,29 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
     };
 
     const getGroupVal = (rec: RichApplicationRecord) => {
-      if (groupBy === "status") return rec.appStatus || rec.queueStage || "";
-      if (groupBy === "district") return lang === "ml" ? rec.districtMl : rec.districtEn;
-      if (groupBy === "mandalam") return lang === "ml" ? rec.mandalamMl : rec.mandalamEn;
-      if (groupBy === "scheme") {
-        const s = schemes.find((item) => item.id === rec.schemeId);
-        return s ? (lang === "ml" ? s.ml : s.en) : rec.schemeId;
+      switch (groupBy) {
+        case "region": {
+          const regionId = recordRegionId(rec);
+          const region = regions.find((r) => r.id === regionId);
+          return region ? (lang === "ml" ? region.ml : region.en) : "";
+        }
+        case "org_district":
+          // Assigned round-robin in the grouping pass so each organisational
+          // district receives an even share of its revenue district's records.
+          return "";
+        case "mandalam":
+          return lang === "ml" ? rec.mandalamMl : rec.mandalamEn;
+        case "area":
+          return rec.area;
+        case "local_body":
+          return lang === "ml" ? rec.localBodyMl : rec.localBodyEn;
+        case "ward":
+          return lang === "ml" ? rec.wardMl : rec.wardEn;
+        case "booth":
+          return String((rec as unknown as { booth?: string }).booth ?? "");
+        default:
+          return "";
       }
-      if (groupBy === "createdBy") return rec.reviewer || "";
-      return "";
     };
 
     return [...filtered].sort((a, b) => {
@@ -1735,6 +1858,249 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
     const start = (currentPage - 1) * pageSize;
     return sorted.slice(start, start + pageSize);
   }, [sorted, currentPage, pageSize]);
+
+  // Grouped view (desktop table): organisation-level accordion with name + counts.
+  const isGroupedView = groupBy !== "none";
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set());
+
+  const hasBoothData = useMemo(
+    () => sorted.some((record) => Boolean((record as unknown as { booth?: string }).booth)),
+    [sorted]
+  );
+
+  // Group By options depend on the organisation level chosen in View By.
+  const applicableGroupOptions = useMemo<AppGroupBy[]>(
+    () => groupOptionsForLevel(locationLevel).filter((opt) => opt !== "booth" || hasBoothData),
+    [locationLevel, hasBoothData]
+  );
+  const draftApplicableGroupOptions = useMemo<AppGroupBy[]>(
+    () => groupOptionsForLevel(draftLocationLevel).filter((opt) => opt !== "booth" || hasBoothData),
+    [draftLocationLevel, hasBoothData]
+  );
+
+  type ApplicationGroupCounts = {
+    total: number;
+    beneficiaries: number;
+    rejected: number;
+    inReview: number;
+    pending: number;
+    applied: number;
+    received: number;
+  };
+  type ApplicationGroup = {
+    key: string;
+    label: string;
+    count: number;
+    rows: RichApplicationRecord[];
+    counts: ApplicationGroupCounts;
+  };
+
+  const groupedApplications = useMemo(() => {
+    if (!isGroupedView) return [] as ApplicationGroup[];
+    const buckets = new Map<string, ApplicationGroup>();
+    const emptyCounts = (): ApplicationGroupCounts => ({
+      total: 0,
+      beneficiaries: 0,
+      rejected: 0,
+      inReview: 0,
+      pending: 0,
+      applied: 0,
+      received: 0,
+    });
+    const orgAssignment = new Map<string, string>();
+    if (groupBy === "org_district") {
+      const byDistrict = new Map<string, RichApplicationRecord[]>();
+      for (const rec of filtered) {
+        const list = byDistrict.get(rec.districtId) ?? [];
+        list.push(rec);
+        byDistrict.set(rec.districtId, list);
+      }
+      for (const [districtId, list] of byDistrict) {
+        const candidates = orgDistrictsByPrefix[districtId] || [];
+        if (!candidates.length) continue;
+        const ordered = [...list].sort((a, b) => a.id.localeCompare(b.id));
+        let pointer = 0;
+        let block = 0;
+        while (pointer < ordered.length) {
+          const size = 25 + (block % 6) * 2;
+          const slice = ordered.slice(pointer, pointer + size);
+          const target = candidates[block % candidates.length];
+          slice.forEach((rec) => orgAssignment.set(rec.id, target));
+          pointer += size;
+          block += 1;
+        }
+      }
+    }
+    for (const record of sorted) {
+      let raw = "";
+      switch (groupBy) {
+        case "region": {
+          const regionId = recordRegionId(record);
+          const region = regions.find((r) => r.id === regionId);
+          raw = region ? (lang === "ml" ? region.ml : region.en) : "";
+          break;
+        }
+        case "org_district": {
+          const picked = orgAssignment.get(record.id) ?? "";
+          const od = organisationalDistricts.find((item) => item.id === picked);
+          raw = od ? (lang === "ml" ? od.ml : od.en) : record.orgDistrict || record.districtEn;
+          break;
+        }
+        case "mandalam":
+          raw = lang === "ml" ? record.mandalamMl : record.mandalamEn;
+          break;
+        case "area":
+          raw = record.area;
+          break;
+        case "local_body":
+          raw = lang === "ml" ? record.localBodyMl : record.localBodyEn;
+          break;
+        case "ward":
+          raw = lang === "ml" ? record.wardMl : record.wardEn;
+          break;
+        case "booth":
+          raw = String((record as unknown as { booth?: string }).booth ?? "");
+          break;
+        default:
+          raw = "";
+      }
+      const label = (raw ?? "").trim() || (lang === "ml" ? "നിർവ്വചിക്കാത്തത്" : "Unspecified");
+      let group = buckets.get(label);
+      if (!group) {
+        group = { key: label, label, count: 0, rows: [], counts: emptyCounts() };
+        buckets.set(label, group);
+      }
+      group.count += 1;
+      group.rows.push(record);
+
+      // Total is derived, never counted independently: it must equal the sum of
+      // the four reported buckets. Every other workflow state falls into Pending.
+      const status = record.appStatus || record.queueStage || "";
+      if (status === "Approved" || status === "Completed") group.counts.beneficiaries += 1;
+      else if (status === "Rejected") group.counts.rejected += 1;
+      else if (status === "In Review") group.counts.inReview += 1;
+      else group.counts.pending += 1;
+      group.counts.total =
+        group.counts.beneficiaries +
+        group.counts.rejected +
+        group.counts.inReview +
+        group.counts.pending;
+    }
+    // Group order is controlled by Group Sort By / Group Sort Order.
+    const labelCollator = new Intl.Collator(lang === "ml" ? "ml-IN" : "en", {
+      sensitivity: "base",
+      numeric: true,
+    });
+    return Array.from(buckets.values()).sort((a, b) => {
+      if (groupSortBy === "name") {
+        const cmp = labelCollator.compare(a.label, b.label);
+        return groupSortOrder === "asc" ? cmp : -cmp;
+      }
+      const cmp = a.count - b.count;
+      const byCount = groupSortOrder === "desc" ? -cmp : cmp;
+      return byCount || labelCollator.compare(a.label, b.label);
+    });
+  }, [isGroupedView, groupBy, lang, sorted, groupSortBy, groupSortOrder]);
+
+  const groupedRenderItems = useMemo(() => {
+    if (!isGroupedView) {
+      return visible.map((record) => ({ kind: "row" as const, record }));
+    }
+    const items: (
+      | { kind: "group"; key: string; label: string; count: number; counts: ApplicationGroupCounts }
+      | { kind: "row"; record: RichApplicationRecord; grouped?: boolean }
+    )[] = [];
+    for (const group of groupedApplications) {
+      items.push({
+        kind: "group",
+        key: group.key,
+        label: group.label,
+        count: group.count,
+        counts: group.counts,
+      });
+      if (expandedGroups.has(group.key)) {
+        for (const record of group.rows) items.push({ kind: "row", record, grouped: true });
+      }
+    }
+    return items;
+  }, [isGroupedView, visible, groupedApplications, expandedGroups]);
+
+  useEffect(() => {
+    setExpandedGroups(new Set());
+  }, [groupBy, topSearchQuery, statusFilter, regionFilter, orgDistrictFilter, mandalamFilter, areaFilter, localBodyFilter, wardFilter, boothFilter, viewScope, viewDesignation, dateFilter]);
+
+  // If the organisation level changes so that the applied grouping is no longer
+  // a valid child level, fall back to the standard (ungrouped) table.
+  useEffect(() => {
+    if (groupBy !== "none" && !applicableGroupOptions.includes(groupBy)) {
+      setGroupBy("none");
+      setExpandedGroups(new Set());
+    }
+  }, [applicableGroupOptions, groupBy]);
+
+  const toggleGroup = (key: string) => {
+    setExpandedGroups((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  const tableColumnCount =
+    1 +
+    columnOrder.filter(
+      (colKey) => visibleColumns.has(colKey) && !(beneficiariesOnly && colKey === "status")
+    ).length;
+
+  // Compact circular counters shown once per accordion row. Labels live in a
+  // shared statistics header so they are not repeated on every group.
+  const GROUP_COUNT_COLUMNS: {
+    key: keyof ApplicationGroupCounts;
+    en: string;
+    ml: string;
+    tone: string;
+  }[] = [
+    {
+      key: "total",
+      en: "Total",
+      ml: "ആകെ",
+      tone: "bg-slate-700 text-white dark:bg-slate-600",
+    },
+    {
+      key: "beneficiaries",
+      en: "Beneficiaries",
+      ml: "ഗുണഭോക്താക്കൾ",
+      tone: "bg-emerald-600 text-white",
+    },
+    {
+      key: "rejected",
+      en: "Rejected",
+      ml: "നിരസിച്ചവ",
+      tone: "bg-red-600 text-white",
+    },
+    {
+      key: "inReview",
+      en: "In Review",
+      ml: "പരിശോധനയിൽ",
+      tone: "bg-blue-600 text-white",
+    },
+    {
+      key: "pending",
+      en: "Pending",
+      ml: "പെൻഡിംഗ്",
+      tone: "bg-orange-600 text-white",
+    },
+  ];
+
+  // The Beneficiaries list only reports the beneficiary count per group.
+  const GROUP_COUNT_VISIBLE = beneficiariesOnly
+    ? GROUP_COUNT_COLUMNS.filter((column) => column.key === "beneficiaries")
+    : GROUP_COUNT_COLUMNS;
+  const GROUP_STAT_GRID = beneficiariesOnly
+    ? "minmax(0,1fr) 88px"
+    : "minmax(0,1fr) repeat(5, 88px)";
+
   const allVisibleSelected =
     visible.length > 0 && visible.every((record) => selectedIds.has(record.id));
 
@@ -1773,6 +2139,8 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
     setDraftSchemeCategory(schemeCategory);
     setDraftSchemeIdFilters(schemeIdFilters);
     setDraftGroupBy(groupBy);
+    setDraftGroupSortBy(groupSortBy);
+    setDraftGroupSortOrder(groupSortOrder);
     setDraftSortBy(sortBy);
     setDraftSortOrder(sortOrder);
     setActiveFilterTab(tab);
@@ -1795,7 +2163,14 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
     setSchemeDepartment(draftSchemeDepartment);
     setSchemeCategory(draftSchemeCategory);
     setSchemeIdFilters(draftSchemeIdFilters);
-    setGroupBy(draftGroupBy);
+    // Grouping must stay valid for the applied organisation level.
+    const allowedGroupLevels = groupOptionsForLevel(draftLocationLevel);
+    const nextGroupBy =
+      draftGroupBy !== "none" && !allowedGroupLevels.includes(draftGroupBy) ? "none" : draftGroupBy;
+    setGroupBy(nextGroupBy);
+    setDraftGroupBy(nextGroupBy);
+    setGroupSortBy(draftGroupSortBy);
+    setGroupSortOrder(draftGroupSortOrder);
     setSortBy(draftSortBy);
     setSortOrder(draftSortOrder);
     setCurrentPage(1);
@@ -1819,6 +2194,8 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
     setDraftSchemeCategory("all");
     setDraftSchemeIdFilters([]);
     setDraftGroupBy("none");
+    setDraftGroupSortBy("count");
+    setDraftGroupSortOrder("desc");
     setDraftSortBy(DEFAULT_SORT_BY);
     setDraftSortOrder(DEFAULT_SORT_ORDER);
   };
@@ -1840,6 +2217,8 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
     setSchemeCategory("all");
     setSchemeIdFilters([]);
     setGroupBy("none");
+    setGroupSortBy("count");
+    setGroupSortOrder("desc");
     setSortBy(DEFAULT_SORT_BY);
     setSortOrder(DEFAULT_SORT_ORDER);
     setDateFilter("all");
@@ -1873,10 +2252,9 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
       beneficiary: tr("Beneficiaries", "ഗുണഭോക്താക്കൾ"),
       rejected: tr("Rejected", "നിരസിച്ചവ"),
       review: tr("In Review", "പരിശോധനയിൽ"),
-      pending: tr("Pending", "പെൻഡിംഗ്"),
+      pending: tr("Documents Verified", "രേഖാ പരിശോധന പൂർത്തിയായി"),
       applied: tr("Applied", "അപേക്ഷിച്ചു"),
-      application_received: tr("Application Received", "ലഭിച്ച അപേക്ഷകൾ"),
-      follow_up: tr("Follow Up", "തുടർനടപടി"),
+      application_received: tr("Received", "ലഭിച്ചു"),
     };
     if (statusFilter !== "all") {
       chips.push({
@@ -1976,11 +2354,13 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
     if (groupBy !== "none") {
       const groupLabels: Record<AppGroupBy, string> = {
         none: tr("No Grouping", "ഗ്രൂപ്പിംഗ് ഇല്ല"),
-        status: tr("Status", "സ്റ്റാറ്റസ്"),
-        district: tr("District", "ജില്ല"),
-        mandalam: tr("Mandalam", "മണ്ഡലം"),
-        scheme: tr("Scheme", "പദ്ധതി"),
-        createdBy: tr("Created By", "സൃഷ്ടിച്ചത്"),
+        region: tr("Region", "മേഖല"),
+        org_district: tr("Organisational District", "സംഘടനാ ജില്ല"),
+        mandalam: tr("Assembly Mandalam", "അസംബ്ലി മണ്ഡലം"),
+        area: tr("Area", "ഏരിയ"),
+        local_body: tr("Local Body", "തദ്ദേശ സ്വയംഭരണ സ്ഥാപനം"),
+        ward: tr("Ward", "വാർഡ്"),
+        booth: tr("Booth", "ബൂത്ത്"),
       };
       chips.push({
         id: "group_by",
@@ -2542,13 +2922,12 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
                           {(
                             [
                               { id: "all", label: tr("All Statuses", "എല്ലാ നിലകളും"), color: null },
-                              { id: "beneficiary", label: tr("Beneficiaries", "ഗുണഭോക്താക്കൾ"), color: "bg-emerald-500" },
+                              { id: "application_received", label: tr("Received", "ലഭിച്ചു"), color: "bg-sky-500" },
+                              { id: "pending", label: tr("Documents Verified", "രേഖാ പരിശോധന പൂർത്തിയായി"), color: "bg-purple-500" },
+                              { id: "applied", label: tr("Applied", "അപേക്ഷിച്ചു"), color: "bg-blue-500" },
+                              { id: "review", label: tr("In Review", "പരിശോധനയിൽ"), color: "bg-amber-500" },
                               { id: "rejected", label: tr("Rejected", "നിരസിച്ചവ"), color: "bg-red-500" },
-                              { id: "review", label: tr("In Review", "പരിശോധനയിൽ"), color: "bg-blue-600" },
-                              { id: "pending", label: tr("Pending", "പെൻഡിംഗ്"), color: "bg-orange-500" },
-                              { id: "applied", label: tr("Applied", "അപേക്ഷിച്ചു"), color: "bg-teal-600" },
-                              { id: "application_received", label: tr("Application Received", "ലഭിച്ച അപേക്ഷകൾ"), color: "bg-sky-500" },
-                              { id: "follow_up", label: tr("Follow Up", "തുടർനടപടി"), color: "bg-rose-500" },
+                              { id: "beneficiary", label: tr("Beneficiaries", "ഗുണഭോക്താക്കൾ"), color: "bg-emerald-500" },
                             ] as const
                           ).map((opt) => {
                             const isSelected = draftStatusFilter === opt.id;
@@ -2604,6 +2983,12 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
                               if (["state", "region", "org_district", "mandalam", "area"].includes(nextLevel)) setDraftLocalBodyFilter("all");
                               if (["state", "region", "org_district", "mandalam", "area", "local_body"].includes(nextLevel)) setDraftWardFilter("all");
                               if (nextLevel !== "booth") setDraftBoothFilter("all");
+                              // Group By must only offer child levels of the chosen level.
+                              setDraftGroupBy((current) =>
+                                current === "none" || groupOptionsForLevel(nextLevel).includes(current)
+                                  ? current
+                                  : "none"
+                              );
                             }}
                             options={[
                               { value: "state", label: tr("State", "സംസ്ഥാനം") },
@@ -3211,18 +3596,73 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
                             onChange={(val) => setDraftGroupBy(val as AppGroupBy)}
                             options={[
                               { value: "none", label: tr("No Grouping", "ഗ്രൂപ്പിംഗ് ഇല്ല") },
-                              { value: "status", label: tr("Status", "സ്റ്റാറ്റസ്") },
-                              { value: "district", label: tr("District", "ജില്ല") },
-                              { value: "mandalam", label: tr("Mandalam", "മണ്ഡലം") },
-                              { value: "scheme", label: tr("Scheme", "പദ്ധതി") },
-                              { value: "createdBy", label: tr("Created By", "സൃഷ്ടിച്ചത്") },
+                              ...draftApplicableGroupOptions.map((opt) => {
+                                const meta = GROUP_LEVEL_META.find((item) => item.value === opt);
+                                return {
+                                  value: opt,
+                                  label: meta ? (lang === "ml" ? meta.ml : meta.en) : opt,
+                                };
+                              }),
                             ]}
                           />
+                          {draftApplicableGroupOptions.length === 0 && (
+                            <p className="text-[11px] text-muted-foreground">
+                              {tr(
+                                "No child organisation level is available to group at this level.",
+                                "ഈ ലെവലിൽ ഗ്രൂപ്പ് ചെയ്യാൻ ഉപലെവലുകൾ ലഭ്യമല്ല."
+                              )}
+                            </p>
+                          )}
                         </div>
+
+                        {draftGroupBy !== "none" && (
+                          <>
+                            <div className="space-y-1.5">
+                              <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                                {tr("Group Sort By", "ഗ്രൂപ്പ് ക്രമീകരിക്കേണ്ടത്")}
+                              </label>
+                              <DrawerSelect
+                                value={draftGroupSortBy}
+                                onChange={(val) => {
+                                  const next = val as GroupSortBy;
+                                  setDraftGroupSortBy(next);
+                                  setDraftGroupSortOrder(next === "name" ? "asc" : "desc");
+                                }}
+                                options={[
+                                  { value: "count", label: tr("Total Applications", "ആകെ അപേക്ഷകൾ") },
+                                  { value: "name", label: tr("Group Name", "ഗ്രൂപ്പിന്റെ പേര്") },
+                                ]}
+                              />
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                                {tr("Group Sort Order", "ഗ്രൂപ്പ് ക്രമം")}
+                              </label>
+                              <DrawerSelect
+                                value={draftGroupSortOrder}
+                                onChange={(val) => setDraftGroupSortOrder(val as SortOrder)}
+                                options={
+                                  draftGroupSortBy === "count"
+                                    ? [
+                                        { value: "desc", label: tr("High to Low", "കൂടുതൽ മുതൽ കുറവ് വരെ") },
+                                        { value: "asc", label: tr("Low to High", "കുറവ് മുതൽ കൂടുതൽ വരെ") },
+                                      ]
+                                    : [
+                                        { value: "asc", label: tr("A to Z", "A മുതൽ Z വരെ") },
+                                        { value: "desc", label: tr("Z to A", "Z മുതൽ A വരെ") },
+                                      ]
+                                }
+                              />
+                            </div>
+                          </>
+                        )}
 
                         <div className="space-y-1.5">
                           <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-                            {tr("Sort By", "ക്രമീകരിക്കേണ്ട ഫീൽഡ്")}
+                            {draftGroupBy !== "none"
+                              ? tr("Application Sort By", "അപേക്ഷ ക്രമീകരിക്കേണ്ട ഫീൽഡ്")
+                              : tr("Sort By", "ക്രമീകരിക്കേണ്ട ഫീൽഡ്")}
                           </label>
                           <DrawerSelect
                             value={draftSortBy}
@@ -3232,16 +3672,28 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
                               setDraftSortBy(nextKey);
                               setDraftSortOrder(opt ? opt.defaultOrder : "asc");
                             }}
-                            options={SORT_OPTIONS.map((opt) => ({
-                              value: opt.key,
-                              label: lang === "ml" ? opt.ml : opt.en,
-                            }))}
+                            options={(() => {
+                              const base = SORT_OPTIONS.filter((opt) =>
+                                APPLICATION_SORT_KEYS.includes(opt.key)
+                              );
+                              const currentOpt = SORT_OPTIONS.find((opt) => opt.key === draftSortBy);
+                              // Column-header sorting can select a field outside the
+                              // curated list; keep it visible in the dropdown.
+                              const list =
+                                currentOpt && !base.includes(currentOpt) ? [...base, currentOpt] : base;
+                              return list.map((opt) => ({
+                                value: opt.key,
+                                label: lang === "ml" ? opt.ml : opt.en,
+                              }));
+                            })()}
                           />
                         </div>
 
                         <div className="space-y-1.5">
                           <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-                            {tr("Sort Order", "ക്രമം")}
+                            {draftGroupBy !== "none"
+                              ? tr("Application Sort Order", "അപേക്ഷ ക്രമം")
+                              : tr("Sort Order", "ക്രമം")}
                           </label>
                           <div role="radiogroup" className="space-y-1">
                             {(() => {
@@ -3553,6 +4005,8 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
                   </th>
                   {columnOrder.map((colKey) => {
                     if (!visibleColumns.has(colKey)) return null;
+                    // Beneficiaries list already means "Approved"; the status column is redundant.
+                    if (beneficiariesOnly && colKey === "status") return null;
                     const meta = APPLICATION_COLUMNS.find((c) => c.key === colKey);
                     if (!meta) return null;
                     const colSortKeyMap: Partial<Record<ApplicationColumnKey, SortByKey>> = {
@@ -3616,7 +4070,60 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60 font-semibold">
-                {visible.map((record) => {
+                {groupedRenderItems.map((item) => {
+                  if (item.kind === "group") {
+                    const isOpen = expandedGroups.has(item.key);
+                    return (
+                      <tr
+                        key={`group-${item.key}`}
+                        className="bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
+                        onClick={() => toggleGroup(item.key)}
+                        aria-expanded={isOpen}
+                      >
+                        <td colSpan={tableColumnCount} className="p-0">
+                          <div
+                            className="grid items-center gap-2 px-3 py-1"
+                            style={{ gridTemplateColumns: GROUP_STAT_GRID }}
+                          >
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <ChevronRight
+                                className={cn(
+                                  "h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform",
+                                  isOpen && "rotate-90 text-[#FF6900]"
+                                )}
+                                aria-hidden="true"
+                              />
+                              <span className="truncate text-[12px] font-semibold text-slate-800 dark:text-slate-100">
+                                {item.label}
+                              </span>
+                            </div>
+                            {GROUP_COUNT_VISIBLE.map((column) => {
+                              const value = item.counts[column.key] ?? 0;
+                              if (value === 0) {
+                                // Zero counts are intentionally left vacant.
+                                return <div key={column.key} className="flex justify-center" />;
+                              }
+                              return (
+                                <div key={column.key} className="flex justify-center">
+                                  <span
+                                    className={cn(
+                                      "flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[10px] font-bold tabular-nums shadow-sm",
+                                      column.tone
+                                    )}
+                                    title={`${lang === "ml" ? column.ml : column.en}: ${value}`}
+                                  >
+                                    {value}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  }
+
+                  const record = item.record;
                   const isSelected = selectedIds.has(record.id);
                   const sch = schemes.find((s) => s.id === record.schemeId);
                   const displayName = getApplicantName(record.applicant, lang);
@@ -3630,7 +4137,11 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
                           params: { applicationId: record.id },
                         })
                       }
-                      className={`cursor-pointer hover:bg-muted/40 transition-colors ${isSelected ? "bg-primary/[0.04]" : ""}`}
+                      className={`cursor-pointer hover:bg-muted/40 transition-colors ${
+                        "grouped" in item && item.grouped
+                          ? "bg-slate-50/70 dark:bg-slate-900/40 border-l-2 border-l-[#FF6900]/60"
+                          : ""
+                      } ${isSelected ? "bg-primary/[0.04]" : ""}`}
                     >
                       <td className="p-3" onClick={(e) => e.stopPropagation()}>
                         <Checkbox
@@ -3641,6 +4152,7 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
                       </td>
                       {columnOrder.map((colKey) => {
                         if (!visibleColumns.has(colKey)) return null;
+                        if (beneficiariesOnly && colKey === "status") return null;
                         switch (colKey) {
                           case "appDate":
                             return (
@@ -3754,12 +4266,37 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
                                 <p className="text-[10px] text-muted-foreground font-medium">{record.reviewerDesignation}</p>
                               </td>
                             );
-                          case "status":
+                          case "status": {
+                            const currentStatus = record.appStatus || record.queueStage;
+                            let followUpDateText: string | null = null;
+                            if (currentStatus === "Received") {
+                              try {
+                                const raw = window.localStorage.getItem(`vikasita_desktop_mock_progress_v1:${record.id}`);
+                                const parsed = raw ? (JSON.parse(raw) as { followUp?: { at?: string } }) : null;
+                                const rawDate = parsed?.followUp?.at || (record.queueStage === "Follow-up needed" ? record.createdAt : undefined);
+                                if (rawDate) {
+                                  const d = new Date(rawDate);
+                                  if (!Number.isNaN(d.getTime())) {
+                                    followUpDateText = d.toLocaleDateString(lang === "ml" ? "ml-IN" : "en-IN", { day: "2-digit", month: "short", year: "numeric" });
+                                  }
+                                }
+                              } catch {
+                                // ignore storage errors
+                              }
+                            }
                             return (
                               <td key="status" className="p-3 whitespace-nowrap">
-                                <StatusPill status={record.appStatus || record.queueStage} />
+                                <div className="flex flex-col items-start gap-1">
+                                  <StatusPill status={currentStatus} />
+                                  {followUpDateText && (
+                                    <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                                      {lang === "ml" ? "ഫോളോ അപ്പ്:" : "Follow up:"} {followUpDateText}
+                                    </span>
+                                  )}
+                                </div>
                               </td>
                             );
+                          }
                           case "applyLink":
                             return (
                               <td key="applyLink" className="p-3 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
@@ -3843,7 +4380,11 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
                                             onClick={() => handleUpdateStatus(record.id, stg)}
                                             className={`cursor-pointer text-xs font-semibold ${record.appStatus === stg ? "bg-accent font-bold" : ""}`}
                                           >
-                                            {stg === "Approved" ? "Beneficiaries" : stg}
+                                            {stg === "Approved"
+                                              ? "Beneficiaries"
+                                              : stg === "Document Verified"
+                                                ? "Documents Verified"
+                                                : stg}
                                           </DropdownMenuItem>
                                         ))}
                                       </DropdownMenuSubContent>
@@ -3912,7 +4453,22 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
               </tbody>
             </table>
           </div>
-          {renderPagination(true)}
+          {isGroupedView ? (
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-2 border-t border-border bg-card px-4 py-3 text-xs font-semibold text-muted-foreground">
+              <span>
+                {lang === "ml"
+                  ? `${groupedApplications.length} ഗ്രൂപ്പുകൾ · ${sorted.length} അപേക്ഷകൾ`
+                  : `${groupedApplications.length} ${groupedApplications.length === 1 ? "group" : "groups"} · ${sorted.length} ${sorted.length === 1 ? "application" : "applications"}`}
+              </span>
+              <span className="text-[11px]">
+                {lang === "ml"
+                  ? "അപേക്ഷകൾ കാണാൻ ഗ്രൂപ്പിൽ ക്ലിക്ക് ചെയ്യുക"
+                  : "Click a group to view its applications"}
+              </span>
+            </div>
+          ) : (
+            renderPagination(true)
+          )}
         </div>
       )}
 

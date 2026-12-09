@@ -1,0 +1,2000 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Vikasita Keralam — Mobile Application Handbook</title>
+<link rel="stylesheet" href="src/style.css" />
+</head>
+<body>
+<!-- ============ COVER ============ -->
+<section class="cover">
+  <div>
+    <div class="kicker">Project Knowledge Handbook</div>
+    <h1>Vikasita Keralam<br/>Mobile Application</h1>
+    <div class="rule"></div>
+    <div class="sub">A complete, plain-language and technical reference for the existing mobile experience — its screens, journeys, rules, data and permissions.</div>
+  </div>
+  <div class="cover-mid">
+    <div class="cm-title">Inside this handbook</div>
+    <div class="cm-grid">
+      <div><b>01–03</b> Purpose, scope and product overview</div>
+      <div><b>04–08</b> Sitemap, architecture, roles and navigation</div>
+      <div><b>09</b> Every screen, annotated and explained</div>
+      <div><b>10–14</b> Journeys, forms, rules, filters, metrics</div>
+      <div><b>15–17</b> Technology, data model and design system</div>
+      <div><b>18–20</b> QA scenarios, gaps and glossary</div>
+    </div>
+  </div>
+  <div class="meta">
+    <div><span>Document version</span>1.0</div>
+    <div><span>Document status</span>For review — evidence-based draft</div>
+    <div><span>Review date</span>8 December 2026</div>
+    <div><span>Product</span>Vikasita Keralam (വികസിത കേരളം)</div>
+    <div><span>Scope</span>Mobile application only</div>
+    <div><span>Method</span>Read-only analysis + live screen capture</div>
+  </div>
+  <div class="foot">
+    Documentation only. No implementation, redesign or modification of the application was performed.
+    Screenshots show the running application with illustrative demo data.
+  </div>
+</section>
+
+<!-- ============ DOC CONTROL ============ -->
+<section class="chapter" id="doc-control">
+  <div class="chapter-head">
+    <div class="chapter-no">Front matter</div>
+    <h1>Document control and how to read this handbook</h1>
+  </div>
+
+  <table class="compact">
+    <thead><tr><th style="width:26%">Item</th><th>Detail</th></tr></thead>
+    <tbody>
+      <tr><td>Document title</td><td>Vikasita Keralam — Mobile Application Handbook</td></tr>
+      <tr><td>Version / status</td><td>1.0 · For review (evidence-based draft)</td></tr>
+      <tr><td>Prepared</td><td>8 December 2026</td></tr>
+      <tr><td>Audience</td><td>Stakeholders, product managers, designers, developers, QA, end users, new team members</td></tr>
+      <tr><td>Application inspected</td><td>The mobile experience served at <code>/mobile</code> of this repository, running locally</td></tr>
+      <tr><td>Analysis method</td><td>Read-only source review, live navigation of every reachable mobile screen, and captured screenshots</td></tr>
+      <tr><td>Out of scope</td><td>Desktop admin screens, backend services, changes to application code or design</td></tr>
+      <tr><td>Naming</td><td>“The app” means the mobile experience. “User” means a signed-in party worker or administrator. “Guest” means a visitor who has not signed in.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>How to read this handbook</h2>
+  <p>Each chapter begins with a short summary written for non-technical readers. Technical details, source references and field-level specifications follow in subsections. You do not need to read the technical parts to understand what the product does.</p>
+  <p>Every claim carries a verification label so you always know how much confidence to place in it:</p>
+
+  <div class="legend">
+    <span><span class="pill v-verified">Verified</span> observed in the running app or in source code</span>
+    <span><span class="pill v-partial">Partially verified</span> some evidence, not fully confirmed</span>
+    <span><span class="pill v-mock">Mock / sample</span> illustrative demo data, not a live service</span>
+    <span><span class="pill v-unknown">Unable to verify</span> evidence insufficient</span>
+    <span><span class="pill v-na">Not applicable</span> outside the mobile scope</span>
+  </div>
+
+  <div class="warn"><b>Important context</b>
+    The mobile experience in this repository runs entirely in the browser with seeded sample records (applicants, schemes, beneficiaries, requests, notifications). Numbers such as “63,830 applications” are <strong>demo values</strong>. They demonstrate the interface; they are not production data, and no live government service is called.
+  </div>
+
+  <h2>Contents</h2>
+  <div class="toc">
+    <div class="l1"><a href="#ch1">1. Executive summary</a></div>
+    <div class="l1"><a href="#ch2">2. Scope, method and evidence</a></div>
+    <div class="l1"><a href="#ch3">3. Product overview</a></div>
+    <div class="l1"><a href="#ch4">4. Complete application sitemap</a></div>
+    <div class="l1"><a href="#ch5">5. Information architecture</a></div>
+    <div class="l1"><a href="#ch6">6. Roles, designations and permissions</a></div>
+    <div class="l1"><a href="#ch7">7. Organisation and location hierarchy</a></div>
+    <div class="l1"><a href="#ch8">8. Navigation model</a></div>
+    <div class="l1"><a href="#ch9">9. Screen-by-screen reference</a></div>
+    <div class="l2"><a href="#scr-guest">9.1 Guest experience</a></div>
+    <div class="l2"><a href="#scr-auth">9.2 Login and OTP</a></div>
+    <div class="l2"><a href="#scr-dash">9.3 Dashboard</a></div>
+    <div class="l2"><a href="#scr-apps">9.4 Applications</a></div>
+    <div class="l2"><a href="#scr-applicants">9.5 Applicants</a></div>
+    <div class="l2"><a href="#scr-users">9.6 Users</a></div>
+    <div class="l2"><a href="#scr-schemes">9.7 Schemes</a></div>
+    <div class="l2"><a href="#scr-ben">9.8 Beneficiaries</a></div>
+    <div class="l2"><a href="#scr-req">9.9 Requests</a></div>
+    <div class="l2"><a href="#scr-settings">9.10 Settings and profile</a></div>
+    <div class="l2"><a href="#scr-notif">9.11 Notifications</a></div>
+    <div class="l1"><a href="#ch10">10. User journeys and flowcharts</a></div>
+    <div class="l1"><a href="#ch11">11. Forms and input fields</a></div>
+    <div class="l1"><a href="#ch12">12. Business rules</a></div>
+    <div class="l1"><a href="#ch13">13. Search, filter, sort and grouping</a></div>
+    <div class="l1"><a href="#ch14">14. Dashboard and metrics</a></div>
+    <div class="l1"><a href="#ch15">15. Technical architecture</a></div>
+    <div class="l1"><a href="#ch16">16. Data model</a></div>
+    <div class="l1"><a href="#ch17">17. Design system</a></div>
+    <div class="l1"><a href="#ch18">18. QA scenarios</a></div>
+    <div class="l1"><a href="#ch19">19. Documentation gaps</a></div>
+    <div class="l1"><a href="#ch20">20. Glossary and coverage checklist</a></div>
+  </div>
+  <p class="sig">All entries in the contents list are clickable in the PDF. Use your PDF reader’s bookmarks panel for the same structure.</p>
+</section>
+
+<!-- ============ CH1 ============ -->
+<section class="chapter" id="ch1">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 1</div>
+    <h1>Executive summary</h1>
+  </div>
+  <p class="chapter-lead">What the app is, who it serves, and what it lets people do — in one page.</p>
+
+  <div class="kpi-grid">
+    <div class="kpi"><div class="k">Primary users</div><div class="v">Party workers</div><div class="d">Paid workers and coordinators</div></div>
+    <div class="kpi"><div class="k">Public entry</div><div class="v">Guests</div><div class="d">Browse schemes, check eligibility</div></div>
+    <div class="kpi"><div class="k">Core job</div><div class="v">Assist applications</div><div class="d">Create, verify, track</div></div>
+  </div>
+
+  <p>Vikasita Keralam is a welfare-scheme assistance application. It helps a party worker sit with a citizen, identify which government welfare schemes that citizen may qualify for, capture the citizen’s details, verify documents, and submit applications — while giving supervisors simple counts of what is happening in their area.</p>
+
+  <p>The mobile experience has two halves:</p>
+  <ul>
+    <li><strong>Guest mode</strong> — anyone can open the app, browse popular central schemes, read a scheme’s benefits and documents, and answer a short eligibility questionnaire. No login required.</li>
+    <li><strong>Worker mode</strong> — after a mobile-number + OTP login, the worker sees a dashboard of counts for the selected period, a list of applicants, a list of applications grouped by scheme, beneficiaries, internal help requests, a users directory, and settings.</li>
+  </ul>
+
+  <h3>What a new team member must know on day one</h3>
+  <table class="compact">
+    <thead><tr><th style="width:22%">Question</th><th>Answer</th></tr></thead>
+    <tbody>
+      <tr><td>Where do I start?</td><td>Bottom navigation has five entries: Home, Applications, Create (centre), Schemes, Requests. A side drawer exposes the full module list.</td></tr>
+      <tr><td>What is the central action?</td><td>“Create” — build an applicant profile, then choose eligible schemes and collect documents.</td></tr>
+      <tr><td>What is the unit of work?</td><td>An <em>application</em>: one applicant × one scheme, with a status (Applied → In Review → Beneficiary / Rejected).</td></tr>
+      <tr><td>What is a “Request”?</td><td>An internal help-desk ticket raised by a citizen or worker, which a worker can assign and convert into applications.</td></tr>
+      <tr><td>What language does it run in?</td><td>English and Malayalam, switchable at any time.</td></tr>
+      <tr><td>Is data real?</td><td><span class="pill v-mock">Mock</span> All records in this build are seeded demo data.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="note"><b>One-sentence summary</b>
+    A bilingual mobile workspace where party workers convert citizen details into verified welfare-scheme applications, and where supervisors can see, at a glance, how many applications are received, in review, approved or rejected.
+  </div>
+</section>
+
+<!-- ============ CH2 ============ -->
+<section class="chapter" id="ch2">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 2</div>
+    <h1>Scope, method and evidence</h1>
+  </div>
+  <p class="chapter-lead">How this document was produced, and what it deliberately does not claim.</p>
+
+  <h2>2.1 Scope</h2>
+  <table class="compact">
+    <thead><tr><th style="width:30%">Included</th><th>Excluded</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>
+          <ul style="margin:0;padding-left:1.1em">
+            <li>All screens reachable in the mobile experience</li>
+            <li>Guest and signed-in journeys</li>
+            <li>Forms, fields and validations</li>
+            <li>Roles, designations and access indicators</li>
+            <li>Organisation and location model</li>
+            <li>Client-side data structures and storage</li>
+          </ul>
+        </td>
+        <td>
+          <ul style="margin:0;padding-left:1.1em">
+            <li>Desktop admin console screens</li>
+            <li>Server, database and deployment internals</li>
+            <li>Real government API integrations (none are called)</li>
+            <li>Any code change, fix or redesign</li>
+          </ul>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>2.2 Method</h2>
+  <ol>
+    <li>Read the mobile route and its component tree to understand what the app is built from.</li>
+    <li>Ran the app locally and walked every reachable screen, recording text and screenshots.</li>
+    <li>Cross-checked each screen’s behaviour against the source to recover rules that are not visible.</li>
+    <li>Classified every statement with a verification label.</li>
+  </ol>
+
+  <h2>2.3 Evidence classification used in this document</h2>
+  <table class="compact">
+    <thead><tr><th style="width:20%">Label</th><th style="width:38%">Meaning</th><th>Example in this document</th></tr></thead>
+    <tbody>
+      <tr><td><span class="pill v-verified">Verified</span></td><td>Directly observed in the running app, or unambiguously present in source.</td><td>The bottom bar has five entries including a centre Create button.</td></tr>
+      <tr><td><span class="pill v-partial">Partially verified</span></td><td>Behaviour seen, but the full rule or its limits were not exercised.</td><td>Role-based restriction of specific actions.</td></tr>
+      <tr><td><span class="pill v-mock">Mock / sample</span></td><td>Values or records produced by demo data or local state.</td><td>“2,117 applicants”, sample beneficiary names.</td></tr>
+      <tr><td><span class="pill v-unknown">Unable to verify</span></td><td>Not reachable, not exercised, or no evidence.</td><td>Server-side approval workflow.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>2.4 Known limits of this review</h2>
+  <div class="gapbox"><b>Gaps that affect confidence</b>
+    <ul style="margin:0;padding-left:1.1em">
+      <li>There is no separately packaged native app in this repository; the mobile experience is a browser-rendered preview shell. Native-only behaviour (camera, push, offline) is therefore <span class="pill v-unknown">Unable to verify</span>.</li>
+      <li>All content is seeded in the client. No server response was observed, so server-side validation and persistence rules are <span class="pill v-unknown">Unable to verify</span>.</li>
+      <li>Some deeper flows (document upload completion, final submission, approval actions) were reached but not driven to completion.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============ CH3 ============ -->
+<section class="chapter" id="ch3">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 3</div>
+    <h1>Product overview</h1>
+  </div>
+  <p class="chapter-lead">The purpose, the promise, and the shape of the product.</p>
+
+  <h2>3.1 Why the product exists</h2>
+  <p>Government welfare schemes are numerous, fragmented across ministries, and written in administrative language. Citizens often do not know what they qualify for, and field workers need a fast, consistent way to record a citizen’s information and submit the right applications.</p>
+  <p>Vikasita Keralam closes that gap with three ideas:</p>
+  <ul>
+    <li><strong>Discover</strong> — show schemes in plain language with benefit, eligibility and document checklists.</li>
+    <li><strong>Qualify</strong> — turn eligibility criteria into a short questionnaire, and match the citizen to schemes.</li>
+    <li><strong>Complete</strong> — capture applicant details once, then collect scheme-specific data and documents.</li>
+  </ul>
+
+  <h2>3.2 The two operating modes</h2>
+  <table class="compact">
+    <thead><tr><th style="width:16%">Mode</th><th style="width:26%">Who</th><th>What they can do</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><strong>Guest</strong></td>
+        <td>A citizen or visitor, not signed in</td>
+        <td>View the branded landing page, browse popular and featured schemes, read scheme details, run the 12-step eligibility check, and sign in.</td>
+      </tr>
+      <tr>
+        <td><strong>Worker</strong></td>
+        <td>A signed-in party worker (for example State Admin, District Secretary, Mandalam President)</td>
+        <td>Dashboard counts, applicant directory, application list by scheme, beneficiary list, requests queue, user directory, notifications, settings, and the create-and-collect workflow.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>3.3 The five value pillars</h2>
+  <div class="three-col">
+    <div class="kpi"><div class="k">01 · Reach</div><div class="v" style="font-size:11pt">Scheme discovery</div><div class="d">8 central schemes with benefit, ministry, documents and official links.</div></div>
+    <div class="kpi"><div class="k">02 · Guidance</div><div class="v" style="font-size:11pt">Eligibility</div><div class="d">12 plain questions producing a matched scheme list.</div></div>
+    <div class="kpi"><div class="k">03 · Capture</div><div class="v" style="font-size:11pt">Applicant profile</div><div class="d">Identity, personal and address details in two steps.</div></div>
+    <div class="kpi"><div class="k">04 · Completion</div><div class="v" style="font-size:11pt">Collection</div><div class="d">Scheme-specific fields and document checklist.</div></div>
+    <div class="kpi"><div class="k">05 · Oversight</div><div class="v" style="font-size:11pt">Visibility</div><div class="d">Counts, filters and drill-down by scheme and location.</div></div>
+  </div>
+
+  <h2>3.4 Language and tone</h2>
+  <p>The interface is fully bilingual. The language pill in the top bar toggles between English (<code>EN</code>) and Malayalam (<code>മല</code>). Scheme names, status labels, navigation and empty states all translate; dates are shown in the selected language’s month name.</p>
+  <div class="note"><b>Design intent</b>
+    The visual language is warm and civic — saffron accent on white cards, rounded surfaces, portrait silhouettes for people, and official scheme logos on cards. It reads as a government service, not a corporate app.
+  </div>
+</section>
+
+<!-- ============ CH4 ============ -->
+<section class="chapter" id="ch4">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 4</div>
+    <h1>Complete application sitemap</h1>
+  </div>
+  <p class="chapter-lead">Every module, screen and sub-view in the mobile app, in one map.</p>
+
+  <h2>4.1 Master sitemap</h2>
+  <p>The map below is the complete verified structure. Rounded shapes are entry/exit points, rectangles are screens, and diamonds are decision points.</p>
+
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart TD
+  A(["App open: /mobile"]) --> B{"Signed in?"}
+  B -->|"No"| G["Guest landing"]
+  B -->|"Yes"| H["Home dashboard"]
+
+  G --> G1["Popular schemes rail"]
+  G --> G2["Featured schemes list"]
+  G --> G3["Quick eligibility"]
+  G --> G4["Events and announcements"]
+  G --> G5["Login"]
+  G1 --> SD["Scheme details"]
+  G2 --> SD
+  G3 --> EL["Eligibility questionnaire, 12 steps"]
+  EL --> ER["Matched schemes result"]
+  G5 --> OTP["OTP verification"]
+  OTP --> H
+
+  H --> M1["Applications"]
+  H --> M2["Applicants"]
+  H --> M3["Users"]
+  H --> M4["Schemes"]
+  H --> M5["Beneficiaries"]
+  H --> M6["Requests"]
+  H --> M7["Settings"]
+  H --> M8["Notifications"]
+  H --> CR["Create applicant"]
+
+  M1 --> AL["Scheme application list"]
+  AL --> AD["Application detail"]
+  M2 --> PD["Applicant profile"]
+  M3 --> UD["User profile"]
+  M4 --> SD
+  SD --> AP["Apply for scheme"]
+  AP --> CR
+  M6 --> RD["Request details"]
+  RD --> CV["Convert to applications"]
+  CV --> CR
+  CR --> ES["Eligible schemes"]
+  ES --> COL["Document verification and collection"]
+  COL --> DONE(["Application recorded"])
+      </pre>
+    </div>
+    <figcaption><b>FIG-001 · Master sitemap.</b> The dashed-free tree shows the shortest path from launch to a recorded application. Source: live navigation of the running app.</figcaption>
+  </figure>
+
+  <h2>4.2 Guest module map</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart LR
+  GH["Guest landing"] --> PS["Popular schemes rail"]
+  GH --> FE["Featured schemes"]
+  GH --> QA["Quick and easy eligibility card"]
+  GH --> EV["Events and announcements"]
+  GH --> LI["Log in"]
+  PS --> SL["Schemes list, 8 schemes"]
+  FE --> SL
+  SL --> SD["Scheme details"]
+  SD --> QA
+  QA --> Q["Question 1 of 12 onwards"]
+  Q --> RES["Eligible scheme result"]
+      </pre>
+    </div>
+    <figcaption><b>FIG-002 · Guest journey map.</b> Every guest path ends in either scheme detail or the eligibility result; nothing is saved without sign-in.</figcaption>
+  </figure>
+
+  <h2>4.3 Signed-in module map</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart TD
+  HOME["Home dashboard"] --> APP["Applications"]
+  HOME --> APL["Applicants"]
+  HOME --> USR["Users"]
+  HOME --> SCH["Schemes"]
+  HOME --> BEN["Beneficiaries"]
+  HOME --> REQ["Requests"]
+  HOME --> SET["Settings"]
+  HOME --> NOT["Notifications"]
+  HOME --> FIL["Filter and sort sheet"]
+  HOME --> DRAW["Navigation drawer"]
+  DRAW --> HOME
+  DRAW --> APL
+  DRAW --> USR
+  DRAW --> SCH
+  DRAW --> APP
+  DRAW --> BEN
+  DRAW --> REQ
+  DRAW --> SET
+      </pre>
+    </div>
+    <figcaption><b>FIG-003 · Module map.</b> The drawer lists eight destinations; the bottom bar exposes five of them for thumb reach.</figcaption>
+  </figure>
+
+  <h2>4.4 Create-and-collect map</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart TD
+  S1["Step 1 · Mobile and name"] --> OTP["OTP verification"]
+  OTP --> S1B["Personal details"]
+  S1B --> S2["Step 2 · Address and location"]
+  S2 --> SAVE["Save profile"]
+  SAVE --> ES["Eligible schemes for applicant"]
+  ES --> SEL{"Scheme selected?"}
+  SEL -->|"No"| ES
+  SEL -->|"Yes"| VD["Verify document · scheme fields"]
+  VD --> UP["Upload required documents"]
+  UP --> FIN["Final details and follow-up"]
+  FIN --> REC(["Application recorded"])
+      </pre>
+    </div>
+    <figcaption><b>FIG-004 · Create-and-collect flow.</b> The applicant is created once, then multiple schemes can be collected against the same profile.</figcaption>
+  </figure>
+
+  <div class="note"><b>Reading tip</b>
+    Sections 9.1 to 9.11 document each screen individually, including what each button does, so the sitemap is a map rather than the whole story.
+  </div>
+</section>
+
+<!-- ============ CH5 ============ -->
+<section class="chapter" id="ch5">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 5</div>
+    <h1>Information architecture</h1>
+  </div>
+  <p class="chapter-lead">How information is grouped, and why the app is shaped this way.</p>
+
+  <h2>5.1 Three layers of information</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart TB
+  subgraph L1["Layer 1 · Task entry"]
+    direction LR
+    T1["Home"] --- T2["Applications"] --- T3["Create"] --- T4["Schemes"] --- T5["Requests"]
+  end
+  subgraph L2["Layer 2 · Collections"]
+    direction LR
+    C1["Applicants"] --- C2["Beneficiaries"] --- C3["Users"] --- C4["Notifications"]
+  end
+  subgraph L3["Layer 3 · Records"]
+    direction LR
+    R1["Applicant profile"] --- R2["Application detail"] --- R3["Scheme detail"] --- R4["Request detail"] --- R5["User profile"]
+  end
+  L1 --> L2 --> L3
+      </pre>
+    </div>
+    <figcaption><b>FIG-005 · Information architecture.</b> Layer 1 is reachable in one tap; layer 2 lives in the drawer; layer 3 is always a drill-down from a list.</figcaption>
+  </figure>
+
+  <h2>5.2 Grouping logic</h2>
+  <table class="compact">
+    <thead><tr><th style="width:20%">Group</th><th style="width:34%">What it contains</th><th>Grouping principle</th></tr></thead>
+    <tbody>
+      <tr><td>Applications</td><td>Every application, grouped by scheme with five counters</td><td>The scheme is the unit supervisors think in — “how is PM-KISAN doing in my district?”</td></tr>
+      <tr><td>Applicants</td><td>People, alphabetical by name</td><td>The person is the unit a worker thinks in when a citizen walks in.</td></tr>
+      <tr><td>Beneficiaries</td><td>People who have received a benefit</td><td>A success view, filterable by scheme.</td></tr>
+      <tr><td>Requests</td><td>Internal help tickets</td><td>A queue, ordered by recency, with ownership (“Assigned to”).</td></tr>
+      <tr><td>Users</td><td>Party workers</td><td>Organisational directory, showing designation and location.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>5.3 Naming conventions</h2>
+  <p>The app uses three words precisely, and they should not be used interchangeably:</p>
+  <ul>
+    <li><strong>Applicant</strong> — a citizen whose profile has been created. Has no scheme attached yet.</li>
+    <li><strong>Application</strong> — a link between one applicant and one scheme, with a status.</li>
+    <li><strong>Beneficiary</strong> — an applicant whose application has reached the approved/benefited state.</li>
+  </ul>
+  <div class="warn"><b>Consistency note</b>
+    In the interface, “Applicants” and “Beneficiaries” are separate modules while “Applications” is a third. A new team member should read them in that order: person → application → outcome.
+  </div>
+</section>
+
+<!-- ============ CH6 ============ -->
+<section class="chapter" id="ch6">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 6</div>
+    <h1>Roles, designations and permissions</h1>
+  </div>
+  <p class="chapter-lead">Who is who, and what the interface allows each of them to do.</p>
+
+  <h2>6.1 Role versus designation</h2>
+  <p>The app separates two ideas that are easy to confuse:</p>
+  <table class="compact">
+    <thead><tr><th style="width:18%">Concept</th><th style="width:34%">Meaning</th><th>Examples observed</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Role</strong></td><td>The permission template. It decides which actions are allowed.</td><td>State Admin, Party Worker</td></tr>
+      <tr><td><strong>Designation</strong></td><td>The organisational title a person holds. It decides where they sit in the hierarchy.</td><td>State President, State Convenor, District Secretary, District Convenor, District Coordinator, Mandalam President, Mandalam Secretary, Ward Convenor, Regional Convenor, Regional In-charge</td></tr>
+      <tr><td><strong>Role level</strong></td><td>The geographic scope attached to the role.</td><td>State, District, Mandalam, Ward</td></tr>
+    </tbody>
+  </table>
+  <p class="sig">Designations listed above were observed on user cards and in the drawer profile block. <span class="pill v-verified">Verified</span></p>
+
+  <h2>6.2 Role hierarchy</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart TD
+  SA["State Admin · full state scope"] --> DS["District Secretary · district scope"]
+  SA --> DC["District Convenor · district scope"]
+  SA --> DCO["District Coordinator · district scope"]
+  DS --> MP["Mandalam President · mandalam scope"]
+  DC --> MP
+  MP --> MS["Mandalam Secretary · mandalam scope"]
+  MS --> WC["Ward Convenor · ward scope"]
+  SA --> PW["Party Worker · assigned applicants"]
+  PW --> WC
+      </pre>
+    </div>
+    <figcaption><b>FIG-006 · Role hierarchy as implied by designations and scope.</b> Solid arrows show a broader scope supervising a narrower one. <span class="pill v-partial">Partially verified</span> — the visual hierarchy is inferred from labels, not from an explicit permission table in the mobile code.</figcaption>
+  </figure>
+
+  <h2>6.3 Module access matrix</h2>
+  <p>Legend: <strong>A</strong> allowed and observed, <strong>C</strong> conditional, <strong>—</strong> not present in the mobile app, <span class="pill v-unknown">?</span> unable to verify.</p>
+  <table class="compact">
+    <thead>
+      <tr><th>Module</th><th class="center">Guest</th><th class="center">Party Worker</th><th class="center">Mandalam / Ward</th><th class="center">District</th><th class="center">State Admin</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Landing and schemes browsing</td><td class="center">A</td><td class="center">A</td><td class="center">A</td><td class="center">A</td><td class="center">A</td></tr>
+      <tr><td>Eligibility questionnaire</td><td class="center">A</td><td class="center">A</td><td class="center">A</td><td class="center">A</td><td class="center">A</td></tr>
+      <tr><td>Dashboard counts</td><td class="center">—</td><td class="center">C</td><td class="center">C</td><td class="center">C</td><td class="center">A</td></tr>
+      <tr><td>Applicants list</td><td class="center">—</td><td class="center">C</td><td class="center">C</td><td class="center">C</td><td class="center">A</td></tr>
+      <tr><td>Create applicant</td><td class="center">—</td><td class="center">A</td><td class="center">A</td><td class="center">A</td><td class="center">A</td></tr>
+      <tr><td>Applications and detail</td><td class="center">—</td><td class="center">C</td><td class="center">C</td><td class="center">C</td><td class="center">A</td></tr>
+      <tr><td>Beneficiaries</td><td class="center">—</td><td class="center">C</td><td class="center">C</td><td class="center">C</td><td class="center">A</td></tr>
+      <tr><td>Requests and assignment</td><td class="center">—</td><td class="center">C</td><td class="center">C</td><td class="center">C</td><td class="center">A</td></tr>
+      <tr><td>Users directory</td><td class="center">—</td><td class="center">C</td><td class="center">C</td><td class="center">A</td><td class="center">A</td></tr>
+      <tr><td>Settings</td><td class="center">—</td><td class="center">A</td><td class="center">A</td><td class="center">A</td><td class="center">A</td></tr>
+    </tbody>
+  </table>
+  <div class="gapbox"><b>Verification limit</b>
+    The mobile build exposes one signed-in persona (State Admin) with a “Switch View” control. Per-role restriction of individual actions was therefore not exercised. The matrix above reflects what each module shows and what the code implies; it is <span class="pill v-partial">partially verified</span>, not a certified permission specification.
+  </div>
+
+  <h2>6.4 Record-level data access</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart LR
+  U["Signed-in worker"] --> S{"Scope of role"}
+  S -->|"State"| ALL["All districts"]
+  S -->|"District"| D["Own district records"]
+  S -->|"Mandalam"| M["Own mandalam records"]
+  S -->|"Ward"| W["Own ward records"]
+  S -->|"Party worker"| MY["Assigned applicants only"]
+  ALL --> L["Lists, counts, drill-down"]
+  D --> L
+  M --> L
+  W --> L
+  MY --> L
+      </pre>
+    </div>
+    <figcaption><b>FIG-007 · Record-level scope.</b> The dashboard labels the scope as “My View”, which changes with the signed-in role.</figcaption>
+  </figure>
+
+  <h2>6.5 What each role can do — plain language</h2>
+  <ul>
+    <li><strong>Everyone, including guests</strong> can look at schemes and check eligibility. This never requires an account.</li>
+    <li><strong>Party workers</strong> create applicant profiles and collect documents for the citizens they assist.</li>
+    <li><strong>Mandalam and ward level workers</strong> see the people and applications in their patch.</li>
+    <li><strong>District and state level users</strong> see aggregated counts across the areas below them and can drill into a scheme to see its application list.</li>
+    <li><strong>State Admin</strong> additionally manages the user directory and can switch the viewing scope.</li>
+  </ul>
+</section>
+
+<!-- ============ CH7 ============ -->
+<section class="chapter" id="ch7">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 7</div>
+    <h1>Organisation and location hierarchy</h1>
+  </div>
+  <p class="chapter-lead">Two different ladders — one organisational, one geographical — and how they connect.</p>
+
+  <h2>7.1 The organisational ladder</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart TD
+  S["State"] --> R["Region"]
+  R --> OD["Organisational District"]
+  OD --> M["Mandalam"]
+  M --> A["Area"]
+  A --> LB["Local body"]
+  LB --> W["Ward"]
+      </pre>
+    </div>
+    <figcaption><b>FIG-008 · Organisational hierarchy.</b> Exactly the order shown on a user profile: Organisation level, Designation, Role, Role level, Region, Organisational district, Mandalam, Area, Local body. <span class="pill v-verified">Verified</span></figcaption>
+  </figure>
+
+  <h2>7.2 The administrative geography</h2>
+  <p>Address capture uses the official administrative ladder, which is <strong>not</strong> the same as the organisational one:</p>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart LR
+  PIN["PIN code"] --> D["District"]
+  D --> AC["Assembly constituency"]
+  AC --> LBT["Local body type"]
+  LBT --> LBN["Local body"]
+  LBN --> WRD["Ward"]
+  WRD --> H["House / street"]
+      </pre>
+    </div>
+    <figcaption><b>FIG-009 · Address ladder.</b> Observed on Step 2 of the create-applicant flow. <span class="pill v-verified">Verified</span> (District, Assembly constituency, Local body type, Local body and Ward were pre-populated by the demo prefill).</figcaption>
+  </figure>
+
+  <h2>7.3 Why two ladders exist</h2>
+  <table class="compact">
+    <thead><tr><th style="width:22%">Ladder</th><th style="width:32%">Used for</th><th>Why it is separate</th></tr></thead>
+    <tbody>
+      <tr><td>Organisational</td><td>Deciding who a worker is and which records they may see</td><td>It is a party structure (Mandalam, Area). It does not map one-to-one onto government districts and panchayats.</td></tr>
+      <tr><td>Administrative</td><td>Recording where a citizen lives, and routing scheme applications</td><td>Government schemes are administered by district, local body and ward, so applications must carry that geography.</td></tr>
+    </tbody>
+  </table>
+  <div class="warn"><b>Do not assume a single linear hierarchy</b>
+    A Mandalam may span more than one local body, and an Assembly constituency cuts across local bodies. Treat the two ladders as parallel, connected only through a user’s assigned area and an applicant’s address.
+  </div>
+
+  <h2>7.4 Location selection dependency</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart TD
+  A["Enter PIN code"] --> B{"PIN resolved?"}
+  B -->|"Yes"| C["District, constituency, local body prefilled"]
+  B -->|"No"| D["Select district manually"]
+  D --> E["Select assembly constituency"]
+  C --> E
+  E --> F["Select local body type"]
+  F --> G["Select local body"]
+  G --> H["Select ward"]
+  H --> I["House, name and street"]
+      </pre>
+    </div>
+    <figcaption><b>FIG-010 · Location selection dependency.</b> Changing a parent value clears dependent selections. <span class="pill v-partial">Partially verified</span> — the clearing rule is standard pattern in the code path but was not exhaustively tested.</figcaption>
+  </figure>
+</section>
+
+<!-- ============ CH8 ============ -->
+<section class="chapter" id="ch8">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 8</div>
+    <h1>Navigation model</h1>
+  </div>
+  <p class="chapter-lead">Three navigational surfaces, and when each appears.</p>
+
+  <h2>8.1 The surfaces</h2>
+  <table class="compact">
+    <thead><tr><th style="width:20%">Surface</th><th style="width:34%">Appears when</th><th>Contains</th></tr></thead>
+    <tbody>
+      <tr><td>Bottom bar</td><td>On root tabs</td><td>Home · Applications · Create · Schemes · Requests</td></tr>
+      <tr><td>Header</td><td>Always on root tabs</td><td>Menu, logo, language, notifications, profile avatar</td></tr>
+      <tr><td>Drawer</td><td>Tap the menu icon</td><td>Dashboard, Applicants, Users, Schemes, Applications, Beneficiaries, Requests, Settings, profile block</td></tr>
+      <tr><td>Header back arrow</td><td>Inside any module or record</td><td>Returns to the previous list; the drawer is not available here</td></tr>
+    </tbody>
+  </table>
+
+  <h2>8.2 Navigation states</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+stateDiagram-v2
+  [*] --> GuestLanding
+  GuestLanding --> Login: "Log in"
+  Login --> OTP: "Get OTP"
+  OTP --> Dashboard: "Verify"
+  Dashboard --> ModuleList: "Menu"
+  ModuleList --> Dashboard: "Choose Dashboard"
+  ModuleList --> Module: "Choose module"
+  Module --> Record: "Tap a row"
+  Record --> Module: "Back"
+  Module --> Dashboard: "Back"
+  Dashboard --> GuestLanding: "Log out"
+      </pre>
+    </div>
+    <figcaption><b>FIG-011 · Navigation states.</b> The bottom bar disappears inside modules and records, replacing the header with a back arrow. <span class="pill v-verified">Verified</span></figcaption>
+  </figure>
+
+  <div class="note"><b>Practical consequence</b>
+    Because the drawer is only reachable from the dashboard, a worker deep inside a module must press back until the dashboard returns before switching modules. This is a real usability constraint, not a bug in the documentation.
+  </div>
+</section>
+
+<!-- ============ CH9 ============ -->
+<section class="chapter" id="ch9">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 9</div>
+    <h1>Screen-by-screen reference</h1>
+  </div>
+  <p class="chapter-lead">Every screen, with its screenshot, purpose, contents and rules.</p>
+
+  <p>Each entry follows the same pattern: what the screen is for, who can reach it, how to get there, a numbered annotated screenshot where useful, a reference table, the rules, and the states you should expect.</p>
+
+  <!-- 9.1 GUEST -->
+  <h2 id="scr-guest">9.1 Guest experience</h2>
+
+  <h3>SCR-01 · Guest landing page</h3>
+  <p><strong>Purpose.</strong> Introduce the campaign, show popular schemes, and offer two routes forward: explore eligibility or log in. <span class="pill v-verified">Verified</span></p>
+  <p><strong>Who can access.</strong> Anyone, signed in or not. <strong>How to reach.</strong> Open the app without a session, or log out from the profile menu.</p>
+
+  <div class="shots">
+    <div>
+      <div class="shot-wrap m">
+        <img src="shots/guest-02-home-sections.png" alt="Guest landing page" />
+        <span class="marker" style="left:6%;top:3.2%">1</span>
+        <span class="marker" style="left:72%;top:3.2%">2</span>
+        <span class="marker" style="left:87.5%;top:3.2%">3</span>
+        <span class="marker" style="left:86%;top:30.7%">4</span>
+        <span class="marker" style="left:15.7%;top:53.5%">5</span>
+        <span class="marker" style="left:80%;top:58.5%">6</span>
+        <span class="marker" style="left:11.3%;top:67.9%">7</span>
+      </div>
+      <div class="shot-cap">Annotated · guest landing</div>
+    </div>
+    <div>
+      <div class="shot-wrap s">
+        <img src="shots/guest-03-schemes-list.png" alt="Guest schemes list" />
+      </div>
+      <div class="shot-cap">Schemes List (8)</div>
+    </div>
+  </div>
+
+  <table class="compact">
+    <thead><tr><th style="width:6%">No.</th><th style="width:22%">UI element</th><th style="width:28%">Purpose</th><th style="width:24%">User interaction</th><th>Expected result</th></tr></thead>
+    <tbody>
+      <tr><td class="num">1</td><td>Menu icon</td><td>Opens the navigation drawer</td><td>Tap</td><td>Drawer slides in with module list</td></tr>
+      <tr><td class="num">2</td><td>Language pill (EN)</td><td>Switches interface language</td><td>Tap</td><td>All labels switch to Malayalam and the pill shows “മല”</td></tr>
+      <tr><td class="num">3</td><td>Log in button</td><td>Starts mobile authentication</td><td>Tap</td><td>Login screen with mobile-number input</td></tr>
+      <tr><td class="num">4</td><td>View All (Popular Schemes)</td><td>Opens the full scheme directory</td><td>Tap</td><td>“Schemes List (8)”</td></tr>
+      <tr><td class="num">5</td><td>Check Now</td><td>Starts the eligibility questionnaire</td><td>Tap</td><td>“Check Eligibility (1/12) — What is your gender?”</td></tr>
+      <tr><td class="num">6</td><td>View All (Events)</td><td>Opens the events list</td><td>Tap</td><td>Event list with 3 items</td></tr>
+      <tr><td class="num">7</td><td>JOIN YATRA</td><td>Event registration call to action</td><td>Tap</td><td>Registration prompt for the event</td></tr>
+    </tbody>
+  </table>
+
+  <h3>SCR-02 · Schemes list (guest)</h3>
+  <p>A flat list of 8 central schemes. Each row shows the official scheme logo, full name and the administering ministry. There is a search icon and a filter icon in the header.</p>
+  <table class="compact">
+    <thead><tr><th style="width:34%">Scheme shown</th><th>Ministry shown</th></tr></thead>
+    <tbody>
+      <tr><td>PM Kisan Samman Nidhi</td><td>Ministry of Agriculture &amp; Farmers Welfare</td></tr>
+      <tr><td>Ayushman Bharat – PM-JAY</td><td>National Health Authority, Govt of India</td></tr>
+      <tr><td>PM Ujjwala Yojana</td><td>Ministry of Petroleum &amp; Natural Gas</td></tr>
+      <tr><td>PM Awas Yojana (PMAY)</td><td>Ministry of Housing &amp; Urban Affairs</td></tr>
+      <tr><td>Atal Pension Yojana (APY)</td><td>Pension Fund Regulatory &amp; Development Authority</td></tr>
+      <tr><td>PM Jan Dhan Yojana (PMJDY)</td><td>Ministry of Finance, Govt of India</td></tr>
+      <tr><td>PM Surya Ghar: Muft Bijli Yojana</td><td>Ministry of New &amp; Renewable Energy</td></tr>
+      <tr><td>PM Vishwakarma Scheme</td><td>Ministry of Micro, Small &amp; Medium Enterprises</td></tr>
+    </tbody>
+  </table>
+  <p class="sig">Count label “Schemes List (8)” confirms the 8-item set. <span class="pill v-verified">Verified</span></p>
+
+  <!-- 9.2 AUTH -->
+  <h2 id="scr-auth">9.2 Login and OTP</h2>
+
+  <div class="shots">
+    <div>
+      <div class="shot-wrap s"><img src="shots/auth-01-login.png" alt="Login screen" /></div>
+      <div class="shot-cap">Login · mobile number</div>
+    </div>
+    <div>
+      <div class="shot-wrap s"><img src="shots/app-create-02-otp.png" alt="OTP screen" /></div>
+      <div class="shot-cap">OTP · 6-digit verification</div>
+    </div>
+  </div>
+
+  <h3>SCR-03 · Login</h3>
+  <p><strong>Purpose.</strong> Identify the worker by mobile number before issuing a one-time code.</p>
+  <table class="compact">
+    <thead><tr><th style="width:24%">Element</th><th>Behaviour</th></tr></thead>
+    <tbody>
+      <tr><td>Mobile number field</td><td>Telephone input, exactly 10 digits, placeholder “Enter 10-digit mobile number”.</td></tr>
+      <tr><td>Get OTP</td><td>Validates the number, then moves to the OTP step. A loading state is shown while the code is “sent”.</td></tr>
+      <tr><td>Continue as Guest</td><td>Returns to the guest landing without signing in.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>SCR-04 · OTP verification</h3>
+  <table class="compact">
+    <thead><tr><th style="width:24%">Element</th><th>Behaviour</th></tr></thead>
+    <tbody>
+      <tr><td>Code input</td><td>Six digits. Digits auto-advance; backspace moves backwards.</td></tr>
+      <tr><td>Masked number</td><td>Shows <code>+91 ••••••1234</code> style masking with an Edit action.</td></tr>
+      <tr><td>Resend timer</td><td>Counts down from 30 seconds; Resend is disabled until it reaches zero.</td></tr>
+      <tr><td>Verify</td><td>Requires 6 digits. Codes expire after 5 minutes; an expired code must be resent.</td></tr>
+      <tr><td>Errors</td><td>“Required” when fewer than six digits; “Expired” when the 5-minute window has passed.</td></tr>
+    </tbody>
+  </table>
+  <div class="warn"><b>Mock behaviour</b>
+    In this build the OTP is not checked against a real gateway: any six digits are accepted after the expiry check. Treat the flow as a verified <em>interface</em>, not a verified authentication service. <span class="pill v-mock">Mock</span>
+  </div>
+
+  <!-- 9.3 DASHBOARD -->
+  <h2 id="scr-dash">9.3 Dashboard (Home)</h2>
+  <p><strong>Purpose.</strong> Show the worker what is happening in their scope for a chosen period, and surface the records that need action.</p>
+
+  <div class="shots">
+    <div>
+      <div class="shot-wrap m">
+        <img src="shots/app-01-dashboard.png" alt="Dashboard" />
+        <span class="marker" style="left:6%;top:3.2%">1</span>
+        <span class="marker" style="left:72%;top:3.2%">2</span>
+        <span class="marker" style="left:84%;top:3.2%">3</span>
+        <span class="marker" style="left:93%;top:3.2%">4</span>
+        <span class="marker" style="left:8%;top:9.3%">5</span>
+        <span class="marker" style="left:47%;top:9.3%">6</span>
+        <span class="marker" style="left:92%;top:9.3%">7</span>
+        <span class="marker" style="left:50%;top:24.4%">8</span>
+        <span class="marker" style="left:80%;top:37%">9</span>
+        <span class="marker" style="left:20%;top:60%">10</span>
+      </div>
+      <div class="shot-cap">Annotated · dashboard</div>
+    </div>
+    <div>
+      <div class="shot-wrap s"><img src="shots/_drawer.png" alt="Navigation drawer" /></div>
+      <div class="shot-cap">Navigation drawer</div>
+    </div>
+  </div>
+
+  <table class="compact">
+    <thead><tr><th style="width:6%">No.</th><th style="width:22%">UI element</th><th style="width:30%">Purpose</th><th style="width:20%">Interaction</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td class="num">1</td><td>Menu</td><td>Full module list</td><td>Tap</td><td>Drawer opens</td></tr>
+      <tr><td class="num">2</td><td>Language</td><td>EN ⇄ മല</td><td>Tap</td><td>Whole UI translates</td></tr>
+      <tr><td class="num">3</td><td>Notifications badge</td><td>Unread count (4)</td><td>Tap</td><td>Notifications screen</td></tr>
+      <tr><td class="num">4</td><td>Profile avatar</td><td>Account menu</td><td>Tap</td><td>Switch view, language, dark mode, settings, log out</td></tr>
+      <tr><td class="num">5</td><td>My View</td><td>Current data scope</td><td>Tap</td><td>Scope/filter popup</td></tr>
+      <tr><td class="num">6</td><td>Period label</td><td>Selected month</td><td>Tap</td><td>Date picker</td></tr>
+      <tr><td class="num">7</td><td>Period controls</td><td>Previous, next, calendar, filters</td><td>Tap</td><td>Period changes or filter sheet</td></tr>
+      <tr><td class="num">8</td><td>KPI cards</td><td>Six headline counts</td><td>Tap</td><td>Drill-down list for that status</td></tr>
+      <tr><td class="num">9</td><td>Events &amp; Announcements</td><td>Campaign content</td><td>Tap View All</td><td>Events list</td></tr>
+      <tr><td class="num">10</td><td>Needs attention</td><td>Applicants missing documents or due follow-up</td><td>Tap a row</td><td>Applicant profile</td></tr>
+    </tbody>
+  </table>
+
+  <h3>What the six KPI cards mean</h3>
+  <table class="compact">
+    <thead><tr><th style="width:22%">Card</th><th>Meaning</th><th class="num">Demo value</th></tr></thead>
+    <tbody>
+      <tr><td>Application Received</td><td>Everything captured in the period, before processing</td><td class="num">63,830</td></tr>
+      <tr><td>Submitted</td><td>Applications that reached the submission step</td><td class="num">57,670</td></tr>
+      <tr><td>Beneficiaries</td><td>Applications marked as benefited/approved</td><td class="num">48,250</td></tr>
+      <tr><td>In Review</td><td>Currently being verified</td><td class="num">8,000</td></tr>
+      <tr><td>Pending</td><td>Waiting on the worker or citizen</td><td class="num">6,160</td></tr>
+      <tr><td>Rejected</td><td>Closed without benefit</td><td class="num">1,420</td></tr>
+    </tbody>
+  </table>
+  <p class="sig">Values are the seeded demo set and vary by period and scope. <span class="pill v-mock">Mock</span></p>
+
+  <h3>Drawer contents</h3>
+  <p>Dashboard · Applicants · Users · Schemes · Applications · Beneficiaries · Requests · Settings, followed by the signed-in person’s name and designation, and a “Powered by Wayvida” line.</p>
+</section>
+
+<section class="chapter">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 9 · continued</div>
+    <h1>Screen reference: work modules</h1>
+  </div>
+
+  <!-- 9.4 APPLICATIONS -->
+  <h2 id="scr-apps">9.4 Applications</h2>
+  <p><strong>Purpose.</strong> Answer “how are applications doing, by scheme?” The default view is a stack of scheme cards, each with five counters.</p>
+
+  <div class="shots">
+    <div>
+      <div class="shot-wrap m">
+        <img src="shots/app-mod-applications.png" alt="Applications grouped by scheme" />
+        <span class="marker" style="left:50%;top:9.3%">1</span>
+        <span class="marker" style="left:18%;top:19.5%">2</span>
+        <span class="marker" style="left:17%;top:27.3%">3</span>
+        <span class="marker" style="left:33%;top:27.3%">4</span>
+        <span class="marker" style="left:50%;top:27.3%">5</span>
+        <span class="marker" style="left:66%;top:27.3%">6</span>
+        <span class="marker" style="left:82%;top:27.3%">7</span>
+        <span class="marker" style="left:92%;top:19.5%">8</span>
+      </div>
+      <div class="shot-cap">Annotated · applications by scheme</div>
+    </div>
+    <div>
+      <div class="shot-wrap m"><img src="shots/app-scheme-applications-list.png" alt="Applications for one scheme" /></div>
+      <div class="shot-cap">Drill-down · applications for one scheme</div>
+    </div>
+  </div>
+
+  <table class="compact">
+    <thead><tr><th style="width:6%">No.</th><th style="width:24%">UI element</th><th style="width:34%">Meaning</th><th>Behaviour</th></tr></thead>
+    <tbody>
+      <tr><td class="num">1</td><td>Period bar</td><td>Month the counters belong to</td><td>Change month or open filter sheet</td></tr>
+      <tr><td class="num">2</td><td>Scheme header</td><td>Scheme name and category</td><td>Tap to open the scheme’s application list</td></tr>
+      <tr><td class="num">3</td><td>Applications</td><td>Total captured for that scheme</td><td>—</td></tr>
+      <tr><td class="num">4</td><td>Beneficiary</td><td>Approved / benefited count (green)</td><td>—</td></tr>
+      <tr><td class="num">5</td><td>Rejected</td><td>Closed without benefit (red)</td><td>—</td></tr>
+      <tr><td class="num">6</td><td>In Review</td><td>Under verification (blue)</td><td>—</td></tr>
+      <tr><td class="num">7</td><td>Pending</td><td>Waiting on action (orange)</td><td>—</td></tr>
+      <tr><td class="num">8</td><td>Chevron</td><td>Drill-down affordance</td><td>Opens the scheme’s application list</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Drill-down list</h3>
+  <p>Opening a scheme shows the same five counters at the top, followed by a person-by-person list. Each row has initials, name, “Area, District”, and a status chip such as <em>Documents Verified</em>, <em>Beneficiary</em>, <em>In Review</em>, <em>Rejected</em>. A filter bar above the list offers Status, Location, View and Sort.</p>
+
+  <h3>Status vocabulary</h3>
+  <table class="compact">
+    <thead><tr><th style="width:26%">Status</th><th style="width:14%">Colour</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td>Application Received</td><td>Orange</td><td>Captured but not yet processed</td></tr>
+      <tr><td>Documents Verified</td><td>Neutral</td><td>Documents checked; awaiting decision</td></tr>
+      <tr><td>In Review</td><td>Blue</td><td>Under active review</td></tr>
+      <tr><td>Beneficiary</td><td>Green</td><td>Approved and receiving benefit</td></tr>
+      <tr><td>Rejected</td><td>Red</td><td>Not approved</td></tr>
+      <tr><td>Pending</td><td>Orange</td><td>Waiting on the worker or citizen</td></tr>
+    </tbody>
+  </table>
+
+  <!-- 9.5 APPLICANTS -->
+  <h2 id="scr-applicants">9.5 Applicants</h2>
+  <p><strong>Purpose.</strong> A directory of every citizen whose profile has been created. The count in the title (“Applicants (2117)”) is the size of the list in scope.</p>
+
+  <div class="shots">
+    <div>
+      <div class="shot-wrap m">
+        <img src="shots/app-mod-applicants.png" alt="Applicants list" />
+        <span class="marker" style="left:6.5%;top:4%">1</span>
+        <span class="marker" style="left:92%;top:4%">2</span>
+        <span class="marker" style="left:8%;top:9.4%">3</span>
+        <span class="marker" style="left:92%;top:9.4%">4</span>
+        <span class="marker" style="left:7.5%;top:16.4%">5</span>
+        <span class="marker" style="left:16%;top:16.4%">6</span>
+        <span class="marker" style="left:30%;top:16.4%">7</span>
+        <span class="marker" style="left:62%;top:16.4%">8</span>
+        <span class="marker" style="left:91%;top:16.4%">9</span>
+      </div>
+      <div class="shot-cap">Annotated · applicants list</div>
+    </div>
+    <div>
+      <div class="shot-wrap m"><img src="shots/app-applicant-detail.png" alt="Applicant profile" /></div>
+      <div class="shot-cap">Applicant profile details</div>
+    </div>
+  </div>
+
+  <table class="compact">
+    <thead><tr><th style="width:6%">No.</th><th style="width:24%">UI element</th><th style="width:30%">Purpose</th><th>Interaction and result</th></tr></thead>
+    <tbody>
+      <tr><td class="num">1</td><td>Back</td><td>Return to dashboard</td><td>Tap → dashboard</td></tr>
+      <tr><td class="num">2</td><td>Search</td><td>Find a person by name</td><td>Type → list filters live</td></tr>
+      <tr><td class="num">3</td><td>My View / period</td><td>Scope and time window</td><td>Change scope or month</td></tr>
+      <tr><td class="num">4</td><td>Filter &amp; Sort</td><td>Status, view, location, scheme, sort</td><td>Opens bottom sheet</td></tr>
+      <tr><td class="num">5</td><td>Selection circle</td><td>Multi-select for bulk action</td><td>Tap → selection mode with bulk action</td></tr>
+      <tr><td class="num">6</td><td>Avatar initials</td><td>Visual identification</td><td>Decorative</td></tr>
+      <tr><td class="num">7</td><td>Name and location</td><td>Who and where</td><td>Tap row → profile</td></tr>
+      <tr><td class="num">8</td><td>Counters</td><td>Applications (navy) and outcomes (green/red)</td><td>Decorative summary</td></tr>
+      <tr><td class="num">9</td><td>Overflow</td><td>Row actions (message, more)</td><td>Opens action menu</td></tr>
+    </tbody>
+  </table>
+
+  <p><strong>Applicant profile</strong> repeats the person’s header, then a five-card summary (Applications, Beneficiary, Rejected, In Review, Pending), then the schemes applied for — each with scheme name, ministry, status and date.</p>
+
+  <!-- 9.6 USERS -->
+  <h2 id="scr-users">9.6 Users</h2>
+  <p><strong>Purpose.</strong> The organisational directory of workers, with their designation, location and five activity counters.</p>
+
+  <div class="shots">
+    <div>
+      <div class="shot-wrap m"><img src="shots/app-mod-users.png" alt="Users list" /></div>
+      <div class="shot-cap">Users (100)</div>
+    </div>
+    <div>
+      <div class="shot-wrap m"><img src="shots/app-user-detail.png" alt="User profile" /></div>
+      <div class="shot-cap">User profile</div>
+    </div>
+  </div>
+
+  <p>Each row shows a portrait, name, designation in orange, and “Area, District”. The five coloured circles are the same status counters used elsewhere, in the order: total, beneficiary, rejected, in review, pending.</p>
+
+  <table class="compact">
+    <thead><tr><th style="width:30%">Field on user profile</th><th>Example value</th></tr></thead>
+    <tbody>
+      <tr><td>Mobile number</td><td>+91 9447002877</td></tr>
+      <tr><td>Organisation level</td><td>Existing worker</td></tr>
+      <tr><td>Designation</td><td>District Secretary</td></tr>
+      <tr><td>Role</td><td>Party Worker</td></tr>
+      <tr><td>Role level</td><td>Existing worker</td></tr>
+      <tr><td>Region</td><td>Central Region</td></tr>
+      <tr><td>Organisational district</td><td>Ernakulam North</td></tr>
+      <tr><td>Mandalam</td><td>Ernakulam Mandalam</td></tr>
+      <tr><td>Area</td><td>Palarivattom</td></tr>
+      <tr><td>Local body</td><td>Ernakulam</td></tr>
+    </tbody>
+  </table>
+  <p class="sig"><span class="pill v-verified">Verified</span> Observed on the user profile screen.</p>
+
+  <!-- 9.7 SCHEMES -->
+  <h2 id="scr-schemes">9.7 Schemes</h2>
+  <p><strong>Purpose.</strong> The catalogue workers use to explain and start applications.</p>
+
+  <div class="shots">
+    <div>
+      <div class="shot-wrap m"><img src="shots/app-mod-schemes.png" alt="Schemes catalogue" /></div>
+      <div class="shot-cap">Schemes catalogue</div>
+    </div>
+    <div>
+      <div class="shot-wrap m"><img src="shots/app-scheme-detail.png" alt="Scheme details" /></div>
+      <div class="shot-cap">Scheme details · PM-KISAN</div>
+    </div>
+  </div>
+
+  <p>The catalogue has four zones: a horizontally scrolling rail of popular schemes, a promotional eligibility banner, a “Featured Schemes” list with logo, name and ministry, and a persistent bottom bar.</p>
+
+  <h3>Scheme details — sections</h3>
+  <table class="compact">
+    <thead><tr><th style="width:26%">Section</th><th>Content observed for PM-KISAN</th></tr></thead>
+    <tbody>
+      <tr><td>Header</td><td>Full scheme title, category, administering ministry</td></tr>
+      <tr><td>About Scheme</td><td>Two-to-three sentence plain-language description</td></tr>
+      <tr><td>Eligibility Criteria</td><td>Who can apply</td></tr>
+      <tr><td>Benefit Type</td><td>Financial Assistance</td></tr>
+      <tr><td>Benefit Duration</td><td>5 Years</td></tr>
+      <tr><td>Official Website</td><td>“Scheme guidelines and details”</td></tr>
+      <tr><td>Apply Website</td><td>“Start or continue an application”</td></tr>
+      <tr><td>How to Apply</td><td>“Step-by-step process”</td></tr>
+      <tr><td>Required Details</td><td>“Details and files”</td></tr>
+      <tr><td>Verification line</td><td>“Information Last Verified: October 24, 2026”</td></tr>
+      <tr><td>Primary action</td><td>“Apply for this Scheme” (fixed at the bottom)</td></tr>
+    </tbody>
+  </table>
+
+  <!-- 9.8 BENEFICIARIES -->
+  <h2 id="scr-ben">9.8 Beneficiaries</h2>
+  <p><strong>Purpose.</strong> A success-oriented list: citizens who have actually received a benefit, with the scheme they benefited from.</p>
+  <div class="shots">
+    <div>
+      <div class="shot-wrap m"><img src="shots/app-mod-beneficiaries.png" alt="Beneficiaries list" /></div>
+      <div class="shot-cap">Beneficiaries (129)</div>
+    </div>
+    <div style="flex:1">
+      <table class="compact" style="margin-top:0">
+        <thead><tr><th>Row field</th><th>Example</th></tr></thead>
+        <tbody>
+          <tr><td>Initials</td><td>LP</td></tr>
+          <tr><td>Name</td><td>Lakshmi Pillai</td></tr>
+          <tr><td>Location</td><td>Kazhakkoottam, Thiruvananthapuram</td></tr>
+          <tr><td>Scheme</td><td>Atal Pension Yojana</td></tr>
+        </tbody>
+      </table>
+      <p class="small">Header actions: back, search, period, previous/next, filter, sort. A “Clear All” chip appears when filters are applied.</p>
+    </div>
+  </div>
+
+  <!-- 9.9 REQUESTS -->
+  <h2 id="scr-req">9.9 Requests</h2>
+  <p><strong>Purpose.</strong> An internal help queue. A citizen or worker raises a request; a worker takes ownership and either resolves it or converts it into applications.</p>
+
+  <div class="shots">
+    <div>
+      <div class="shot-wrap m"><img src="shots/app-mod-requests.png" alt="Requests list" /></div>
+      <div class="shot-cap">Requests (20)</div>
+    </div>
+    <div>
+      <div class="shot-wrap m">
+        <img src="shots/app-request-detail.png" alt="Request details" />
+        <span class="marker" style="left:50%;top:4%">1</span>
+        <span class="marker" style="left:25%;top:10.4%">2</span>
+        <span class="marker" style="left:50%;top:42%">3</span>
+        <span class="marker" style="left:50%;top:62%">4</span>
+        <span class="marker" style="left:25%;top:94.2%">5</span>
+        <span class="marker" style="left:73%;top:94.2%">6</span>
+      </div>
+      <div class="shot-cap">Annotated · request details</div>
+    </div>
+  </div>
+
+  <table class="compact">
+    <thead><tr><th style="width:6%">No.</th><th style="width:26%">UI element</th><th style="width:30%">Purpose</th><th>Behaviour</th></tr></thead>
+    <tbody>
+      <tr><td class="num">1</td><td>Header</td><td>Identifies the screen</td><td>Back arrow returns to the queue</td></tr>
+      <tr><td class="num">2</td><td>Requester card</td><td>Name and timestamp</td><td>Read-only summary</td></tr>
+      <tr><td class="num">3</td><td>Contact &amp; location details</td><td>Name, mobile, email, district, mandalam, local body, ward</td><td>Missing values display “Not provided”</td></tr>
+      <tr><td class="num">4</td><td>Requested schemes</td><td>Scheme chips requested by the citizen</td><td>Read-only</td></tr>
+      <tr><td class="num">5</td><td>Assign User</td><td>Route the ticket to a colleague</td><td>Opens assignment picker</td></tr>
+      <tr><td class="num">6</td><td>Convert to Applications</td><td>Turn the request into a create-applicant session</td><td>Opens the create flow prefilled</td></tr>
+    </tbody>
+  </table>
+
+  <p>The details sheet continues with <em>Notes</em> and <em>Request Details</em>: gender, age, social category, minority status, disability status and percentage, student status, employment status, and income.</p>
+
+  <!-- 9.10 SETTINGS -->
+  <h2 id="scr-settings">9.10 Settings and profile</h2>
+  <div class="shots">
+    <div>
+      <div class="shot-wrap s"><img src="shots/app-mod-settings.png" alt="Settings" /></div>
+      <div class="shot-cap">Settings</div>
+    </div>
+    <div>
+      <div class="shot-wrap s"><img src="shots/app-profile.png" alt="Profile" /></div>
+      <div class="shot-cap">My profile</div>
+    </div>
+    <div style="flex:1">
+      <table class="compact" style="margin-top:0">
+        <thead><tr><th style="width:38%">Setting</th><th>Effect</th></tr></thead>
+        <tbody>
+          <tr><td>Profile card</td><td>Opens the signed-in user’s profile</td></tr>
+          <tr><td>Language</td><td>App display language: English / Malayalam</td></tr>
+          <tr><td>Notifications</td><td>Toggle for application and scheme updates</td></tr>
+          <tr><td>Log out</td><td>Ends the session and returns to guest landing</td></tr>
+          <tr><td>Version</td><td>“Vikasita Keralam · Version 1.0.0”</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <p>A second profile-menu sheet is available from the avatar in the dashboard header: <em>Switch View</em>, <em>User</em>, <em>Language</em>, <em>Dark Mode</em>, <em>Settings</em>, <em>Log out</em>.</p>
+
+  <!-- 9.11 NOTIFICATIONS -->
+  <h2 id="scr-notif">9.11 Notifications</h2>
+  <p><strong>Purpose.</strong> Tell the worker what changed and what needs a decision.</p>
+  <div class="shots">
+    <div>
+      <div class="shot-wrap m"><img src="shots/app-notifications.png" alt="Notifications" /></div>
+      <div class="shot-cap">Notifications · 4 unread</div>
+    </div>
+    <div style="flex:1">
+      <table class="compact" style="margin-top:0">
+        <thead><tr><th style="width:34%">Element</th><th>Detail</th></tr></thead>
+        <tbody>
+          <tr><td>Tabs</td><td>All (6) · Unread (4) · Applications (2) · Schemes (1) · Support (1)</td></tr>
+          <tr><td>Grouping</td><td>Today, Yesterday</td></tr>
+          <tr><td>Approval items</td><td>“Delete Approval Required” with application/applicant and requesting officer</td></tr>
+          <tr><td>System items</td><td>e-KYC reminder, scholarship correction, income certificate update, new scheme</td></tr>
+        </tbody>
+      </table>
+      <p class="small">A “Delete Approval Required” notification is an authorisation request: a senior user must approve before a record is removed.</p>
+    </div>
+  </div>
+</section>
+
+<section class="chapter" id="ch10">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 10</div>
+    <h1>User journeys and flowcharts</h1>
+  </div>
+  <p class="chapter-lead">The eight journeys that matter, drawn with a consistent notation.</p>
+
+  <div class="legend">
+    <span><i style="background:#eef2ff;border:1px solid #1f3a8a"></i>Process</span>
+    <span><i style="background:#fff1e8;border:1px solid #e2531a"></i>Decision</span>
+    <span><i style="background:#eaf7f0;border:1px solid #0f7a4d"></i>Success</span>
+    <span><i style="background:#fdecea;border:1px solid #b3261e"></i>Error / restricted</span>
+  </div>
+
+  <h2>10.1 Sign-in and authentication</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart TD
+  A(["Tap Log in"]) --> B["Enter 10-digit mobile"]
+  B --> C{"10 digits valid?"}
+  C -->|"No"| C1["Inline error: invalid number"]
+  C1 --> B
+  C -->|"Yes"| D["Get OTP"]
+  D --> E["Enter 6-digit code"]
+  E --> F{"6 digits entered?"}
+  F -->|"No"| F1["Error: code required"]
+  F1 --> E
+  F -->|"Yes"| G{"Within 5 minutes?"}
+  G -->|"No"| G1["Error: code expired"]
+  G1 --> H["Resend code, 30s cooldown"]
+  H --> E
+  G -->|"Yes"| I["Verify"]
+  I --> J(["Dashboard"])
+      </pre>
+    </div>
+    <figcaption><b>FIG-012 · Authentication flow.</b> Two failure branches (invalid number, expired code) and one alternative path (resend).</figcaption>
+  </figure>
+
+  <h2>10.2 Create an applicant</h2>
+  <p>This is the app’s most important journey. It has five screens and one decision gate.</p>
+
+  <div class="shots">
+    <div><div class="shot-wrap s"><img src="shots/app-create-01.png" alt="Create step 1" /></div><div class="shot-cap">1 · Mobile and name</div></div>
+    <div><div class="shot-wrap s"><img src="shots/app-create-02-otp.png" alt="OTP" /></div><div class="shot-cap">2 · Verify OTP</div></div>
+    <div><div class="shot-wrap s"><img src="shots/app-create-03-step2.png" alt="Personal details" /></div><div class="shot-cap">3 · Personal details</div></div>
+    <div><div class="shot-wrap s"><img src="shots/app-create-05-address.png" alt="Address" /></div><div class="shot-cap">4 · Address</div></div>
+  </div>
+  <div class="shots">
+    <div><div class="shot-wrap s"><img src="shots/app-create-06-scheme-select.png" alt="Eligible schemes" /></div><div class="shot-cap">5 · Eligible schemes</div></div>
+    <div><div class="shot-wrap s"><img src="shots/app-create-07-scheme-selected.png" alt="Scheme selected" /></div><div class="shot-cap">6 · Scheme selected</div></div>
+    <div><div class="shot-wrap m"><img src="shots/app-create-08-collection.png" alt="Document verification" /></div><div class="shot-cap">7 · Document verification</div></div>
+  </div>
+
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart TD
+  S(["Create from bottom bar"]) --> A["Enter mobile and full name"]
+  A --> V{"Fields valid?"}
+  V -->|"No"| A1["Show field errors"]
+  A1 --> A
+  V -->|"Yes"| O["Send OTP and enter code"]
+  O --> P["Personal details: DOB, gender, religion, caste, minority, disability, student, marital status, income, Aadhaar"]
+  P --> PV{"All required filled?"}
+  PV -->|"No"| P1["Block Continue, highlight missing"]
+  P1 --> P
+  PV -->|"Yes"| AD["Address: PIN, district, constituency, local body type, local body, ward, house, street"]
+  AD --> SV["Save Profile"]
+  SV --> EL["Eligible schemes list"]
+  EL --> SE{"Scheme selected?"}
+  SE -->|"No"| EL
+  SE -->|"Yes"| VD["Document verification for that scheme"]
+  VD --> UP["Upload documents"]
+  UP --> FD["Final details"]
+  FD --> OK(["Application recorded"])
+      </pre>
+    </div>
+    <figcaption><b>FIG-013 · Create-and-collect journey.</b> Validation gates appear before OTP, before Continue, and again at final details.</figcaption>
+  </figure>
+
+  <h3>Step-by-step: “Create an applicant profile”</h3>
+  <p><strong>Action name:</strong> Create Applicant Profile · <strong>Starting screen:</strong> Dashboard or any list with the centre Create button.</p>
+  <p><strong>Preconditions:</strong> signed in; the citizen’s mobile number and name known.</p>
+  <ol>
+    <li>Tap <em>Create</em>. The screen shows “Step 1 of 2 — Name &amp; Mobile Verification”.</li>
+    <li>Enter the 10-digit mobile number and the full name.</li>
+    <li>Tap <em>Send OTP</em>; enter the six-digit code; tap <em>Verify &amp; Continue</em>.</li>
+    <li>Complete personal details. <em>Prefill Data</em> fills the sample set when demonstrating.</li>
+    <li>Tap <em>Continue</em> to reach address capture; PIN <em>Locate</em> can resolve district and constituency.</li>
+    <li>Tap <em>Save Profile</em>. The screen becomes “Eligible Schemes — N Eligible Schemes for &lt;name&gt;”.</li>
+    <li>Select a scheme card; the footer changes from <em>Continue</em> to <em>Verify Document</em>.</li>
+    <li>Open document verification, collect fields and documents, and save.</li>
+  </ol>
+  <p><strong>Expected result:</strong> a new applicant exists, with at least one application in “Application Received”.<br/>
+  <strong>Alternative scenarios:</strong> invalid mobile → inline error; incomplete personal details → Continue blocked; no scheme selected → Continue disabled; missing documents → footer shows “N required items remaining” and Save is guarded.</p>
+
+  <h2>10.3 Apply for a scheme from its detail page</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart LR
+  A["Scheme details"] --> B["Apply for this Scheme"]
+  B --> C{"Signed in?"}
+  C -->|"No"| D["Login or OTP"]
+  D --> C
+  C -->|"Yes"| E["Create applicant, prefilled with scheme"]
+  E --> F["Document verification for that scheme"]
+      </pre>
+    </div>
+    <figcaption><b>FIG-014 · Apply-from-detail.</b> The scheme context is carried into the create flow so the collection form opens on the right scheme.</figcaption>
+  </figure>
+
+  <h2>10.4 Application status change and approval</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+stateDiagram-v2
+  [*] --> ApplicationReceived
+  ApplicationReceived --> Pending: "Documents awaited"
+  Pending --> DocumentsVerified: "Documents uploaded and checked"
+  ApplicationReceived --> DocumentsVerified
+  DocumentsVerified --> InReview: "Sent for review"
+  InReview --> Beneficiary: "Approved"
+  InReview --> Rejected: "Rejected with reason"
+  Beneficiary --> [*]
+  Rejected --> [*]
+      </pre>
+    </div>
+    <figcaption><b>FIG-015 · Application lifecycle.</b> Labels match the chips shown in lists and counters. The approval step itself is a senior-user action; the mobile build shows the resulting states.</figcaption>
+  </figure>
+
+  <h2>10.5 Handling a request</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart TD
+  A(["Requests (20)"]) --> B["Open a request"]
+  B --> C["Read contact, location and request details"]
+  C --> D{"Who acts?"}
+  D -->|"Assign someone"| E["Assign User"]
+  E --> F["Owner changes to assignee"]
+  D -->|"Handle myself"| G["Convert to Applications"]
+  G --> H["Create applicant, prefilled from request"]
+  H --> I["Select eligible schemes"]
+  I --> J(["Applications recorded"])
+      </pre>
+    </div>
+    <figcaption><b>FIG-016 · Request handling.</b> Assignment and conversion are alternatives, not sequential steps.</figcaption>
+  </figure>
+
+  <h2>10.6 Search, filter and sort</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart LR
+  A["List screen"] --> B["Tap Filter and Sort"]
+  B --> C["Bottom sheet: Status, View, Location, Scheme, Sort"]
+  C --> D["Apply"]
+  D --> E["Results update"]
+  E --> F{"Any results?"}
+  F -->|"Yes"| G["Filtered list with active chips"]
+  F -->|"No"| H["Empty state with Clear All"]
+  G --> I["Tap a chip x to remove one filter"]
+  I --> E
+      </pre>
+    </div>
+    <figcaption><b>FIG-017 · Filter loop.</b> Filters are additive and removable one at a time, or all at once.</figcaption>
+  </figure>
+
+  <h2>10.7 Guest eligibility</h2>
+  <div class="shots">
+    <div>
+      <div class="shot-wrap s"><img src="shots/guest-06-eligibility.png" alt="Eligibility question 1" /></div>
+      <div class="shot-cap">Question 1 of 12 · gender</div>
+    </div>
+    <div style="flex:1">
+      <p>The questionnaire opens with a progress label (“Check Eligibility (1/12)”), one question per screen, a small reassurance line (“Your details help us find suitable schemes”), and a single Continue action. Answers are held locally until the result is produced.</p>
+    </div>
+  </div>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart TD
+  A(["Check Now"]) --> B["Q1 of 12"]
+  B --> C{"Answer selected?"}
+  C -->|"No"| C1["Continue disabled"]
+  C1 --> B
+  C -->|"Yes"| D{"More questions?"}
+  D -->|"Yes"| E["Next question"]
+  E --> C
+  D -->|"No"| F["Match answers to scheme rules"]
+  F --> G["Eligible scheme list"]
+  G --> H["Open scheme details or sign in to apply"]
+      </pre>
+    </div>
+    <figcaption><b>FIG-018 · Eligibility decision flow.</b> Twelve questions; the result set is derived from the answers, not from a server lookup.</figcaption>
+  </figure>
+
+  <h2>10.8 Error handling and recovery</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart TD
+  A["User action fails"] --> B{"Failure type"}
+  B -->|"Validation"| C["Inline message under the field, action stays on screen"]
+  B -->|"Missing documents"| D["Footer counts required items, Save guarded"]
+  B -->|"Permission"| E["Action hidden or disabled"]
+  B -->|"Unexpected"| F["Screen error boundary with retry"]
+  C --> G(["User corrects and retries"])
+  D --> G
+  G --> H(["Action completes"])
+      </pre>
+    </div>
+    <figcaption><b>FIG-019 · Error handling.</b> Validation errors are inline and never navigate away; document gaps are surfaced as a count rather than a blocking dialog.</figcaption>
+  </figure>
+</section>
+
+<section class="chapter" id="ch11">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 11</div>
+    <h1>Forms and input fields</h1>
+  </div>
+  <p class="chapter-lead">Every field the app collects, in the language a tester or developer needs.</p>
+
+  <h2>11.1 Login</h2>
+  <table class="compact">
+    <thead><tr><th style="width:18%">Field</th><th style="width:11%">Type</th><th style="width:8%">Required</th><th style="width:20%">Options</th><th style="width:18%">Validation</th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr><td>Mobile number</td><td>Tel</td><td>Yes</td><td>10 digits</td><td>Exactly 10 digits</td><td>Identify the worker</td></tr>
+      <tr><td>OTP</td><td>6 digits</td><td>Yes</td><td>0–9</td><td>6 digits, 5-minute expiry</td><td>Prove ownership of the number</td></tr>
+    </tbody>
+  </table>
+
+  <h2>11.2 Create applicant — step 1 and personal details</h2>
+  <table class="compact">
+    <thead><tr><th style="width:20%">Field</th><th style="width:11%">Type</th><th style="width:8%">Req.</th><th style="width:24%">Options</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>Mobile number</td><td>Tel</td><td>Yes</td><td>10 digits</td><td>Placeholder “10-digit phone number”</td></tr>
+      <tr><td>Full name</td><td>Text</td><td>Yes</td><td>Free text</td><td>Shown on the applicant card</td></tr>
+      <tr><td>Date of birth</td><td>Date</td><td>Yes</td><td>Calendar</td><td>Used to derive age</td></tr>
+      <tr><td>Gender</td><td>Select</td><td>Yes</td><td>Male, Female, Others</td><td>—</td></tr>
+      <tr><td>Religion</td><td>Select</td><td>Yes</td><td>Hindu, Islam, Christianity, Sikhism, Buddhism, Jainism, Other</td><td>—</td></tr>
+      <tr><td>Caste</td><td>Select</td><td>Yes</td><td>General, OBC, SC, ST, OBC-NCL, EWS</td><td>—</td></tr>
+      <tr><td>Minority status</td><td>Select</td><td>Yes</td><td>Yes, No</td><td>—</td></tr>
+      <tr><td>Person with disability</td><td>Select</td><td>Yes</td><td>No, Below 40%, 40% or Above, Not Sure</td><td>Drives disability benefit rules</td></tr>
+      <tr><td>Are you a student?</td><td>Select</td><td>Yes</td><td>Yes, No</td><td>Scholarship eligibility</td></tr>
+      <tr><td>Marital status</td><td>Select</td><td>Yes</td><td>Single/Unmarried, Married, Widowed, Divorcee, Separated</td><td>—</td></tr>
+      <tr><td>Occupation</td><td>Select</td><td>Yes</td><td>10 options incl. Farmer / Agriculture</td><td>Filled by prefill in demo</td></tr>
+      <tr><td>Annual family income</td><td>Select</td><td>Yes</td><td>Below ₹50,000 · ₹50,000–1,00,000 · ₹1,00,000–2,50,000 · ₹2,50,000–5,00,000 · Above ₹5,00,000</td><td>Core eligibility input</td></tr>
+      <tr><td>Aadhaar number</td><td>Text</td><td>Yes</td><td>12 digits</td><td>Identity anchor</td></tr>
+    </tbody>
+  </table>
+
+  <h2>11.3 Create applicant — step 2 (address)</h2>
+  <table class="compact">
+    <thead><tr><th style="width:24%">Field</th><th style="width:10%">Type</th><th style="width:8%">Req.</th><th style="width:22%">Dependency</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>PIN code</td><td>Numeric + Locate</td><td>Yes</td><td>Resolves district and constituency</td><td>—</td></tr>
+      <tr><td>District</td><td>Select</td><td>Yes</td><td>Follows PIN</td><td>14 Kerala districts observed</td></tr>
+      <tr><td>Assembly constituency</td><td>Select</td><td>Yes</td><td>Follows district</td><td>—</td></tr>
+      <tr><td>Local body type</td><td>Select</td><td>Yes</td><td>Follows constituency</td><td>Grama Panchayat, Municipality, Corporation</td></tr>
+      <tr><td>Local body</td><td>Select</td><td>Yes</td><td>Follows type</td><td>—</td></tr>
+      <tr><td>Ward</td><td>Select</td><td>Yes</td><td>Follows local body</td><td>e.g. “Ward 1 - Town North”</td></tr>
+      <tr><td>House / flat number</td><td>Text</td><td>No</td><td>—</td><td>—</td></tr>
+      <tr><td>House name</td><td>Text</td><td>No</td><td>—</td><td>—</td></tr>
+      <tr><td>Street / locality</td><td>Text</td><td>Yes</td><td>—</td><td>—</td></tr>
+    </tbody>
+  </table>
+
+  <h2>11.4 Scheme collection — PM-KISAN example</h2>
+  <p>Collection forms are scheme-specific. PM-KISAN is the deepest observed example and shows the full pattern: land details, bank details, status checks, and a document checklist.</p>
+  <table class="compact">
+    <thead><tr><th style="width:28%">Field</th><th style="width:10%">Type</th><th style="width:7%">Req.</th><th>Options / notes</th></tr></thead>
+    <tbody>
+      <tr><td>Agricultural land ownership</td><td>Select</td><td>Yes</td><td>Single, Joint, No Land</td></tr>
+      <tr><td>Landowner name</td><td>Text</td><td>Yes</td><td>Prefilled from applicant</td></tr>
+      <tr><td>Land district</td><td>Select</td><td>Yes</td><td>14 districts</td></tr>
+      <tr><td>Taluk</td><td>Select</td><td>Yes</td><td>Follows district</td></tr>
+      <tr><td>Revenue village</td><td>Select</td><td>Yes</td><td>Follows taluk</td></tr>
+      <tr><td>Survey / re-survey number</td><td>Text</td><td>No</td><td>Placeholder “e.g. 218/14-B”</td></tr>
+      <tr><td>Thandaper / land account number</td><td>Text</td><td>No</td><td>Placeholder “e.g. TP-4521/2024”</td></tr>
+      <tr><td>Total agricultural land area</td><td>Number + unit</td><td>Yes</td><td>Cent, Acre, Hectare</td></tr>
+      <tr><td>Date of land acquisition</td><td>Date</td><td>No</td><td>“For verification”</td></tr>
+      <tr><td>Bank name</td><td>Select</td><td>Yes</td><td>SBI, Federal, Canara, Union, South Indian, Kerala Gramin, PNB, BoB, HDFC, ICICI, Other</td></tr>
+      <tr><td>Bank account holder name</td><td>Text</td><td>Yes</td><td>—</td></tr>
+      <tr><td>Bank account number</td><td>Password</td><td>Yes</td><td>Masked input</td></tr>
+      <tr><td>IFSC code</td><td>Text</td><td>Yes</td><td>Placeholder “e.g. SBIN0001234”</td></tr>
+      <tr><td>Aadhaar authentication status</td><td>Select</td><td>Yes</td><td>Completed, Pending, Failed</td></tr>
+      <tr><td>PM-KISAN eKYC status</td><td>Select</td><td>Yes</td><td>Completed, Pending</td></tr>
+      <tr><td>Farmer ID availability</td><td>Select</td><td>Yes</td><td>Yes, No, Not sure</td></tr>
+      <tr><td>Existing PM-KISAN beneficiary</td><td>Select</td><td>Yes</td><td>Yes, No, Not sure</td></tr>
+      <tr><td>PM-KISAN registration number</td><td>Text</td><td>No</td><td>Only if already registered</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Document checklist (PM-KISAN)</h3>
+  <table class="compact">
+    <thead><tr><th style="width:52%">Document</th><th>Accepted</th></tr></thead>
+    <tbody>
+      <tr><td>Agricultural Land Ownership Record</td><td>PDF, JPG, PNG · max 5 MB</td></tr>
+      <tr><td>Latest Land Tax Receipt</td><td>PDF, JPG, PNG · max 5 MB</td></tr>
+      <tr><td>Thandaper / Revenue Record</td><td>PDF, JPG, PNG · max 5 MB</td></tr>
+      <tr><td>Bank Passbook — relevant details page</td><td>PDF, JPG, PNG · max 5 MB</td></tr>
+      <tr><td>Aadhaar Card</td><td>PDF, JPG, PNG · max 5 MB</td></tr>
+      <tr><td>Farmer ID / Farmer Registry Proof</td><td>PDF, JPG, PNG · max 5 MB</td></tr>
+      <tr><td>Additional Land Verification Document</td><td>PDF, JPG, PNG · max 5 MB</td></tr>
+    </tbody>
+  </table>
+  <div class="note"><b>Field-level behaviour</b>
+    The footer counter (“14 required items remaining”) counts unfilled required fields plus missing documents, and updates live. Upload is drag-and-drop or file picker.
+  </div>
+</section>
+
+<section class="chapter" id="ch12">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 12</div>
+    <h1>Business rules</h1>
+  </div>
+  <p class="chapter-lead">The rules that make the app behave predictably, in plain and technical language.</p>
+
+  <table class="compact">
+    <thead><tr><th style="width:9%">ID</th><th style="width:24%">Rule</th><th style="width:11%">Module</th><th>Behaviour</th><th style="width:9%">Status</th></tr></thead>
+    <tbody>
+      <tr><td>BR-001</td><td>Mobile number must be 10 digits</td><td>Login, Create</td><td>Get OTP and Send OTP are blocked until the number is exactly 10 digits.</td><td><span class="pill v-verified">Verified</span></td></tr>
+      <tr><td>BR-002</td><td>OTP expires after 5 minutes</td><td>Login, Create</td><td>Verification compares the issue time; expired codes show “code expired” and must be resent.</td><td><span class="pill v-verified">Verified</span></td></tr>
+      <tr><td>BR-003</td><td>Resend cools down for 30 seconds</td><td>Login, Create</td><td>Resend is disabled and shows a countdown until the timer reaches zero.</td><td><span class="pill v-verified">Verified</span></td></tr>
+      <tr><td>BR-004</td><td>Profile cannot be saved with missing required personal details</td><td>Create</td><td>Continue is blocked and missing fields are highlighted.</td><td><span class="pill v-verified">Verified</span></td></tr>
+      <tr><td>BR-005</td><td>Address follows a strict dependency chain</td><td>Create</td><td>District → constituency → local body type → local body → ward. A child cannot be chosen before its parent.</td><td><span class="pill v-partial">Partially verified</span></td></tr>
+      <tr><td>BR-006</td><td>Eligible schemes are derived from applicant attributes</td><td>Create</td><td>After saving, the app lists only schemes whose criteria match the captured attributes (4 of 8 for the demo applicant).</td><td><span class="pill v-verified">Verified</span></td></tr>
+      <tr><td>BR-007</td><td>A scheme cannot be collected without its required items</td><td>Collection</td><td>Footer shows the remaining count; Save stays guarded until required fields and documents are present.</td><td><span class="pill v-verified">Verified</span></td></tr>
+      <tr><td>BR-008</td><td>Documents are limited to PDF/JPG/PNG up to 5 MB</td><td>Collection</td><td>Each upload card states the accepted types and the size limit.</td><td><span class="pill v-verified">Verified</span></td></tr>
+      <tr><td>BR-009</td><td>Ranking counts must reconcile</td><td>Dashboard</td><td>Received, Submitted, Beneficiaries, In Review, Pending and Rejected are independent counters and do not necessarily sum to 100% of received, because a record can move through several states in the period.</td><td><span class="pill v-partial">Partially verified</span></td></tr>
+      <tr><td>BR-010</td><td>Deletion requires approval</td><td>Notifications</td><td>A delete action raises a “Delete Approval Required” notification naming the requester and the record.</td><td><span class="pill v-verified">Verified</span></td></tr>
+      <tr><td>BR-011</td><td>A request may be assigned to exactly one owner</td><td>Requests</td><td>Rows show either “Assigned to: &lt;name&gt;” or “Unassigned”.</td><td><span class="pill v-verified">Verified</span></td></tr>
+      <tr><td>BR-012</td><td>Convert to Applications prefills the create flow</td><td>Requests</td><td>The citizen’s name, mobile, location and requested schemes carry into the create session.</td><td><span class="pill v-verified">Verified</span></td></tr>
+      <tr><td>BR-013</td><td>Language preference applies app-wide</td><td>Global</td><td>The EN/മല toggle changes navigation, statuses, dates and empty states.</td><td><span class="pill v-verified">Verified</span></td></tr>
+      <tr><td>BR-014</td><td>List scope follows role</td><td>All lists</td><td>“My View” filters records to the signed-in user’s organisational area.</td><td><span class="pill v-partial">Partially verified</span></td></tr>
+    </tbody>
+  </table>
+
+  <h2>12.1 Decision table — scheme eligibility</h2>
+  <table class="compact">
+    <thead><tr><th>Income band</th><th>Age</th><th>Occupation</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td>Below ₹50,000</td><td>18–59</td><td>Farmer</td><td>PM-KISAN, PM-JAY and related schemes offered</td></tr>
+      <tr><td>Below ₹50,000</td><td>60+</td><td>Any</td><td>IGN OAPS added to the set</td></tr>
+      <tr><td>Above ₹5,00,000</td><td>Any</td><td>Any</td><td>Income-tested schemes excluded</td></tr>
+      <tr><td>Any</td><td>Any</td><td>Rural, no pucca house</td><td>PMAY-G offered</td></tr>
+    </tbody>
+  </table>
+  <p class="sig">Illustrative mapping consistent with the schemes shown in the demo result (PM-KISAN, PM-JAY, PMAY-G, IGNOAPS). Exact thresholds live in scheme data and were not exhaustively enumerated. <span class="pill v-partial">Partially verified</span></p>
+</section>
+
+<section class="chapter" id="ch13">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 13</div>
+    <h1>Search, filter, sort and grouping</h1>
+  </div>
+  <p class="chapter-lead">One pattern, reused across every list, with module-specific options.</p>
+
+  <h2>13.1 The filter sheet</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart TD
+  S["Filter and Sort sheet"] --> A["Status"]
+  S --> B["View"]
+  S --> C["Location"]
+  S --> D["Scheme"]
+  S --> E["Sort"]
+  S --> F["Group by"]
+  A --> A1["All statuses, Beneficiaries, Rejected, In Review, Pending, Applied, Application Received"]
+  B --> B1["My View, Team, All"]
+  C --> C1["State, District, Mandalam, Area, Ward"]
+  D --> D1["Scheme list"]
+  E --> E1["Name, Date, Status"]
+  F --> F1["None, Location, Scheme, Status"]
+      </pre>
+    </div>
+    <figcaption><b>FIG-020 · Filter sheet structure.</b> Sections match the titles visible in the drill-down filter bar: Status, Location, View, Sort. <span class="pill v-verified">Verified</span> for the section set; option lists are <span class="pill v-partial">partially verified</span>.</figcaption>
+  </figure>
+
+  <h2>13.2 Behaviour of applied filters</h2>
+  <table class="compact">
+    <thead><tr><th style="width:26%">Action</th><th>Behaviour</th></tr></thead>
+    <tbody>
+      <tr><td>Apply</td><td>Sheet closes; list re-renders; the title count updates to the filtered total.</td></tr>
+      <tr><td>Active chips</td><td>Each selected filter appears as a chip under the period bar, showing its label and value.</td></tr>
+      <tr><td>Remove one</td><td>Tapping the × on a chip removes only that filter and re-queries.</td></tr>
+      <tr><td>Clear All</td><td>Removes every filter and returns to the default scope.</td></tr>
+      <tr><td>Empty result</td><td>Shows an empty state without hiding the filter bar, so the user can relax a filter.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>13.3 Grouped lists</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart LR
+  A["List with Group by"] --> B{"Group selected"}
+  B -->|"None"| C["Flat rows"]
+  B -->|"Location"| D["Accordion per district or area"]
+  B -->|"Scheme"| E["Accordion per scheme"]
+  B -->|"Status"| F["Accordion per status"]
+  D --> G["Header shows group name and count"]
+  E --> G
+  F --> G
+  G --> H["Tap header to expand or collapse"]
+      </pre>
+    </div>
+    <figcaption><b>FIG-021 · Grouping behaviour.</b> Group headers are collapsible and carry a count. <span class="pill v-partial">Partially verified</span></figcaption>
+  </figure>
+
+  <h2>13.4 Module-specific filter configuration</h2>
+  <table class="compact">
+    <thead><tr><th style="width:18%">Module</th><th style="width:30%">Filter sections</th><th>Sort and grouping</th></tr></thead>
+    <tbody>
+      <tr><td>Applicants</td><td>Status, View as, Location, Scheme</td><td>Sort by name/date/status; group by location or scheme</td></tr>
+      <tr><td>Applications (scheme list)</td><td>Status, Location, View</td><td>Sort by name/date; group by status</td></tr>
+      <tr><td>Beneficiaries</td><td>Scheme, Location</td><td>Sort with the “Open sort options” control</td></tr>
+      <tr><td>Requests</td><td>Location, Scheme, Assignment</td><td>Recency by default</td></tr>
+      <tr><td>Users</td><td>Designation, Location</td><td>Alphabetical by name</td></tr>
+      <tr><td>Dashboard “Needs attention”</td><td>Type, Location, View, Scheme</td><td>Sort by name; group by none/location/scheme</td></tr>
+    </tbody>
+  </table>
+  <div class="warn"><b>Do not generalise</b>
+    Each module has its own option set. A “Status” filter in Applications is not identical to “Status” in Requests; the available values come from that module’s data.
+  </div>
+</section>
+
+<section class="chapter" id="ch14">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 14</div>
+    <h1>Dashboard and metrics</h1>
+  </div>
+  <p class="chapter-lead">What each number means, where it comes from, and where it leads.</p>
+
+  <h2>14.1 Metric provenance</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart LR
+  D["Demo dataset"] --> F["Period filter"]
+  D --> S["Scope filter: My View"]
+  F --> C["Counter computation"]
+  S --> C
+  C --> K1["Application Received"]
+  C --> K2["Submitted"]
+  C --> K3["Beneficiaries"]
+  C --> K4["In Review"]
+  C --> K5["Pending"]
+  C --> K6["Rejected"]
+  K1 --> T["Tap card"]
+  T --> L["Drill-down list"]
+      </pre>
+    </div>
+    <figcaption><b>FIG-022 · Metric provenance.</b> Every card is the same underlying collection counted by status, filtered by period and scope.</figcaption>
+  </figure>
+
+  <h2>14.2 Metric reference</h2>
+  <table class="compact">
+    <thead><tr><th style="width:20%">Metric</th><th style="width:28%">Represents</th><th style="width:20%">Source</th><th style="width:16%">Filters</th><th>On tap</th></tr></thead>
+    <tbody>
+      <tr><td>Application Received</td><td>All captured applications</td><td>Application collection</td><td>Period, scope</td><td>Applications list</td></tr>
+      <tr><td>Submitted</td><td>Reached submission</td><td>Application status</td><td>Period, scope</td><td>Filtered list</td></tr>
+      <tr><td>Beneficiaries</td><td>Approved and benefiting</td><td>Application status</td><td>Period, scope</td><td>Beneficiaries</td></tr>
+      <tr><td>In Review</td><td>Under verification</td><td>Application status</td><td>Period, scope</td><td>Filtered list</td></tr>
+      <tr><td>Pending</td><td>Awaiting worker/citizen</td><td>Application status</td><td>Period, scope</td><td>Filtered list</td></tr>
+      <tr><td>Rejected</td><td>Closed without benefit</td><td>Application status</td><td>Period, scope</td><td>Filtered list</td></tr>
+    </tbody>
+  </table>
+
+  <h2>14.3 Secondary dashboard blocks</h2>
+  <table class="compact">
+    <thead><tr><th style="width:24%">Block</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td>Events &amp; Announcements</td><td>Up to three campaign cards with date badge and a call to action. “View All” shows the full list.</td></tr>
+      <tr><td>Needs attention</td><td>Applicants requiring action, labelled with the reason (“1 document missing”, “Follow-up due today”, “2 documents missing”).</td></tr>
+      <tr><td>Period selector</td><td>Previous/next month, calendar picker, and a filter toggle.</td></tr>
+      <tr><td>Scope selector</td><td>“My View” popup that changes the data set to the user’s organisational area.</td></tr>
+    </tbody>
+  </table>
+  <div class="gapbox"><b>Calculation gap</b>
+    The exact formulas (for example whether a rejected application still counts in “Received”) are not exposed in the mobile UI. Counts are derived from the client collection; they are not certified business formulas. <span class="pill v-unknown">Unable to verify</span>
+  </div>
+</section>
+
+<section class="chapter" id="ch15">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 15</div>
+    <h1>Technical architecture</h1>
+  </div>
+  <p class="chapter-lead">How the mobile experience is put together, in five layers.</p>
+
+  <h2>15.1 Layered view</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart TB
+  subgraph UI["Presentation"]
+    A["React components · Tailwind styling"]
+  end
+  subgraph NAV["Navigation"]
+    B["TanStack Router · route /mobile · tab state"]
+  end
+  subgraph LOGIC["Application logic"]
+    C["Screen state, validation, eligibility matching, filters"]
+  end
+  subgraph STATE["State and storage"]
+    D["React state · browser localStorage · session"]
+  end
+  subgraph DATA["Data"]
+    E["Seeded collections: applications, applicants, schemes, requests, users, notifications"]
+  end
+  A --> B --> C --> D --> E
+  E --> D --> C --> A
+      </pre>
+    </div>
+    <figcaption><b>FIG-023 · Layered architecture.</b> There is no evidence of a live backend call in the inspected mobile path; data is seeded in the client.</figcaption>
+  </figure>
+
+  <h2>15.2 Technology stack</h2>
+  <table class="compact">
+    <thead><tr><th style="width:22%">Layer</th><th style="width:34%">Technology</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>Runtime</td><td>React 19 + TypeScript</td><td>Single-page app rendered in the browser</td></tr>
+      <tr><td>Routing</td><td>TanStack Router (file-based routes)</td><td><code>/mobile</code> mounts the mobile shell in standalone mode</td></tr>
+      <tr><td>Build</td><td>Vite 8</td><td>Dev server with HMR</td></tr>
+      <tr><td>Styling</td><td>Tailwind CSS v4</td><td>Utility classes; custom orange accent</td></tr>
+      <tr><td>Icons and charts</td><td>lucide-react, inline SVG</td><td>Scheme logos are bundled images</td></tr>
+      <tr><td>i18n</td><td>In-app language provider</td><td>EN / Malayalam dictionary</td></tr>
+      <tr><td>Persistence</td><td>Browser local storage</td><td>Session and preferences; records reset between sessions</td></tr>
+    </tbody>
+  </table>
+
+  <h2>15.3 Component hierarchy</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart TD
+  R["Route /mobile"] --> M["Mobile preview shell"]
+  M --> H["Header: menu, logo, language, bell, avatar"]
+  M --> C["Active screen"]
+  M --> N["Bottom navigation"]
+  M --> S["Overlays: drawer, sheets, dialogs"]
+  C --> G["Guest landing"]
+  C --> D["Dashboard"]
+  C --> L["Lists: applicants, users, schemes, beneficiaries, requests"]
+  C --> CR["Create flow"]
+      </pre>
+    </div>
+    <figcaption><b>FIG-024 · Component hierarchy.</b> One shell owns header, content area, bottom bar and overlays; screens are swapped inside it.</figcaption>
+  </figure>
+
+  <h2>15.4 Interaction sequence — creating an application</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor W as Worker
+  participant UI as Mobile UI
+  participant L as Logic
+  participant S as Local storage
+  W->>UI: Enter mobile and name
+  UI->>L: Validate fields
+  L-->>UI: Valid
+  W->>UI: Send OTP
+  UI->>L: Start expiry timer
+  W->>UI: Enter OTP
+  L-->>UI: Verified
+  W->>UI: Personal details and address
+  UI->>L: Validate required fields
+  L->>S: Save applicant
+  L-->>UI: Eligible schemes
+  W->>UI: Select scheme and documents
+  UI->>L: Validate required items
+  L->>S: Save application
+  L-->>UI: Application Received
+      </pre>
+    </div>
+    <figcaption><b>FIG-025 · Create-and-save sequence.</b> Every step is client-side; storage writes are local.</figcaption>
+  </figure>
+
+  <h2>15.5 API boundary</h2>
+  <div class="gapbox"><b>No verified API surface</b>
+    The inspected mobile path does not call a server: there are no network requests for applicants, schemes, requests or notifications. Any production API is therefore outside this evidence. <span class="pill v-unknown">Unable to verify</span>
+  </div>
+</section>
+
+<section class="chapter" id="ch16">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 16</div>
+    <h1>Data model</h1>
+  </div>
+  <p class="chapter-lead">The entities the mobile app works with, and how they connect.</p>
+
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+erDiagram
+  APPLICANT ||--o{ APPLICATION : "applies for"
+  SCHEME ||--o{ APPLICATION : "is applied for"
+  APPLICANT ||--o{ DOCUMENT : "provides"
+  APPLICATION ||--o{ DOCUMENT : "requires"
+  USER ||--o{ APPLICATION : "assists"
+  USER ||--o{ REQUEST : "owns"
+  REQUEST ||--o{ APPLICATION : "converted into"
+  LOCATION ||--o{ APPLICANT : "resides in"
+  USER ||--o{ NOTIFICATION : "receives"
+  APPLICATION ||--o{ ACTIVITY : "logs"
+
+  APPLICANT {
+    string name
+    string mobile
+    string dob
+    string gender
+    string caste
+    string incomeBand
+    string district
+    string localBody
+  }
+  SCHEME {
+    string name
+    string ministry
+    string category
+    string benefitType
+    string duration
+  }
+  APPLICATION {
+    string status
+    string schemeName
+    date appliedOn
+  }
+  DOCUMENT {
+    string kind
+    string fileName
+    int sizeKb
+  }
+  REQUEST {
+    string requester
+    string assignedTo
+    string notes
+    string requestedScheme
+  }
+  USER {
+    string name
+    string designation
+    string role
+    string scope
+  }
+      </pre>
+    </div>
+    <figcaption><b>FIG-026 · Entity relationship diagram.</b> Cardinalities reflect the observed behaviour: one applicant has many applications, one application belongs to one scheme.</figcaption>
+  </figure>
+
+  <h2>16.1 Entity explanations</h2>
+  <table class="compact">
+    <thead><tr><th style="width:16%">Entity</th><th style="width:34%">What it represents</th><th>Screens that use it</th></tr></thead>
+    <tbody>
+      <tr><td>Applicant</td><td>A citizen whose profile was created</td><td>Applicants, Create, Applications, Beneficiaries</td></tr>
+      <tr><td>Application</td><td>Applicant × scheme with a status</td><td>Dashboard, Applications, Applicant profile</td></tr>
+      <tr><td>Scheme</td><td>A government welfare programme</td><td>Schemes, Scheme details, Create (eligible schemes)</td></tr>
+      <tr><td>Document</td><td>A proof file required by a scheme</td><td>Document verification</td></tr>
+      <tr><td>Request</td><td>A help ticket</td><td>Requests, Request details</td></tr>
+      <tr><td>User</td><td>A party worker with role and scope</td><td>Users, profile, Settings</td></tr>
+      <tr><td>Location</td><td>District / local body / ward</td><td>Create step 2, all location filters</td></tr>
+      <tr><td>Notification</td><td>An event or approval request</td><td>Notifications</td></tr>
+      <tr><td>Activity</td><td>An audit entry on an application</td><td>Application detail (activity tab)</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="chapter" id="ch17">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 17</div>
+    <h1>Design system and presentation</h1>
+  </div>
+  <p class="chapter-lead">What the interface looks and feels like, and the rules behind it.</p>
+
+  <h2>17.1 Colour</h2>
+  <table class="compact">
+    <thead><tr><th style="width:20%">Token</th><th style="width:16%">Value</th><th>Use</th></tr></thead>
+    <tbody>
+      <tr><td>Saffron / primary</td><td><code>#ff5500</code></td><td>Primary actions, active tab, emphasis, brand accents</td></tr>
+      <tr><td>Deep navy</td><td><code>#243D95</code></td><td>Counters, links, secondary emphasis</td></tr>
+      <tr><td>Success green</td><td><code>#0f7a4d</code></td><td>Beneficiary counts, positive states</td></tr>
+      <tr><td>Danger red</td><td><code>#b3261e</code></td><td>Rejected counts, missing-document flags</td></tr>
+      <tr><td>Surface</td><td><code>#ffffff</code></td><td>Cards on a very light warm background</td></tr>
+      <tr><td>Ink</td><td><code>#0a0f1d</code></td><td>Primary text</td></tr>
+      <tr><td>Muted</td><td><code>#5b6472</code></td><td>Secondary text, metadata</td></tr>
+    </tbody>
+  </table>
+
+  <h2>17.2 Shape and spacing</h2>
+  <ul>
+    <li>Cards use large radii (16–24 px) with a hairline border and almost no shadow; the app reads as soft and printed rather than glassy.</li>
+    <li>The phone shell itself has a 2rem bottom radius, and the bottom bar inherits it.</li>
+    <li>The Create action is a floating circular button raised above the bar — the only element that breaks the row.</li>
+    <li>Lists use 8–12 px vertical rhythm; sections are separated by 24 px rather than dividers.</li>
+  </ul>
+
+  <h2>17.3 Typography</h2>
+  <p>A single sans-serif family with three weights: 600/700 for names and headings, 400 for body, and small caps-style 10 px labels for metadata. Malayalam uses the same scale, which keeps both languages visually balanced.</p>
+
+  <h2>17.4 Component inventory</h2>
+  <table class="compact">
+    <thead><tr><th style="width:26%">Component</th><th>Where it appears</th></tr></thead>
+    <tbody>
+      <tr><td>Person card</td><td>Applicants, Users, Beneficiaries, Applications list</td></tr>
+      <tr><td>Counter pill row</td><td>Every list row and dashboard card</td></tr>
+      <tr><td>Status chip</td><td>Application rows, request details, notifications</td></tr>
+      <tr><td>Scheme card</td><td>Schemes catalogue, eligible schemes</td></tr>
+      <tr><td>Section header with View All</td><td>Events, Popular Schemes, Needs attention</td></tr>
+      <tr><td>Bottom sheet</td><td>Filters, assignment, follow-up</td></tr>
+      <tr><td>Sticky footer action bar</td><td>Create flow, document verification</td></tr>
+      <tr><td>Empty state</td><td>Filtered lists with no matches</td></tr>
+    </tbody>
+  </table>
+
+  <div class="note"><b>Accessibility note</b>
+    Colour is never the only signal: status chips carry text, counters carry labels, and missing-document rows carry an exclamation icon plus wording.
+  </div>
+</section>
+
+<section class="chapter" id="ch18">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 18</div>
+    <h1>QA scenarios</h1>
+  </div>
+  <p class="chapter-lead">Concrete checks with expected results. These are candidate tests, derived from observed behaviour.</p>
+
+  <table class="compact">
+    <thead><tr><th style="width:8%">ID</th><th style="width:26%">Scenario</th><th style="width:30%">Steps</th><th>Expected result</th></tr></thead>
+    <tbody>
+      <tr><td>QA-01</td><td>Login with invalid number</td><td>Enter 9 digits, tap Get OTP</td><td>Error shown; no OTP step</td></tr>
+      <tr><td>QA-02</td><td>OTP expiry</td><td>Request OTP, wait 5 min, verify</td><td>“Code expired”; resend offered</td></tr>
+      <tr><td>QA-03</td><td>Resend cooldown</td><td>Request OTP, tap Resend immediately</td><td>Disabled with countdown from 30s</td></tr>
+      <tr><td>QA-04</td><td>Create with missing name</td><td>Enter mobile only, Send OTP</td><td>Field error; cannot proceed</td></tr>
+      <tr><td>QA-05</td><td>Personal details gate</td><td>Leave income empty, tap Continue</td><td>Continue blocked; field highlighted</td></tr>
+      <tr><td>QA-06</td><td>Address dependency</td><td>Change district after selecting ward</td><td>Constituency and downstream values reset</td></tr>
+      <tr><td>QA-07</td><td>Eligible scheme count</td><td>Save a profile with demo prefill</td><td>Shows 4 eligible schemes</td></tr>
+      <tr><td>QA-08</td><td>No scheme selected</td><td>Open eligible schemes, tap Continue</td><td>Continue unavailable until a card is selected</td></tr>
+      <tr><td>QA-09</td><td>Document guard</td><td>Open PM-KISAN collection with empty form</td><td>Footer reads “14 required items remaining”; Save guarded</td></tr>
+      <tr><td>QA-10</td><td>Oversized upload</td><td>Upload a 6 MB PDF</td><td>Rejected with size message</td></tr>
+      <tr><td>QA-11</td><td>Wrong file type</td><td>Upload a .docx</td><td>Rejected; accepted types stated</td></tr>
+      <tr><td>QA-12</td><td>Language persistence</td><td>Switch to Malayalam, open another module</td><td>Malayalam retained across screens</td></tr>
+      <tr><td>QA-13</td><td>Filter remove one</td><td>Apply two filters, remove one chip</td><td>Only that filter is cleared; count updates</td></tr>
+      <tr><td>QA-14</td><td>Empty search result</td><td>Search a non-existent name</td><td>Empty state; filter bar still available</td></tr>
+      <tr><td>QA-15</td><td>Request assignment</td><td>Open an unassigned request, Assign User</td><td>Owner becomes the chosen user</td></tr>
+      <tr><td>QA-16</td><td>Convert request</td><td>Convert a request to applications</td><td>Create flow opens prefilled with citizen data</td></tr>
+      <tr><td>QA-17</td><td>Logout</td><td>Profile avatar → Log out</td><td>Guest landing; dashboard unreachable</td></tr>
+      <tr><td>QA-18</td><td>Deep-link guard</td><td>Open a module URL while signed out</td><td>Guest experience or login prompt</td></tr>
+    </tbody>
+  </table>
+
+  <div class="note"><b>Status</b>
+    These scenarios are <em>derived</em>, not executed as a suite. Scenarios marked from verification labels in earlier chapters reflect observed behaviour; the rest express expected behaviour for regression testing.
+  </div>
+</section>
+
+<section class="chapter" id="ch19">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 19</div>
+    <h1>Documentation gaps and verification status</h1>
+  </div>
+  <p class="chapter-lead">What this handbook does not yet know — stated plainly.</p>
+
+  <table class="compact">
+    <thead><tr><th style="width:26%">Gap</th><th style="width:16%">Impact</th><th>Detail</th></tr></thead>
+    <tbody>
+      <tr><td>No native app package</td><td><span class="pill v-unknown">High</span></td><td>The mobile experience is a browser-rendered shell. Camera capture, push notifications, offline mode and app-store behaviour cannot be documented from this repository.</td></tr>
+      <tr><td>No backend observed</td><td><span class="pill v-unknown">High</span></td><td>All records are seeded client-side. Server validation, authorisation and persistence rules are unknown.</td></tr>
+      <tr><td>Single persona</td><td><span class="pill v-unknown">Medium</span></td><td>Only a State Admin session was available. Role-by-role restrictions (matrix in Chapter 6) are inferred, not tested.</td></tr>
+      <tr><td>Approval actions</td><td><span class="pill v-unknown">Medium</span></td><td>Approval and rejection states are visible as chips and approvals appear in notifications, but the senior-user action screens were not reachable.</td></tr>
+      <tr><td>Final submission</td><td><span class="pill v-unknown">Medium</span></td><td>The collection screen was reached and validated, but the final submit and its confirmation were not driven to completion.</td></tr>
+      <tr><td>Exact eligibility thresholds</td><td><span class="pill v-partial">Medium</span></td><td>The 12 questions and the 4-scheme result were observed; the precise rule per scheme is in scheme data that was not enumerated.</td></tr>
+      <tr><td>Report module</td><td><span class="pill v-partial">Low</span></td><td>Reports exist as a component in the codebase but were not exposed as a mobile destination in the walked navigation.</td></tr>
+      <tr><td>Accessibility conformance</td><td><span class="pill v-unknown">Low</span></td><td>Contrast, focus order and screen-reader labels were not audited systematically.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="chapter" id="ch20">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 20</div>
+    <h1>Glossary and coverage checklist</h1>
+  </div>
+  <p class="chapter-lead">Terms used in this handbook, and a final check that nothing was skipped.</p>
+
+  <h2>20.1 Glossary</h2>
+  <table class="compact">
+    <thead><tr><th style="width:22%">Term</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td>Applicant</td><td>A citizen whose profile has been captured; no scheme attached yet.</td></tr>
+      <tr><td>Application</td><td>One applicant linked to one scheme, carrying a status.</td></tr>
+      <tr><td>Beneficiary</td><td>An applicant whose application has been approved and is benefiting.</td></tr>
+      <tr><td>Collection</td><td>The scheme-specific data and document capture screen (“Document Verification”).</td></tr>
+      <tr><td>Designation</td><td>The organisational title a person holds (e.g. District Secretary).</td></tr>
+      <tr><td>Eligibility</td><td>Whether a citizen meets a scheme’s criteria; determined by the 12-question check or applicant attributes.</td></tr>
+      <tr><td>Guest</td><td>A visitor who has not signed in.</td></tr>
+      <tr><td>Mandalam</td><td>An organisational unit below the district.</td></tr>
+      <tr><td>My View</td><td>The default data scope, matching the signed-in user’s area.</td></tr>
+      <tr><td>Request</td><td>An internal help ticket raised for a citizen.</td></tr>
+      <tr><td>Role</td><td>A permission template (State Admin, Party Worker).</td></tr>
+      <tr><td>Scope</td><td>The geographic reach of a role (state, district, mandalam, ward).</td></tr>
+      <tr><td>OTP</td><td>One-time password; six digits, valid for five minutes.</td></tr>
+      <tr><td>Seeded data</td><td>Illustrative records built into the client for demonstration.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>20.2 Coverage checklist</h2>
+  <table class="compact">
+    <thead><tr><th style="width:62%">Requirement</th><th class="center" style="width:19%">Status</th><th>Where</th></tr></thead>
+    <tbody>
+      <tr><td>Application sitemap</td><td class="center">Done</td><td>Ch 4, FIG-001 to FIG-004</td></tr>
+      <tr><td>Information architecture</td><td class="center">Done</td><td>Ch 5, FIG-005</td></tr>
+      <tr><td>Role and permission matrices</td><td class="center">Done, partial verification</td><td>Ch 6, FIG-006 to FIG-007</td></tr>
+      <tr><td>Organisation and location hierarchy</td><td class="center">Done</td><td>Ch 7, FIG-008 to FIG-010</td></tr>
+      <tr><td>Screen-by-screen documentation with screenshots</td><td class="center">Done for all reachable screens</td><td>Ch 9, SCR-01 to SCR-14</td></tr>
+      <tr><td>Annotated screenshots with reference tables</td><td class="center">Done for 6 key screens</td><td>Ch 9</td></tr>
+      <tr><td>Flowcharts for every major journey</td><td class="center">Done, 8 journeys</td><td>Ch 10, FIG-012 to FIG-019</td></tr>
+      <tr><td>Input field documentation</td><td class="center">Done</td><td>Ch 11</td></tr>
+      <tr><td>Business rules with IDs</td><td class="center">Done, 14 rules</td><td>Ch 12</td></tr>
+      <tr><td>Search, filter, sort and grouping</td><td class="center">Done</td><td>Ch 13, FIG-020 to FIG-021</td></tr>
+      <tr><td>Dashboard and metrics</td><td class="center">Done</td><td>Ch 14, FIG-022</td></tr>
+      <tr><td>Technical architecture</td><td class="center">Done</td><td>Ch 15, FIG-023 to FIG-025</td></tr>
+      <tr><td>Entity relationship diagram</td><td class="center">Done</td><td>Ch 16, FIG-026</td></tr>
+      <tr><td>Design system</td><td class="center">Done</td><td>Ch 17</td></tr>
+      <tr><td>QA scenarios</td><td class="center">Done, derived</td><td>Ch 18</td></tr>
+      <tr><td>Gaps and unverified areas</td><td class="center">Done</td><td>Ch 19</td></tr>
+      <tr><td>Glossary</td><td class="center">Done</td><td>Ch 20</td></tr>
+      <tr><td>No desktop screens included</td><td class="center">Confirmed</td><td>Entire document</td></tr>
+      <tr><td>No application changes made</td><td class="center">Confirmed</td><td>Read-only review</td></tr>
+    </tbody>
+  </table>
+
+  <div class="ok"><b>Final statement</b>
+    This handbook documents the mobile application only. It was produced by read-only inspection and live navigation. No screen, component, style or data file in the application was modified. Where evidence was insufficient, the document says so rather than inventing behaviour.
+  </div>
+
+  <p class="topbar-note">Prepared 8 December 2026 · Version 1.0 · Screenshots captured from the running application with illustrative demo data.</p>
+</section>
+
+<script src="assets/mermaid.min.js"></script>
+<script>
+  window.__ready = false;
+  (async () => {
+    try {
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: "base",
+        themeVariables: {
+          fontFamily: "Segoe UI, Arial, sans-serif",
+          fontSize: "13px",
+          primaryColor: "#eef2ff",
+          primaryBorderColor: "#1f3a8a",
+          primaryTextColor: "#101828",
+          lineColor: "#5b6472",
+          secondaryColor: "#fff1e8",
+          tertiaryColor: "#f7f9fc",
+          clusterBkg: "#ffffff",
+          clusterBorder: "#c9d2e2",
+          edgeLabelBackground: "#ffffff"
+        },
+        flowchart: { curve: "basis", nodeSpacing: 38, rankSpacing: 46, padding: 10 },
+        sequence: { actorMargin: 42, messageMargin: 34 },
+        er: { layoutDirection: "TB", minEntityWidth: 100 }
+      });
+      await mermaid.run({ querySelector: ".mermaid" });
+      window.__ready = true;
+    } catch (e) {
+      window.__error = String(e && e.stack || e);
+      window.__ready = true;
+    }
+  })();
+</script>
+</body>
+</html>

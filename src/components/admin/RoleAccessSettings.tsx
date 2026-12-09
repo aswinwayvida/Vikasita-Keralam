@@ -462,6 +462,31 @@ const MANAGED_USERS_KEY = "vk-managed-desktop-users-v3";
 const DESKTOP_ROLES = ["Specific Role", "Sub Admin", "Support Admin"];
 
 export function loadManagedDesktopUsers(): ManagedUser[] {
+  // Expand the hand-written roster to one worker per assembly constituency so
+  // every organisational district and assembly mandalam is represented.
+  const expandUsersForHierarchy = (base: AppUser[]): AppUser[] => {
+    if (!base.length || base.length >= 1400) return base;
+    return constituencies.flatMap((constituency, cIndex) => Array.from({ length: 10 }, (_, k) => { const index = cIndex * 10 + k;
+      const template = base[index % base.length];
+      const orgs = organisationalDistricts.filter((o) =>
+        o.id.startsWith(`od-${constituency.districtId}`)
+      );
+      const org = orgs.length ? orgs[index % orgs.length] : undefined;
+      const district = districts.find((d) => d.id === constituency.districtId);
+      return {
+        ...template,
+        id: `USR-GEN-${index + 1}`,
+        name: `${template.name} ${index + 1}`,
+        mobile: `9${String(455000000 + index * 37).slice(0, 9)}`,
+        email: `user${index + 1}@bjpkerala.org`,
+        districtId: constituency.districtId,
+        districtNameEn: district?.en ?? template.districtNameEn,
+        ...(org ? { orgDistrictEn: org.en } : {}),
+        mandalamEn: constituency.en,
+      } as AppUser;
+    }));
+  };
+
   const sanitizeUsers = (list: (AppUser | ManagedUser)[]): ManagedUser[] => {
     return list
       .filter((u) => {
@@ -491,23 +516,23 @@ export function loadManagedDesktopUsers(): ManagedUser[] {
       });
   };
 
-  if (typeof window === "undefined") return sanitizeUsers(mockUsers);
+  if (typeof window === "undefined") return sanitizeUsers(expandUsersForHierarchy(mockUsers));
   try {
     const raw = localStorage.getItem(MANAGED_USERS_KEY);
     if (!raw) {
-      const sanitized = sanitizeUsers(mockUsers);
+      const sanitized = sanitizeUsers(expandUsersForHierarchy(mockUsers));
       localStorage.setItem(MANAGED_USERS_KEY, JSON.stringify(sanitized));
       return sanitized;
     }
     const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length === 100) {
+    if (Array.isArray(parsed) && parsed.length >= 1400) {
       return sanitizeUsers(parsed);
     }
-    const sanitized = sanitizeUsers(mockUsers);
+    const sanitized = sanitizeUsers(expandUsersForHierarchy(mockUsers));
     localStorage.setItem(MANAGED_USERS_KEY, JSON.stringify(sanitized));
     return sanitized;
   } catch {
-    return sanitizeUsers(mockUsers);
+    return sanitizeUsers(expandUsersForHierarchy(mockUsers));
   }
 }
 
@@ -2942,8 +2967,8 @@ export function RoleAccessSettings({
     : selectedAreas.length ? ["none", "ward"]
     : selectedMandalams.length ? ["none", "area"]
     : selectedOrgDistricts.length ? ["none", "mandalam"]
-    : selectedRegions.length ? ["none", "orgDistrict"]
-    : ["none", "region", "orgDistrict", "orgLevel"];
+    : selectedRegions.length ? ["none", "orgDistrict", "mandalam"]
+    : ["none", "region", "orgDistrict", "mandalam"];
   const groupOptionsKey = groupOptions.join(",");
   useEffect(() => {
     if (!groupOptionsKey.split(",").includes(userGroupBy)) {
@@ -2955,7 +2980,7 @@ export function RoleAccessSettings({
     const groups = new Map<string, { label: string; users: ManagedUser[] }>();
     for (const user of sortedUsers) {
       const raw = userGroupBy === "orgLevel" ? (user.orgLevel || "").trim()
-        : userGroupBy === "none" ? "" : userLocationValue(user, userGroupBy, "en").trim();
+        : userGroupBy === "none" ? "" : userGroupBy === "mandalam" ? (user.mandalamEn || getUserMandalam(user)).trim() : userLocationValue(user, userGroupBy, "en").trim();
       const key = raw.toLocaleLowerCase();
       const label = raw ? (userGroupBy === "orgLevel" ? raw : userLocationValue(user, userGroupBy as UserColumn, lang).trim() || raw) : tr("Not Assigned", "നിയോഗിച്ചിട്ടില്ല");
       const group = groups.get(key) || { label, users: [] };
@@ -2968,6 +2993,13 @@ export function RoleAccessSettings({
     const start = (userPage - 1) * 12;
     return sortedUsers.slice(start, start + 12);
   }, [sortedUsers, userPage]);
+
+  // Every accordion starts closed whenever the grouping changes.
+  const userGroupSignature = userGroups.map((group) => group.key).join("|");
+  useEffect(() => {
+    setCollapsedUserGroups(userGroups.map((group) => group.key));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userGroupSignature]);
 
   const handleExportData = () => {
     if (activeTab === "roles") {
@@ -4635,12 +4667,26 @@ export function RoleAccessSettings({
                                 onChange={(val) => setDraftUserGroupBy(val as UserGroupKey)}
                                 options={[
                                   { value: "none", label: tr("No Grouping", "ഗ്രൂപ്പിംഗ് ഇല്ല") },
-                                  { value: "region", label: tr("Region", "മേഖല") },
-                                  { value: "orgDistrict", label: tr("Organisational District", "സംഘടനാ ജില്ല") },
-                                  { value: "orgLevel", label: tr("Organisational Level", "സംഘടനാ തലം") },
-                                  { value: "mandalam", label: tr("Assembly Mandalam", "നിയമസഭാ മണ്ഡലം") },
-                                  { value: "area", label: tr("Area", "ഏരിയ") },
-                                  { value: "ward", label: tr("Ward", "വാർഡ്") },
+                                  ...(draftUserLocationLevel === "state"
+                                    ? (["region", "orgDistrict", "mandalam"] as UserGroupKey[])
+                                    : draftUserLocationLevel === "region"
+                                      ? (["orgDistrict", "mandalam"] as UserGroupKey[])
+                                      : draftUserLocationLevel === "org_district"
+                                        ? (["mandalam"] as UserGroupKey[])
+                                        : draftUserLocationLevel === "mandalam"
+                                          ? (["area"] as UserGroupKey[])
+                                          : []
+                                  ).map((option) => ({
+                                    value: option,
+                                    label:
+                                      option === "region"
+                                        ? tr("Region", "മേഖല")
+                                        : option === "orgDistrict"
+                                          ? tr("Organisational District", "സംഘടനാ ജില്ല")
+                                          : option === "mandalam"
+                                            ? tr("Assembly Mandalam", "നിയമസഭാ മണ്ഡലം")
+                                            : tr("Area", "ഏരിയ"),
+                                  })),
                                 ]}
                               />
                             </div>
@@ -6022,12 +6068,46 @@ export function RoleAccessSettings({
               <tbody className="divide-y divide-border/60 font-semibold">
                 {(userGroupBy === "none" ? [{ key: "flat", label: "", users: paginatedUsers }] : userGroups).map((group) => (
                   <Fragment key={group.key}>
-                    {userGroupBy !== "none" && <tr className="bg-muted/40"><td colSpan={1 + userColumnOrder.filter((key) => visibleColumns[key]).length} className="p-0"><button type="button" aria-expanded={!collapsedUserGroups.includes(group.key)} onClick={() => setCollapsedUserGroups((previous) => previous.includes(group.key) ? previous.filter((key) => key !== group.key) : [...previous, group.key])} className="flex w-full items-center gap-2 px-3 py-2 text-left font-bold text-foreground">{collapsedUserGroups.includes(group.key) ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}<span>{group.label}</span><span className="text-muted-foreground">({group.users.length})</span></button></td></tr>}
-                    {!collapsedUserGroups.includes(group.key) && group.users.map((user) => (
+                    {userGroupBy !== "none" && (() => {
+                    const groupColumns = userColumnOrder.filter((key) => visibleColumns[key]);
+                    const metricsVisible = ["applications", "approved", "rejected", "inReview", "pending"].some((k) => (visibleColumns as Record<string, boolean>)[k]);
+                    const totals = group.users.reduce((acc, u) => { const m = getUserMetrics(u); return { applications: acc.applications + m.applications, beneficiaries: acc.beneficiaries + m.approved, rejected: acc.rejected + m.rejected, inReview: acc.inReview + m.inReview, pending: acc.pending + m.pending }; }, { applications: 0, beneficiaries: 0, rejected: 0, inReview: 0, pending: 0 });
+                    const cluster = [["applications", totals.applications, "bg-slate-700"], ["beneficiaries", totals.beneficiaries, "bg-emerald-600"], ["rejected", totals.rejected, "bg-red-600"], ["inReview", totals.inReview, "bg-blue-600"], ["pending", totals.pending, "bg-orange-600"]].filter(([key]) => userAppStatusFilter === "all" || key === (userAppStatusFilter === "review" ? "inReview" : userAppStatusFilter === "beneficiary" ? "beneficiaries" : userAppStatusFilter)).map(([key, value, colour]) => (
+                      <span key={String(key)} className={cn("inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[10px] font-bold tabular-nums text-white", Number(value) === 0 ? "bg-slate-300 dark:bg-slate-700" : String(colour))}>{value}</span>
+                    ));
+                    return (
+                      <tr className="bg-white dark:bg-slate-900 border-b border-border/60">
+                        <td className="w-0 py-5" />
+                        {groupColumns.map((columnKey, index) => {
+                          const metricValue = (totals as Record<string, number>)[columnKey === "approved" ? "beneficiaries" : columnKey];
+                          const tone = columnKey === "applications" ? "bg-slate-700" : columnKey === "approved" ? "bg-emerald-600" : columnKey === "rejected" ? "bg-red-600" : columnKey === "inReview" ? "bg-blue-600" : columnKey === "pending" ? "bg-orange-600" : "";
+                          const isLast = index === groupColumns.length - 1;
+                          return (
+                            <td key={`g-${group.key}-${columnKey}`} className="pl-0 pr-3 py-5">
+                              {index === 0 ? (
+                                <button type="button" aria-expanded={!collapsedUserGroups.includes(group.key)} onClick={() => setCollapsedUserGroups((previous) => previous.includes(group.key) ? previous.filter((key) => key !== group.key) : [...previous, group.key])} className="flex w-full items-center gap-1.5 text-left">
+                                  <ChevronRight className={cn("h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform", !collapsedUserGroups.includes(group.key) && "rotate-90 text-[#FF6900]")} aria-hidden="true" />
+                                  <Users className="h-4 w-4 shrink-0 text-[#FF6900]" aria-hidden="true" />
+                                  <span className="truncate text-[12px] font-semibold text-slate-800 dark:text-slate-100">{group.label}</span>
+                                  <span className="text-[11px] font-semibold text-muted-foreground">({group.users.length})</span>
+                                </button>
+                              ) : metricValue !== undefined && (userAppStatusFilter === "all" || (userAppStatusFilter === "total" && columnKey === "applications") || (userAppStatusFilter === "beneficiary" && columnKey === "approved") || (userAppStatusFilter === "rejected" && columnKey === "rejected") || (userAppStatusFilter === "review" && columnKey === "inReview") || (userAppStatusFilter === "pending" && columnKey === "pending")) ? (
+                                <span className={cn("inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[10px] font-bold tabular-nums text-white", metricValue === 0 ? "bg-slate-300 dark:bg-slate-700" : tone)}>{metricValue}</span>
+                              ) : isLast && !metricsVisible ? (
+                                <div className="flex justify-end gap-5 pr-3">{cluster}</div>
+                              ) : null}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })()}
+                   {!collapsedUserGroups.includes(group.key) && group.users.map((user) => (
                   <tr
                     key={user.id}
                     className={cn(
                       "transition-colors hover:bg-muted/40",
+                      userGroupBy !== "none" && "bg-slate-50/60 dark:bg-slate-900/40 border-l-2 border-l-[#FF6900]/40",
                       selectedTableUserIds.includes(user.id) && "bg-primary/5",
                     )}
                   >

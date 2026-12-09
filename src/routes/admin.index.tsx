@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { cn } from "@/lib/utils";
 import {
   Sheet,
@@ -8,17 +8,27 @@ import {
   SheetDescription,
   SheetFooter,
 } from "@/components/ui/sheet";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   AlertCircle,
   AlertTriangle,
   ArrowDownRight,
   ArrowRight,
   ArrowUpRight,
+  Award,
   BarChart3,
   Building2,
   Calendar,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock3,
@@ -26,7 +36,6 @@ import {
   Download,
   FileText,
   FileCheck2,
-  Filter,
   HeartHandshake,
   Layers,
   LineChart,
@@ -34,18 +43,19 @@ import {
   Maximize2,
   MessageCircle,
   MessageSquare,
+  Plus,
   Radio,
   RefreshCw,
   Search,
   Send,
   Share2,
+  ShieldCheck,
   Sparkles,
   Trophy,
   UserCheck,
   UserPlus,
   Users,
   UserX,
-  X,
   Zap,
   Smartphone,
 } from "lucide-react";
@@ -71,7 +81,7 @@ import {
   serviceTrendData,
   orgPerformanceData,
 } from "@/data/admin-dashboard-metrics";
-import { districts, constituencies } from "@/data/geo";
+import { districts } from "@/data/geo";
 import { SchemeDemandAndEligibility } from "@/components/admin/SchemeDemandAndEligibility";
 import { DatePickerModal } from "@/components/admin/DatePickerModal";
 
@@ -303,7 +313,7 @@ function DashboardDateFilter({ lang }: { lang: "en" | "ml" }) {
         }`;
 
   return (
-    <div className="flex h-8 items-center rounded-xl sm:rounded-lg border border-border bg-background p-0.5 shadow-2xs shrink-0">
+    <div className="flex h-8 items-center rounded-xl sm:rounded-lg border border-border bg-white p-0.5 shadow-2xs shrink-0">
       <button
         type="button"
         onClick={() => stepAppliedMonth(-1)}
@@ -538,6 +548,7 @@ function DashboardDateFilter({ lang }: { lang: "en" | "ml" }) {
 
 export function AdminDashboard() {
   const { lang, setLang } = useLang();
+  const navigate = useNavigate();
   const [currentRole, setCurrentRole] = useState<UserRole>("STATE_ADMIN");
   const [period, setPeriod] = useState("30d");
   const [dashboardDate, setDashboardDate] = useState<Date>(new Date(2026, 9, 1));
@@ -559,349 +570,116 @@ export function AdminDashboard() {
     return `${monthStr} ${date.getFullYear()}`;
   };
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
-  const [selectedScheme, setSelectedScheme] = useState("ALL");
-  const [selectedStatus, setSelectedStatus] = useState("ALL");
-  const [searchQuery, setSearchQuery] = useState("");
   const [beneficiaryTab, setBeneficiaryTab] = useState<"district" | "recent">("district");
-
-  // Geography Drill-Down State
-  const [selectedLocationLevel, setSelectedLocationLevel] = useState("BOOTH");
-  const [selectedRegion, setSelectedRegion] = useState("ALL");
-  const [selectedDistrict, setSelectedDistrict] = useState("ALL");
-  const [selectedMandalam, setSelectedMandalam] = useState("ALL");
-  const [selectedArea, setSelectedArea] = useState("ALL");
-  const [selectedBooth, setSelectedBooth] = useState("ALL");
 
   // Mobile App Preview State
   const [mobileTab, setMobileTab] = useState<AdminMobileTab>("overview");
   const [isMobileFrameActive, setIsMobileFrameActive] = useState(false);
   const [isMobileModalOpen, setIsMobileModalOpen] = useState(false);
 
-  // Filter Popover State
-  const [isFilterOpen, setIsFilterOpen] = useState(false);
-  const filterRef = useRef<HTMLDivElement>(null);
-
   const handleMobileTabChange = (tab: AdminMobileTab) => {
     setMobileTab(tab);
     if ((tab as string) === "users" || tab === "schemes" || tab === "applications") {
       setIsMobileModalOpen(true);
-    } else if ((tab as string) === "more") {
-      setIsFilterOpen(true);
     }
   };
 
-  // Close filter panel on click outside
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (filterRef.current && !filterRef.current.contains(event.target as Node)) {
-        setIsFilterOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  const locationLevelOptions = [
-    { value: "STATE", label: lang === "ml" ? "സംസ്ഥാനം" : "State" },
-    { value: "REGION", label: lang === "ml" ? "റീജിയൻ" : "Region" },
-    { value: "DISTRICT", label: lang === "ml" ? "ഓർഗനൈസേഷൻ ജില്ല" : "Org District" },
-    { value: "MANDALAM", label: lang === "ml" ? "നിയമസഭാ മണ്ഡലം" : "Assembly Mandalam" },
-    { value: "AREA", label: lang === "ml" ? "ഏരിയ" : "Area" },
-    { value: "BOOTH", label: lang === "ml" ? "വാർഡ് / ബൂത്ത്" : "Ward / Booth" },
+  const quickActions = [
+    {
+      id: "create-application",
+      label: lang === "ml" ? "അപേക്ഷ സൃഷ്ടിക്കുക" : "Create Application",
+      description: lang === "ml" ? "പുതിയ അപേക്ഷ രേഖപ്പെടുത്തുക" : "Submit a new citizen application",
+      icon: FileText,
+      onSelect: () => navigate({ to: "/admin/applications/new" }),
+    },
+    {
+      id: "create-user",
+      label: lang === "ml" ? "ഉപയോക്താവിനെ സൃഷ്ടിക്കുക" : "Create User",
+      description: lang === "ml" ? "പുതിയ അഡ്മിൻ അല്ലെങ്കിൽ ടീം അംഗം" : "Add a new user account",
+      icon: UserPlus,
+      onSelect: () => navigate({ to: "/admin/settings/new-user", search: { editUserId: undefined } }),
+    },
+    {
+      id: "create-role",
+      label: lang === "ml" ? "റോൾ സൃഷ്ടിക്കുക" : "Create Role",
+      description: lang === "ml" ? "പുതിയ അനുമതി റോൾ നിർവചിക്കുക" : "Define a new access role",
+      icon: ShieldCheck,
+      onSelect: () => navigate({ to: "/admin/settings/new-role", search: { editRoleId: undefined, returnTo: "/admin" } }),
+    },
+    {
+      id: "create-designations",
+      label: lang === "ml" ? "തസ്തിക സൃഷ്ടിക്കുക" : "Create Designations",
+      description: lang === "ml" ? "പുതിയ ഓർഗനൈസേഷൻ തസ്തിക ചേർക്കുക" : "Add a new designation",
+      icon: Award,
+      onSelect: () =>
+        navigate({
+          to: "/admin/settings",
+          search: { tab: "designations", mode: undefined, openCreate: "true", returnTo: "/admin" },
+        }),
+    },
   ];
-
-  const districtOptions = [
-    { value: "ALL", label: lang === "ml" ? "എല്ലാ ഓർഗനൈസേഷൻ ജില്ലകളും" : "All Org Districts" },
-    ...districts.map((d) => ({
-      value: d.id,
-      label: d[lang],
-    })),
-  ];
-
-  const regionOptions = [
-    { value: "ALL", label: lang === "ml" ? "എല്ലാ റീജിയണുകളും" : "All Regions" },
-    { value: "SOUTH", label: lang === "ml" ? "തെക്കൻ റീജിയൻ" : "South Region" },
-    { value: "CENTRAL", label: lang === "ml" ? "മധ്യ റീജിയൻ" : "Central Region" },
-    { value: "NORTH", label: lang === "ml" ? "വടക്കൻ റീജിയൻ" : "North Region" },
-  ];
-
-  const areaOptions = [
-    { value: "ALL", label: lang === "ml" ? "എല്ലാ ഏരിയകളും" : "All Areas" },
-    { value: "AREA_1", label: lang === "ml" ? "ഏരിയ 01" : "Area 01" },
-    { value: "AREA_2", label: lang === "ml" ? "ഏരിയ 02" : "Area 02" },
-    { value: "AREA_3", label: lang === "ml" ? "ഏരിയ 03" : "Area 03" },
-  ];
-
-  const filteredMandalams = selectedDistrict === "ALL" 
-    ? constituencies 
-    : constituencies.filter((c) => c.districtId === selectedDistrict);
-
-  const boothOptions = [
-    { value: "ALL", label: lang === "ml" ? "എല്ലാ വാർഡുകളും / ബൂത്തുകളും" : "All Wards / Booths" },
-    { value: "Booth 01", label: lang === "ml" ? "വാർഡ് 01 / ബൂത്ത് 01" : "Ward 01 / Booth 01" },
-    { value: "Booth 02", label: lang === "ml" ? "വാർഡ് 02 / ബൂത്ത് 02" : "Ward 02 / Booth 02" },
-    { value: "Booth 03", label: lang === "ml" ? "വാർഡ് 03 / ബൂത്ത് 03" : "Ward 03 / Booth 03" },
-    { value: "Booth 04", label: lang === "ml" ? "വാർഡ് 04 / ബൂത്ത് 04" : "Ward 04 / Booth 04" },
-  ];
-
-  const activeFiltersCount =
-    (selectedLocationLevel !== "STATE" ? 1 : 0) +
-    (selectedScheme !== "ALL" ? 1 : 0) +
-    (selectedStatus !== "ALL" ? 1 : 0) +
-    (searchQuery.trim() !== "" ? 1 : 0) +
-    (selectedDistrict !== "ALL" ? 1 : 0) +
-    (selectedMandalam !== "ALL" ? 1 : 0) +
-    (selectedBooth !== "ALL" ? 1 : 0);
-
-  const handleResetFilters = () => {
-    setSelectedLocationLevel("STATE");
-    setSelectedScheme("ALL");
-    setSelectedStatus("ALL");
-    setSearchQuery("");
-    setSelectedRegion("ALL");
-    setSelectedDistrict("ALL");
-    setSelectedMandalam("ALL");
-    setSelectedArea("ALL");
-    setSelectedBooth("ALL");
-  };
 
   return (
     <div className="space-y-6 pb-12 text-foreground">
       {/* Merged Single Section Container */}
       <div className="rounded-2xl border border-border bg-card p-3 sm:p-4 shadow-xs space-y-3">
-        {/* Top Header Row with Title & Period / Filter Controls */}
+        {/* Top Header Row with Title & Period / Quick Action Controls */}
         <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between border-b border-border/80 pb-2.5">
           <div className="space-y-0.5 max-w-2xl">
             <h1 className="font-display text-[20px] font-bold text-foreground flex items-center gap-2">
-              <span>{lang === "ml" ? "അവലോകനം" : "Overview"}</span>
+              <span>{lang === "ml" ? "തിരികെ സ്വാഗതം ജയസൂര്യ!" : "Welcome Back Jayasurya!"}</span>
               <span className="inline-block text-[20px] animate-bounce hover:scale-125 transition-transform duration-300 cursor-pointer">🪷</span>
             </h1>
           </div>
 
-          {/* Period & Filter Controls */}
+          {/* Period & Quick Action Controls */}
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0 self-start lg:self-center">
             {/* Date Filter */}
             <DashboardDateFilter lang={lang} />
 
-            {/* Filter Control */}
-            <div className="relative" ref={filterRef}>
-              <button
-                type="button"
-                onClick={() => setIsFilterOpen(!isFilterOpen)}
-                className={`h-8 rounded-xl sm:rounded-lg border px-3 text-xs font-bold shadow-2xs transition-all flex items-center gap-2 cursor-pointer ${
-                  activeFiltersCount > 0 || isFilterOpen
-                    ? "border-primary bg-primary/5 text-primary"
-                    : "border-border bg-background text-foreground hover:bg-muted"
-                }`}
-              >
-                <Filter className="h-3.5 w-3.5" />
-                <span>{lang === "ml" ? "ഫിൽട്ടറുകൾ" : "Filter"}</span>
-                {activeFiltersCount > 0 && (
-                  <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-extrabold text-primary-foreground">
-                    {activeFiltersCount}
-                  </span>
-                )}
-              </button>
-
-              {/* Filter Right-Sided Drawer Popup */}
-              {isFilterOpen && (
-                <div
-                  className="fixed inset-0 z-[100] flex justify-end bg-black/50 transition-opacity animate-in fade-in duration-200"
-                  onClick={() => setIsFilterOpen(false)}
+            {/* Quick Action Multipurpose Button */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-xl sm:rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground shadow-2xs hover:bg-primary/90 transition-all cursor-pointer"
                 >
-                  <div
-                    className="w-full max-w-sm h-full bg-card p-5 shadow-2xl transition-all border-l border-border animate-in slide-in-from-right duration-300 overflow-y-auto flex flex-col justify-between"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <div className="space-y-5">
-                      {/* Header */}
-                      <div className="flex items-center justify-between border-b border-border pb-3">
-                        <div className="flex items-center gap-2">
-                          <Filter className="h-4 w-4 text-primary" />
-                          <span className="text-sm font-extrabold text-foreground uppercase tracking-wider">
-                            {lang === "ml" ? "ഹോം ഫിൽട്ടർ" : "HOME FILTER"}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setIsFilterOpen(false)}
-                          className="flex h-7 w-7 items-center justify-center rounded-full bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground transition-colors cursor-pointer"
-                        >
-                          <X className="h-4 w-4" />
-                        </button>
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>{lang === "ml" ? "ക്വിക്ക് ആക്ഷൻ" : "Quick Action"}</span>
+                  <ChevronDown className="h-3.5 w-3.5 opacity-90" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-60 rounded-xl p-1.5">
+                <DropdownMenuLabel className="px-2 py-1.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  {lang === "ml" ? "വേഗത്തിലുള്ള പ്രവർത്തനങ്ങൾ" : "Quick Actions"}
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {quickActions.map((action) => {
+                  const Icon = action.icon;
+                  return (
+                    <DropdownMenuItem
+                      key={action.id}
+                      onSelect={() => {
+                        void action.onSelect();
+                      }}
+                      className="flex items-start gap-2.5 rounded-lg px-2.5 py-2 cursor-pointer"
+                    >
+                      <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                        <Icon className="h-3.5 w-3.5" />
                       </div>
-
-                      {/* Location & Geography Filter */}
-                      <div className="space-y-3.5">
-                        {/* Select Location Level */}
-                        <div className="space-y-1.5">
-                          <label className="text-[11px] font-bold text-slate-600">
-                            {lang === "ml" ? "ലൊക്കേഷൻ ലെവൽ തിരഞ്ഞെടുക്കുക" : "Select Location Level"}
-                          </label>
-                          <select
-                            value={selectedLocationLevel}
-                            onChange={(e) => setSelectedLocationLevel(e.target.value)}
-                            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-800 focus:border-primary focus:outline-none cursor-pointer shadow-2xs"
-                          >
-                            {locationLevelOptions.map((opt) => (
-                              <option key={opt.value} value={opt.value}>
-                                {opt.label}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        {/* State */}
-                        {(selectedLocationLevel === "STATE" || selectedLocationLevel === "REGION") && (
-                          <div className="space-y-1.5">
-                            <label className="text-[11px] font-bold text-slate-600">
-                              {lang === "ml" ? "സംസ്ഥാനം" : "State"}
-                            </label>
-                            <input
-                              type="text"
-                              disabled
-                              value={lang === "ml" ? "കേരള സംസ്ഥാനം" : "Kerala State"}
-                              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-800 cursor-not-allowed opacity-90 shadow-2xs"
-                            />
-                          </div>
-                        )}
-
-                        {/* Region */}
-                        {selectedLocationLevel === "REGION" && (
-                          <div className="space-y-1.5">
-                            <label className="text-[11px] font-bold text-slate-600">
-                              {lang === "ml" ? "റീജിയൻ" : "Region"}
-                            </label>
-                            <select
-                              value={selectedRegion}
-                              onChange={(e) => setSelectedRegion(e.target.value)}
-                              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-800 focus:border-primary focus:outline-none cursor-pointer shadow-2xs"
-                            >
-                              {regionOptions.map((opt) => (
-                                <option key={opt.value} value={opt.value}>
-                                  {opt.label}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                        )}
-
-                        {/* Org District */}
-                        {["DISTRICT", "MANDALAM", "AREA", "BOOTH"].includes(selectedLocationLevel) && (
-                          <div className="space-y-1.5">
-                            <label className="text-[11px] font-bold text-slate-600">
-                              {lang === "ml" ? "ഓർഗനൈസേഷൻ ജില്ല" : "Org District"}
-                            </label>
-                            <select
-                              value={selectedDistrict}
-                              onChange={(e) => {
-                                setSelectedDistrict(e.target.value);
-                                setSelectedMandalam("ALL");
-                                setSelectedArea("ALL");
-                                setSelectedBooth("ALL");
-                              }}
-                              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-800 focus:border-primary focus:outline-none cursor-pointer shadow-2xs"
-                            >
-                              {districtOptions.map((opt) => (
-                                <option key={opt.value} value={opt.value}>
-                                  {opt.label}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                        )}
-
-                        {/* Assembly Mandalam */}
-                        {["MANDALAM", "AREA", "BOOTH"].includes(selectedLocationLevel) && (
-                          <div className="space-y-1.5">
-                            <label className="text-[11px] font-bold text-slate-600">
-                              {lang === "ml" ? "നിയമസഭാ മണ്ഡലം" : "Assembly Mandalam"}
-                            </label>
-                            <select
-                              value={selectedMandalam}
-                              onChange={(e) => {
-                                setSelectedMandalam(e.target.value);
-                                setSelectedArea("ALL");
-                                setSelectedBooth("ALL");
-                              }}
-                              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-800 focus:border-primary focus:outline-none cursor-pointer shadow-2xs"
-                            >
-                              <option value="ALL">{lang === "ml" ? "എല്ലാ മണ്ഡലങ്ങളും" : "All Mandalams"}</option>
-                              {filteredMandalams.map((m) => (
-                                <option key={m.id} value={m.id}>
-                                  {m[lang]}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                        )}
-
-                        {/* Area */}
-                        {["AREA", "BOOTH"].includes(selectedLocationLevel) && (
-                          <div className="space-y-1.5">
-                            <label className="text-[11px] font-bold text-slate-600">
-                              {lang === "ml" ? "ഏരിയ" : "Area"}
-                            </label>
-                            <select
-                              value={selectedArea}
-                              onChange={(e) => {
-                                setSelectedArea(e.target.value);
-                                setSelectedBooth("ALL");
-                              }}
-                              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-800 focus:border-primary focus:outline-none cursor-pointer shadow-2xs"
-                            >
-                              {areaOptions.map((opt) => (
-                                <option key={opt.value} value={opt.value}>
-                                  {opt.label}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                        )}
-
-                        {/* Select Ward / Booth */}
-                        {selectedLocationLevel === "BOOTH" && (
-                          <div className="space-y-1.5">
-                            <label className="text-[11px] font-bold text-slate-600">
-                              {lang === "ml" ? "വാർഡ് / ബൂത്ത് തിരഞ്ഞെടുക്കുക" : "Select Ward / Booth"}
-                            </label>
-                            <select
-                              value={selectedBooth}
-                              onChange={(e) => setSelectedBooth(e.target.value)}
-                              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-800 focus:border-primary focus:outline-none cursor-pointer shadow-2xs"
-                            >
-                              {boothOptions.map((b) => (
-                                <option key={b.value} value={b.value}>
-                                  {b.label}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                        )}
+                      <div className="flex flex-col">
+                        <span className="text-xs font-bold text-foreground leading-tight">
+                          {action.label}
+                        </span>
+                        <span className="text-[11px] text-muted-foreground leading-tight mt-0.5">
+                          {action.description}
+                        </span>
                       </div>
-                    </div>
-
-                    {/* Panel Footer Buttons */}
-                    <div className="flex items-center justify-between border-t border-border pt-4 mt-auto">
-                      <button
-                        type="button"
-                        onClick={handleResetFilters}
-                        className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-all cursor-pointer shadow-2xs"
-                      >
-                        {lang === "ml" ? "റീസെറ്റ്" : "Reset"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setIsFilterOpen(false)}
-                        className="rounded-lg bg-primary px-5 py-2 text-xs font-bold text-primary-foreground hover:opacity-95 shadow-2xs transition-all cursor-pointer"
-                      >
-                        {lang === "ml" ? "ഫിൽട്ടറുകൾ പ്രയോഗിക്കുക" : "Apply Filters"}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
+                    </DropdownMenuItem>
+                  );
+                })}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
 

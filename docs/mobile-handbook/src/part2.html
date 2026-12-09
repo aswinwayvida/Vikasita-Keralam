@@ -1,0 +1,281 @@
+<!-- ============ CH4 ============ -->
+<section class="chapter" id="ch4">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 4</div>
+    <h1>Complete application sitemap</h1>
+  </div>
+  <p class="chapter-lead">Every module, screen and sub-view in the mobile app, in one map.</p>
+
+  <h2>4.1 Master sitemap</h2>
+  <p>The map below is the complete verified structure. Rounded shapes are entry/exit points, rectangles are screens, and diamonds are decision points.</p>
+
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart TD
+  A(["App open: /mobile"]) --> B{"Signed in?"}
+  B -->|"No"| G["Guest landing"]
+  B -->|"Yes"| H["Home dashboard"]
+
+  G --> G1["Popular schemes rail"]
+  G --> G2["Featured schemes list"]
+  G --> G3["Quick eligibility"]
+  G --> G4["Events and announcements"]
+  G --> G5["Login"]
+  G1 --> SD["Scheme details"]
+  G2 --> SD
+  G3 --> EL["Eligibility questionnaire, 12 steps"]
+  EL --> ER["Matched schemes result"]
+  G5 --> OTP["OTP verification"]
+  OTP --> H
+
+  H --> M1["Applications"]
+  H --> M2["Applicants"]
+  H --> M3["Users"]
+  H --> M4["Schemes"]
+  H --> M5["Beneficiaries"]
+  H --> M6["Requests"]
+  H --> M7["Settings"]
+  H --> M8["Notifications"]
+  H --> CR["Create applicant"]
+
+  M1 --> AL["Scheme application list"]
+  AL --> AD["Application detail"]
+  M2 --> PD["Applicant profile"]
+  M3 --> UD["User profile"]
+  M4 --> SD
+  SD --> AP["Apply for scheme"]
+  AP --> CR
+  M6 --> RD["Request details"]
+  RD --> CV["Convert to applications"]
+  CV --> CR
+  CR --> ES["Eligible schemes"]
+  ES --> COL["Document verification and collection"]
+  COL --> DONE(["Application recorded"])
+      </pre>
+    </div>
+    <figcaption><b>FIG-001 · Master sitemap.</b> The dashed-free tree shows the shortest path from launch to a recorded application. Source: live navigation of the running app.</figcaption>
+  </figure>
+
+  <h2>4.2 Guest module map</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart LR
+  GH["Guest landing"] --> PS["Popular schemes rail"]
+  GH --> FE["Featured schemes"]
+  GH --> QA["Quick and easy eligibility card"]
+  GH --> EV["Events and announcements"]
+  GH --> LI["Log in"]
+  PS --> SL["Schemes list, 8 schemes"]
+  FE --> SL
+  SL --> SD["Scheme details"]
+  SD --> QA
+  QA --> Q["Question 1 of 12 onwards"]
+  Q --> RES["Eligible scheme result"]
+      </pre>
+    </div>
+    <figcaption><b>FIG-002 · Guest journey map.</b> Every guest path ends in either scheme detail or the eligibility result; nothing is saved without sign-in.</figcaption>
+  </figure>
+
+  <h2>4.3 Signed-in module map</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart TD
+  HOME["Home dashboard"] --> APP["Applications"]
+  HOME --> APL["Applicants"]
+  HOME --> USR["Users"]
+  HOME --> SCH["Schemes"]
+  HOME --> BEN["Beneficiaries"]
+  HOME --> REQ["Requests"]
+  HOME --> SET["Settings"]
+  HOME --> NOT["Notifications"]
+  HOME --> FIL["Filter and sort sheet"]
+  HOME --> DRAW["Navigation drawer"]
+  DRAW --> HOME
+  DRAW --> APL
+  DRAW --> USR
+  DRAW --> SCH
+  DRAW --> APP
+  DRAW --> BEN
+  DRAW --> REQ
+  DRAW --> SET
+      </pre>
+    </div>
+    <figcaption><b>FIG-003 · Module map.</b> The drawer lists eight destinations; the bottom bar exposes five of them for thumb reach.</figcaption>
+  </figure>
+
+  <h2>4.4 Create-and-collect map</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart TD
+  S1["Step 1 · Mobile and name"] --> OTP["OTP verification"]
+  OTP --> S1B["Personal details"]
+  S1B --> S2["Step 2 · Address and location"]
+  S2 --> SAVE["Save profile"]
+  SAVE --> ES["Eligible schemes for applicant"]
+  ES --> SEL{"Scheme selected?"}
+  SEL -->|"No"| ES
+  SEL -->|"Yes"| VD["Verify document · scheme fields"]
+  VD --> UP["Upload required documents"]
+  UP --> FIN["Final details and follow-up"]
+  FIN --> REC(["Application recorded"])
+      </pre>
+    </div>
+    <figcaption><b>FIG-004 · Create-and-collect flow.</b> The applicant is created once, then multiple schemes can be collected against the same profile.</figcaption>
+  </figure>
+
+  <div class="note"><b>Reading tip</b>
+    Sections 9.1 to 9.11 document each screen individually, including what each button does, so the sitemap is a map rather than the whole story.
+  </div>
+</section>
+
+<!-- ============ CH5 ============ -->
+<section class="chapter" id="ch5">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 5</div>
+    <h1>Information architecture</h1>
+  </div>
+  <p class="chapter-lead">How information is grouped, and why the app is shaped this way.</p>
+
+  <h2>5.1 Three layers of information</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart TB
+  subgraph L1["Layer 1 · Task entry"]
+    direction LR
+    T1["Home"] --- T2["Applications"] --- T3["Create"] --- T4["Schemes"] --- T5["Requests"]
+  end
+  subgraph L2["Layer 2 · Collections"]
+    direction LR
+    C1["Applicants"] --- C2["Beneficiaries"] --- C3["Users"] --- C4["Notifications"]
+  end
+  subgraph L3["Layer 3 · Records"]
+    direction LR
+    R1["Applicant profile"] --- R2["Application detail"] --- R3["Scheme detail"] --- R4["Request detail"] --- R5["User profile"]
+  end
+  L1 --> L2 --> L3
+      </pre>
+    </div>
+    <figcaption><b>FIG-005 · Information architecture.</b> Layer 1 is reachable in one tap; layer 2 lives in the drawer; layer 3 is always a drill-down from a list.</figcaption>
+  </figure>
+
+  <h2>5.2 Grouping logic</h2>
+  <table class="compact">
+    <thead><tr><th style="width:20%">Group</th><th style="width:34%">What it contains</th><th>Grouping principle</th></tr></thead>
+    <tbody>
+      <tr><td>Applications</td><td>Every application, grouped by scheme with five counters</td><td>The scheme is the unit supervisors think in — “how is PM-KISAN doing in my district?”</td></tr>
+      <tr><td>Applicants</td><td>People, alphabetical by name</td><td>The person is the unit a worker thinks in when a citizen walks in.</td></tr>
+      <tr><td>Beneficiaries</td><td>People who have received a benefit</td><td>A success view, filterable by scheme.</td></tr>
+      <tr><td>Requests</td><td>Internal help tickets</td><td>A queue, ordered by recency, with ownership (“Assigned to”).</td></tr>
+      <tr><td>Users</td><td>Party workers</td><td>Organisational directory, showing designation and location.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>5.3 Naming conventions</h2>
+  <p>The app uses three words precisely, and they should not be used interchangeably:</p>
+  <ul>
+    <li><strong>Applicant</strong> — a citizen whose profile has been created. Has no scheme attached yet.</li>
+    <li><strong>Application</strong> — a link between one applicant and one scheme, with a status.</li>
+    <li><strong>Beneficiary</strong> — an applicant whose application has reached the approved/benefited state.</li>
+  </ul>
+  <div class="warn"><b>Consistency note</b>
+    In the interface, “Applicants” and “Beneficiaries” are separate modules while “Applications” is a third. A new team member should read them in that order: person → application → outcome.
+  </div>
+</section>
+
+<!-- ============ CH6 ============ -->
+<section class="chapter" id="ch6">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 6</div>
+    <h1>Roles, designations and permissions</h1>
+  </div>
+  <p class="chapter-lead">Who is who, and what the interface allows each of them to do.</p>
+
+  <h2>6.1 Role versus designation</h2>
+  <p>The app separates two ideas that are easy to confuse:</p>
+  <table class="compact">
+    <thead><tr><th style="width:18%">Concept</th><th style="width:34%">Meaning</th><th>Examples observed</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Role</strong></td><td>The permission template. It decides which actions are allowed.</td><td>State Admin, Party Worker</td></tr>
+      <tr><td><strong>Designation</strong></td><td>The organisational title a person holds. It decides where they sit in the hierarchy.</td><td>State President, State Convenor, District Secretary, District Convenor, District Coordinator, Mandalam President, Mandalam Secretary, Ward Convenor, Regional Convenor, Regional In-charge</td></tr>
+      <tr><td><strong>Role level</strong></td><td>The geographic scope attached to the role.</td><td>State, District, Mandalam, Ward</td></tr>
+    </tbody>
+  </table>
+  <p class="sig">Designations listed above were observed on user cards and in the drawer profile block. <span class="pill v-verified">Verified</span></p>
+
+  <h2>6.2 Role hierarchy</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart TD
+  SA["State Admin · full state scope"] --> DS["District Secretary · district scope"]
+  SA --> DC["District Convenor · district scope"]
+  SA --> DCO["District Coordinator · district scope"]
+  DS --> MP["Mandalam President · mandalam scope"]
+  DC --> MP
+  MP --> MS["Mandalam Secretary · mandalam scope"]
+  MS --> WC["Ward Convenor · ward scope"]
+  SA --> PW["Party Worker · assigned applicants"]
+  PW --> WC
+      </pre>
+    </div>
+    <figcaption><b>FIG-006 · Role hierarchy as implied by designations and scope.</b> Solid arrows show a broader scope supervising a narrower one. <span class="pill v-partial">Partially verified</span> — the visual hierarchy is inferred from labels, not from an explicit permission table in the mobile code.</figcaption>
+  </figure>
+
+  <h2>6.3 Module access matrix</h2>
+  <p>Legend: <strong>A</strong> allowed and observed, <strong>C</strong> conditional, <strong>—</strong> not present in the mobile app, <span class="pill v-unknown">?</span> unable to verify.</p>
+  <table class="compact">
+    <thead>
+      <tr><th>Module</th><th class="center">Guest</th><th class="center">Party Worker</th><th class="center">Mandalam / Ward</th><th class="center">District</th><th class="center">State Admin</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Landing and schemes browsing</td><td class="center">A</td><td class="center">A</td><td class="center">A</td><td class="center">A</td><td class="center">A</td></tr>
+      <tr><td>Eligibility questionnaire</td><td class="center">A</td><td class="center">A</td><td class="center">A</td><td class="center">A</td><td class="center">A</td></tr>
+      <tr><td>Dashboard counts</td><td class="center">—</td><td class="center">C</td><td class="center">C</td><td class="center">C</td><td class="center">A</td></tr>
+      <tr><td>Applicants list</td><td class="center">—</td><td class="center">C</td><td class="center">C</td><td class="center">C</td><td class="center">A</td></tr>
+      <tr><td>Create applicant</td><td class="center">—</td><td class="center">A</td><td class="center">A</td><td class="center">A</td><td class="center">A</td></tr>
+      <tr><td>Applications and detail</td><td class="center">—</td><td class="center">C</td><td class="center">C</td><td class="center">C</td><td class="center">A</td></tr>
+      <tr><td>Beneficiaries</td><td class="center">—</td><td class="center">C</td><td class="center">C</td><td class="center">C</td><td class="center">A</td></tr>
+      <tr><td>Requests and assignment</td><td class="center">—</td><td class="center">C</td><td class="center">C</td><td class="center">C</td><td class="center">A</td></tr>
+      <tr><td>Users directory</td><td class="center">—</td><td class="center">C</td><td class="center">C</td><td class="center">A</td><td class="center">A</td></tr>
+      <tr><td>Settings</td><td class="center">—</td><td class="center">A</td><td class="center">A</td><td class="center">A</td><td class="center">A</td></tr>
+    </tbody>
+  </table>
+  <div class="gapbox"><b>Verification limit</b>
+    The mobile build exposes one signed-in persona (State Admin) with a “Switch View” control. Per-role restriction of individual actions was therefore not exercised. The matrix above reflects what each module shows and what the code implies; it is <span class="pill v-partial">partially verified</span>, not a certified permission specification.
+  </div>
+
+  <h2>6.4 Record-level data access</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart LR
+  U["Signed-in worker"] --> S{"Scope of role"}
+  S -->|"State"| ALL["All districts"]
+  S -->|"District"| D["Own district records"]
+  S -->|"Mandalam"| M["Own mandalam records"]
+  S -->|"Ward"| W["Own ward records"]
+  S -->|"Party worker"| MY["Assigned applicants only"]
+  ALL --> L["Lists, counts, drill-down"]
+  D --> L
+  M --> L
+  W --> L
+  MY --> L
+      </pre>
+    </div>
+    <figcaption><b>FIG-007 · Record-level scope.</b> The dashboard labels the scope as “My View”, which changes with the signed-in role.</figcaption>
+  </figure>
+
+  <h2>6.5 What each role can do — plain language</h2>
+  <ul>
+    <li><strong>Everyone, including guests</strong> can look at schemes and check eligibility. This never requires an account.</li>
+    <li><strong>Party workers</strong> create applicant profiles and collect documents for the citizens they assist.</li>
+    <li><strong>Mandalam and ward level workers</strong> see the people and applications in their patch.</li>
+    <li><strong>District and state level users</strong> see aggregated counts across the areas below them and can drill into a scheme to see its application list.</li>
+    <li><strong>State Admin</strong> additionally manages the user directory and can switch the viewing scope.</li>
+  </ul>
+</section>

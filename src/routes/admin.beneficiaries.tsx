@@ -127,6 +127,7 @@ export interface BeneficiaryApplicant {
   applicantName: string;
   district: string;
   mandalam?: string;
+  orgDistrict?: string;
   area?: string;
   localBodyEn?: string;
   localBodyMl?: string;
@@ -323,60 +324,41 @@ const baseApplicantNames = [
   { name: "Jayan Kumar", district: "Thiruvananthapuram", mandalam: "Urban" },
 ];
 
-export const mockBeneficiaries: BeneficiaryApplicant[] = Array.from({ length: 36 }, (_, i) => {
-  const base = baseApplicantNames[i % baseApplicantNames.length];
+export const mockBeneficiaries: BeneficiaryApplicant[] = constituencies.map((c, i) => {
+  const district = districts.find((d) => d.id === c.districtId);
+  const ods = organisationalDistricts.filter((o) => o.id.startsWith(`od-${c.districtId}`));
+  const orgDistrict = ods.length ? ods[i % ods.length].en : district?.en ?? "";
   const statuses: BeneficiaryApplicant["status"][] = ["Active", "Verified", "In Review", "Pending"];
   const reviewers = ["Vishnu P.", "Anitha K.", "Rahul M.", "Nithya S.", "Meera R.", "Arjun K."];
-  const distObj = districts.find((d) => d.en.toLowerCase() === base.district.toLowerCase());
-  const distPanchayats = distObj ? panchayats.filter((p) => p.districtId === distObj.id) : [];
-  const lbObj = distPanchayats.length > 0 ? distPanchayats[i % distPanchayats.length] : undefined;
-  const localBodyEn = lbObj
-    ? lbObj.type === "corporation"
-      ? lbObj.en
-      : lbObj.type === "municipality"
-        ? `${lbObj.en} Municipality`
-        : `${lbObj.en} Grama Panchayat`
-    : undefined;
-  const localBodyMl = lbObj
-    ? lbObj.type === "corporation"
-      ? lbObj.ml
-      : lbObj.type === "municipality"
-        ? `${lbObj.ml} മുനിസിപ്പാലിറ്റി`
-        : `${lbObj.ml} ഗ്രാമപഞ്ചായത്ത്`
-    : undefined;
-  const lbWards = lbObj ? getWardsForLocalBody(lbObj.id) : [];
-  const wardObj = lbWards.length > 0 ? lbWards[i % lbWards.length] : undefined;
-  const wardEn = wardObj ? `Ward ${wardObj.number} — ${wardObj.nameEn}` : undefined;
-  const wardMl = wardObj ? `വാർഡ് ${wardObj.number} — ${wardObj.nameMl}` : undefined;
-  const createdTime = Date.UTC(2026, 10, 30 - i, 10, 0, 0);
+  const baseName = baseApplicantNames[i % baseApplicantNames.length].name;
+  const applicationsCount = 25 + (i % 12);
+  const approvedCount = 4 + (i % 3);
+  const rejectedCount = 4 + (Math.floor(i / 3) % 3);
+  const inReviewCount = 4 + (Math.floor(i / 9) % 3);
+  const pendingCount = applicationsCount - approvedCount - rejectedCount - inReviewCount;
+  const createdTime = Date.UTC(2026, 10, 30 - (i % 28), 10, 0, 0);
   const createdAt = new Date(createdTime).toISOString();
   const updatedAt = new Date(createdTime + ((i * 5) % 48) * 3600000).toISOString();
 
   return {
     id: `BEN-${8921 + i}`,
-    applicantName: `${base.name}${i >= 12 ? ` (${Math.floor(i / 12) + 1})` : ""}`,
-    district: base.district,
-    mandalam: base.mandalam,
-    area: `${base.mandalam} North`,
-    localBodyEn,
-    localBodyMl,
-    wardEn,
-    wardMl,
-    wardNumber: wardObj ? wardObj.number : null,
-    areaWard: wardEn ? `${base.mandalam} North, ${wardEn}` : `${base.mandalam} North`,
+    applicantName: `${baseName} ${i + 1}`,
+    district: district?.en ?? "",
+    orgDistrict,
+    mandalam: c.en,
+    area: `${c.en} Area`,
     createdAt,
     updatedAt,
-    applicationsCount: 2 + (i % 6),
-    approvedCount: 1 + (i % 4),
-    rejectedCount: i % 2,
-    inReviewCount: i % 3,
-    pendingCount: (i + 1) % 3,
+    applicationsCount,
+    approvedCount,
+    rejectedCount,
+    inReviewCount,
+    pendingCount,
     createdBy: reviewers[i % reviewers.length],
     status: statuses[i % statuses.length],
     mobile: `+91 9447${String(12345 + i * 111).slice(0, 5)}`,
   };
 });
-
 const availableReviewers = [
   "Vishnu P.",
   "Anitha K.",
@@ -1366,7 +1348,40 @@ function BeneficiariesPage() {
     | "local_body"
     | "ward"
     | "booth";
-  type ApplicantGroupBy = "none" | "district" | "mandalam" | "status" | "createdBy";
+  type ApplicantGroupBy = "none" | "region" | "org_district" | "mandalam" | "area";
+
+  // Child organisation levels available once a View By level is chosen.
+  const applicantGroupOptionsForLevel = (level: ApplicantLocationLevel): ApplicantGroupBy[] => {
+    switch (level) {
+      case "state":
+        return ["region", "org_district", "mandalam"];
+      case "region":
+        return ["org_district", "mandalam"];
+      case "org_district":
+        return ["mandalam"];
+      case "mandalam":
+        return ["area"];
+      default:
+        return [];
+    }
+  };
+
+  const GROUP_REGION_BY_DISTRICT: Record<string, string> = {
+    Thiruvananthapuram: "Southern Region",
+    Kollam: "Southern Region",
+    Pathanamthitta: "Southern Region",
+    Alappuzha: "Southern Region",
+    Kottayam: "Central Region",
+    Idukki: "Central Region",
+    Ernakulam: "Central Region",
+    Thrissur: "Central Region",
+    Palakkad: "Central Region",
+    Malappuram: "Northern Region",
+    Kozhikode: "Northern Region",
+    Wayanad: "Northern Region",
+    Kannur: "Northern Region",
+    Kasaragod: "Northern Region",
+  };
 
   const [isFilterSheetOpen, setIsFilterSheetOpen] = useState(false);
   const [activeFilterTab, setActiveFilterTab] = useState<ApplicantFilterTab>("status");
@@ -1689,10 +1704,10 @@ function BeneficiariesPage() {
     };
 
     const getGroupVal = (item: BeneficiaryApplicant) => {
-      if (groupBy === "district") return item.district || "";
+      if (groupBy === "region") return GROUP_REGION_BY_DISTRICT[item.district] || item.district || "";
+      if (groupBy === "org_district") return item.district || "";
       if (groupBy === "mandalam") return item.mandalam || "";
-      if (groupBy === "status") return item.status || "";
-      if (groupBy === "createdBy") return item.createdBy || "";
+      if (groupBy === "area") return item.area || "";
       return "";
     };
 
@@ -1988,10 +2003,10 @@ function BeneficiariesPage() {
     if (groupBy !== "none") {
       const groupLabels: Record<ApplicantGroupBy, string> = {
         none: tr("No Grouping", "ഗ്രൂപ്പിംഗ് ഇല്ല"),
-        district: tr("District", "ജില്ല"),
-        mandalam: tr("Mandalam", "മണ്ഡലം"),
-        status: tr("Status", "സ്റ്റാറ്റസ്"),
-        createdBy: tr("Created By", "സൃഷ്ടിച്ചത്"),
+        region: tr("Region", "മേഖല"),
+        org_district: tr("Organisational District", "സംഘടനാ ജില്ല"),
+        mandalam: tr("Assembly Mandalam", "അസംബ്ലി മണ്ഡലം"),
+        area: tr("Area", "ഏരിയ"),
       };
       chips.push({
         id: "group_by",
@@ -2114,6 +2129,73 @@ function BeneficiariesPage() {
     const start = (currentPage - 1) * pageSize;
     return sortedBeneficiaries.slice(start, start + pageSize);
   }, [sortedBeneficiaries, currentPage, pageSize]);
+
+  const [expandedApplicantGroups, setExpandedApplicantGroups] = useState<Set<string>>(
+    () => new Set()
+  );
+
+  const toggleApplicantGroup = (key: string) => {
+    setExpandedApplicantGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  // Grouped accordion rows for Applicant Profiles, mirroring the Applications list.
+  const applicantRenderItems = useMemo(() => {
+    if (groupBy === "none") {
+      return visibleBeneficiaries.map((b) => ({ kind: "row" as const, b, grouped: false }));
+    }
+    type GroupCounts = {
+      key: string;
+      label: string;
+      rows: BeneficiaryApplicant[];
+      applications: number;
+      beneficiaries: number;
+      rejected: number;
+      inReview: number;
+      pending: number;
+    };
+    const buckets = new Map<string, GroupCounts>();
+    for (const item of sortedBeneficiaries) {
+      const raw =
+        groupBy === "region"
+          ? GROUP_REGION_BY_DISTRICT[item.district] || item.district
+          : groupBy === "org_district"
+            ? item.district
+            : groupBy === "mandalam"
+              ? item.mandalam
+              : item.area;
+      const label = (raw || "").trim() || "Unspecified";
+      let bucket = buckets.get(label);
+      if (!bucket) {
+        bucket = { key: label, label, rows: [], applications: 0, beneficiaries: 0, rejected: 0, inReview: 0, pending: 0 };
+        buckets.set(label, bucket);
+      }
+      bucket.rows.push(item);
+      bucket.applications += item.applicationsCount ?? 0;
+      bucket.beneficiaries += item.approvedCount ?? 0;
+      bucket.rejected += item.rejectedCount ?? 0;
+      bucket.inReview += item.inReviewCount ?? 0;
+      bucket.pending += item.pendingCount ?? 0;
+    }
+    const groups = Array.from(buckets.values()).sort(
+      (a, b) => b.applications - a.applications || a.label.localeCompare(b.label)
+    );
+    const items: (
+      | { kind: "group"; key: string; label: string; counts: GroupCounts }
+      | { kind: "row"; b: BeneficiaryApplicant; grouped?: boolean }
+    )[] = [];
+    for (const group of groups) {
+      items.push({ kind: "group", key: group.key, label: group.label, counts: group });
+      if (expandedApplicantGroups.has(group.key)) {
+        for (const row of group.rows) items.push({ kind: "row", b: row, grouped: true });
+      }
+    }
+    return items;
+  }, [groupBy, sortedBeneficiaries, visibleBeneficiaries, expandedApplicantGroups]);
 
   function toggleSelectAll() {
     if (selectedIds.size === filteredBeneficiaries.length) {
@@ -2800,10 +2882,17 @@ function BeneficiariesPage() {
                             onChange={(val) => setDraftGroupBy(val as ApplicantGroupBy)}
                             options={[
                               { value: "none", label: tr("No Grouping", "ഗ്രൂപ്പിംഗ് ഇല്ല") },
-                              { value: "district", label: tr("District", "ജില്ല") },
-                              { value: "mandalam", label: tr("Mandalam", "മണ്ഡലം") },
-                              { value: "status", label: tr("Status", "സ്റ്റാറ്റസ്") },
-                              { value: "createdBy", label: tr("Created By", "സൃഷ്ടിച്ചത്") },
+                              ...applicantGroupOptionsForLevel(draftLocationLevel).map((option) => ({
+                                value: option,
+                                label:
+                                  option === "region"
+                                    ? tr("Region", "മേഖല")
+                                    : option === "org_district"
+                                      ? tr("Organisational District", "സംഘടനാ ജില്ല")
+                                      : option === "mandalam"
+                                        ? tr("Assembly Mandalam", "അസംബ്ലി മണ്ഡലം")
+                                        : tr("Area", "ഏരിയ"),
+                              })),
                             ]}
                           />
                         </div>
@@ -3297,14 +3386,64 @@ function BeneficiariesPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60 font-semibold">
-              {visibleBeneficiaries.map((b) => {
+              {applicantRenderItems.map((item) => {
+                if (item.kind === "group") {
+                  const isOpen = expandedApplicantGroups.has(item.key);
+                  return (
+                    <tr
+                      key={`group-${item.key}`}
+                      className="bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
+                      onClick={() => toggleApplicantGroup(item.key)}
+                      aria-expanded={isOpen}
+                    >
+                      <td className="py-1 pl-4 sm:pl-5 pr-2" />
+                      <td colSpan={3} className="py-1 pr-2">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <ChevronRight
+                            className={cn(
+                              "h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform",
+                              isOpen && "rotate-90 text-[#FF6900]"
+                            )}
+                            aria-hidden="true"
+                          />
+                          <span className="truncate text-[12px] font-semibold text-slate-800 dark:text-slate-100">
+                            {item.label}
+                          </span>
+                        </div>
+                      </td>
+                      {([
+                        { id: "total", value: item.counts.applications, cls: "bg-slate-700" },
+                        { id: "beneficiary", value: item.counts.beneficiaries, cls: "bg-emerald-600" },
+                        { id: "rejected", value: item.counts.rejected, cls: "bg-red-600" },
+                        { id: "review", value: item.counts.inReview, cls: "bg-blue-600" },
+                        { id: "pending", value: item.counts.pending, cls: "bg-orange-600" },
+                      ] as const).map((entry) => (
+                        <td key={entry.id} className="py-1 text-center">
+                          {statusFilter === "all" || entry.id === statusFilter ? (
+                            <span
+                              className={cn(
+                                "inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[10px] font-bold tabular-nums text-white",
+                                entry.value === 0 ? "bg-slate-300 dark:bg-slate-700" : entry.cls
+                              )}
+                            >
+                              {entry.value}
+                            </span>
+                          ) : null}
+                        </td>
+                      ))}
+                      <td className="py-1" />
+                      <td className="py-1" />
+                    </tr>
+                  );
+                }
+                const b = item.b;
                 const isSelected = selectedIds.has(b.id);
                 return (
                   <tr
                     key={b.id}
                     className={`hover:bg-muted/40 transition-colors ${
-                      isSelected ? "bg-primary/[0.04]" : ""
-                    }`}
+                      item.grouped ? "bg-slate-50/70 dark:bg-slate-900/40 border-l-2 border-l-[#FF6900]/60" : ""
+                    } ${isSelected ? "bg-primary/[0.04]" : ""}`}
                   >
                     <td className="py-3 pl-4 sm:pl-5 pr-2 text-center" onClick={(e) => e.stopPropagation()}>
                       <Checkbox

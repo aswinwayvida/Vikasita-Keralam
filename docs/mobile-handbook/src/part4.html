@@ -1,0 +1,280 @@
+<section class="chapter">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 9 · continued</div>
+    <h1>Screen reference: work modules</h1>
+  </div>
+
+  <!-- 9.4 APPLICATIONS -->
+  <h2 id="scr-apps">9.4 Applications</h2>
+  <p><strong>Purpose.</strong> Answer “how are applications doing, by scheme?” The default view is a stack of scheme cards, each with five counters.</p>
+
+  <div class="shots">
+    <div>
+      <div class="shot-wrap m">
+        <img src="shots/app-mod-applications.png" alt="Applications grouped by scheme" />
+        <span class="marker" style="left:50%;top:9.3%">1</span>
+        <span class="marker" style="left:18%;top:19.5%">2</span>
+        <span class="marker" style="left:17%;top:27.3%">3</span>
+        <span class="marker" style="left:33%;top:27.3%">4</span>
+        <span class="marker" style="left:50%;top:27.3%">5</span>
+        <span class="marker" style="left:66%;top:27.3%">6</span>
+        <span class="marker" style="left:82%;top:27.3%">7</span>
+        <span class="marker" style="left:92%;top:19.5%">8</span>
+      </div>
+      <div class="shot-cap">Annotated · applications by scheme</div>
+    </div>
+    <div>
+      <div class="shot-wrap m"><img src="shots/app-scheme-applications-list.png" alt="Applications for one scheme" /></div>
+      <div class="shot-cap">Drill-down · applications for one scheme</div>
+    </div>
+  </div>
+
+  <table class="compact">
+    <thead><tr><th style="width:6%">No.</th><th style="width:24%">UI element</th><th style="width:34%">Meaning</th><th>Behaviour</th></tr></thead>
+    <tbody>
+      <tr><td class="num">1</td><td>Period bar</td><td>Month the counters belong to</td><td>Change month or open filter sheet</td></tr>
+      <tr><td class="num">2</td><td>Scheme header</td><td>Scheme name and category</td><td>Tap to open the scheme’s application list</td></tr>
+      <tr><td class="num">3</td><td>Applications</td><td>Total captured for that scheme</td><td>—</td></tr>
+      <tr><td class="num">4</td><td>Beneficiary</td><td>Approved / benefited count (green)</td><td>—</td></tr>
+      <tr><td class="num">5</td><td>Rejected</td><td>Closed without benefit (red)</td><td>—</td></tr>
+      <tr><td class="num">6</td><td>In Review</td><td>Under verification (blue)</td><td>—</td></tr>
+      <tr><td class="num">7</td><td>Pending</td><td>Waiting on action (orange)</td><td>—</td></tr>
+      <tr><td class="num">8</td><td>Chevron</td><td>Drill-down affordance</td><td>Opens the scheme’s application list</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Drill-down list</h3>
+  <p>Opening a scheme shows the same five counters at the top, followed by a person-by-person list. Each row has initials, name, “Area, District”, and a status chip such as <em>Documents Verified</em>, <em>Beneficiary</em>, <em>In Review</em>, <em>Rejected</em>. A filter bar above the list offers Status, Location, View and Sort.</p>
+
+  <h3>Status vocabulary</h3>
+  <table class="compact">
+    <thead><tr><th style="width:26%">Status</th><th style="width:14%">Colour</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td>Application Received</td><td>Orange</td><td>Captured but not yet processed</td></tr>
+      <tr><td>Documents Verified</td><td>Neutral</td><td>Documents checked; awaiting decision</td></tr>
+      <tr><td>In Review</td><td>Blue</td><td>Under active review</td></tr>
+      <tr><td>Beneficiary</td><td>Green</td><td>Approved and receiving benefit</td></tr>
+      <tr><td>Rejected</td><td>Red</td><td>Not approved</td></tr>
+      <tr><td>Pending</td><td>Orange</td><td>Waiting on the worker or citizen</td></tr>
+    </tbody>
+  </table>
+
+  <!-- 9.5 APPLICANTS -->
+  <h2 id="scr-applicants">9.5 Applicants</h2>
+  <p><strong>Purpose.</strong> A directory of every citizen whose profile has been created. The count in the title (“Applicants (2117)”) is the size of the list in scope.</p>
+
+  <div class="shots">
+    <div>
+      <div class="shot-wrap m">
+        <img src="shots/app-mod-applicants.png" alt="Applicants list" />
+        <span class="marker" style="left:6.5%;top:4%">1</span>
+        <span class="marker" style="left:92%;top:4%">2</span>
+        <span class="marker" style="left:8%;top:9.4%">3</span>
+        <span class="marker" style="left:92%;top:9.4%">4</span>
+        <span class="marker" style="left:7.5%;top:16.4%">5</span>
+        <span class="marker" style="left:16%;top:16.4%">6</span>
+        <span class="marker" style="left:30%;top:16.4%">7</span>
+        <span class="marker" style="left:62%;top:16.4%">8</span>
+        <span class="marker" style="left:91%;top:16.4%">9</span>
+      </div>
+      <div class="shot-cap">Annotated · applicants list</div>
+    </div>
+    <div>
+      <div class="shot-wrap m"><img src="shots/app-applicant-detail.png" alt="Applicant profile" /></div>
+      <div class="shot-cap">Applicant profile details</div>
+    </div>
+  </div>
+
+  <table class="compact">
+    <thead><tr><th style="width:6%">No.</th><th style="width:24%">UI element</th><th style="width:30%">Purpose</th><th>Interaction and result</th></tr></thead>
+    <tbody>
+      <tr><td class="num">1</td><td>Back</td><td>Return to dashboard</td><td>Tap → dashboard</td></tr>
+      <tr><td class="num">2</td><td>Search</td><td>Find a person by name</td><td>Type → list filters live</td></tr>
+      <tr><td class="num">3</td><td>My View / period</td><td>Scope and time window</td><td>Change scope or month</td></tr>
+      <tr><td class="num">4</td><td>Filter &amp; Sort</td><td>Status, view, location, scheme, sort</td><td>Opens bottom sheet</td></tr>
+      <tr><td class="num">5</td><td>Selection circle</td><td>Multi-select for bulk action</td><td>Tap → selection mode with bulk action</td></tr>
+      <tr><td class="num">6</td><td>Avatar initials</td><td>Visual identification</td><td>Decorative</td></tr>
+      <tr><td class="num">7</td><td>Name and location</td><td>Who and where</td><td>Tap row → profile</td></tr>
+      <tr><td class="num">8</td><td>Counters</td><td>Applications (navy) and outcomes (green/red)</td><td>Decorative summary</td></tr>
+      <tr><td class="num">9</td><td>Overflow</td><td>Row actions (message, more)</td><td>Opens action menu</td></tr>
+    </tbody>
+  </table>
+
+  <p><strong>Applicant profile</strong> repeats the person’s header, then a five-card summary (Applications, Beneficiary, Rejected, In Review, Pending), then the schemes applied for — each with scheme name, ministry, status and date.</p>
+
+  <!-- 9.6 USERS -->
+  <h2 id="scr-users">9.6 Users</h2>
+  <p><strong>Purpose.</strong> The organisational directory of workers, with their designation, location and five activity counters.</p>
+
+  <div class="shots">
+    <div>
+      <div class="shot-wrap m"><img src="shots/app-mod-users.png" alt="Users list" /></div>
+      <div class="shot-cap">Users (100)</div>
+    </div>
+    <div>
+      <div class="shot-wrap m"><img src="shots/app-user-detail.png" alt="User profile" /></div>
+      <div class="shot-cap">User profile</div>
+    </div>
+  </div>
+
+  <p>Each row shows a portrait, name, designation in orange, and “Area, District”. The five coloured circles are the same status counters used elsewhere, in the order: total, beneficiary, rejected, in review, pending.</p>
+
+  <table class="compact">
+    <thead><tr><th style="width:30%">Field on user profile</th><th>Example value</th></tr></thead>
+    <tbody>
+      <tr><td>Mobile number</td><td>+91 9447002877</td></tr>
+      <tr><td>Organisation level</td><td>Existing worker</td></tr>
+      <tr><td>Designation</td><td>District Secretary</td></tr>
+      <tr><td>Role</td><td>Party Worker</td></tr>
+      <tr><td>Role level</td><td>Existing worker</td></tr>
+      <tr><td>Region</td><td>Central Region</td></tr>
+      <tr><td>Organisational district</td><td>Ernakulam North</td></tr>
+      <tr><td>Mandalam</td><td>Ernakulam Mandalam</td></tr>
+      <tr><td>Area</td><td>Palarivattom</td></tr>
+      <tr><td>Local body</td><td>Ernakulam</td></tr>
+    </tbody>
+  </table>
+  <p class="sig"><span class="pill v-verified">Verified</span> Observed on the user profile screen.</p>
+
+  <!-- 9.7 SCHEMES -->
+  <h2 id="scr-schemes">9.7 Schemes</h2>
+  <p><strong>Purpose.</strong> The catalogue workers use to explain and start applications.</p>
+
+  <div class="shots">
+    <div>
+      <div class="shot-wrap m"><img src="shots/app-mod-schemes.png" alt="Schemes catalogue" /></div>
+      <div class="shot-cap">Schemes catalogue</div>
+    </div>
+    <div>
+      <div class="shot-wrap m"><img src="shots/app-scheme-detail.png" alt="Scheme details" /></div>
+      <div class="shot-cap">Scheme details · PM-KISAN</div>
+    </div>
+  </div>
+
+  <p>The catalogue has four zones: a horizontally scrolling rail of popular schemes, a promotional eligibility banner, a “Featured Schemes” list with logo, name and ministry, and a persistent bottom bar.</p>
+
+  <h3>Scheme details — sections</h3>
+  <table class="compact">
+    <thead><tr><th style="width:26%">Section</th><th>Content observed for PM-KISAN</th></tr></thead>
+    <tbody>
+      <tr><td>Header</td><td>Full scheme title, category, administering ministry</td></tr>
+      <tr><td>About Scheme</td><td>Two-to-three sentence plain-language description</td></tr>
+      <tr><td>Eligibility Criteria</td><td>Who can apply</td></tr>
+      <tr><td>Benefit Type</td><td>Financial Assistance</td></tr>
+      <tr><td>Benefit Duration</td><td>5 Years</td></tr>
+      <tr><td>Official Website</td><td>“Scheme guidelines and details”</td></tr>
+      <tr><td>Apply Website</td><td>“Start or continue an application”</td></tr>
+      <tr><td>How to Apply</td><td>“Step-by-step process”</td></tr>
+      <tr><td>Required Details</td><td>“Details and files”</td></tr>
+      <tr><td>Verification line</td><td>“Information Last Verified: October 24, 2026”</td></tr>
+      <tr><td>Primary action</td><td>“Apply for this Scheme” (fixed at the bottom)</td></tr>
+    </tbody>
+  </table>
+
+  <!-- 9.8 BENEFICIARIES -->
+  <h2 id="scr-ben">9.8 Beneficiaries</h2>
+  <p><strong>Purpose.</strong> A success-oriented list: citizens who have actually received a benefit, with the scheme they benefited from.</p>
+  <div class="shots">
+    <div>
+      <div class="shot-wrap m"><img src="shots/app-mod-beneficiaries.png" alt="Beneficiaries list" /></div>
+      <div class="shot-cap">Beneficiaries (129)</div>
+    </div>
+    <div style="flex:1">
+      <table class="compact" style="margin-top:0">
+        <thead><tr><th>Row field</th><th>Example</th></tr></thead>
+        <tbody>
+          <tr><td>Initials</td><td>LP</td></tr>
+          <tr><td>Name</td><td>Lakshmi Pillai</td></tr>
+          <tr><td>Location</td><td>Kazhakkoottam, Thiruvananthapuram</td></tr>
+          <tr><td>Scheme</td><td>Atal Pension Yojana</td></tr>
+        </tbody>
+      </table>
+      <p class="small">Header actions: back, search, period, previous/next, filter, sort. A “Clear All” chip appears when filters are applied.</p>
+    </div>
+  </div>
+
+  <!-- 9.9 REQUESTS -->
+  <h2 id="scr-req">9.9 Requests</h2>
+  <p><strong>Purpose.</strong> An internal help queue. A citizen or worker raises a request; a worker takes ownership and either resolves it or converts it into applications.</p>
+
+  <div class="shots">
+    <div>
+      <div class="shot-wrap m"><img src="shots/app-mod-requests.png" alt="Requests list" /></div>
+      <div class="shot-cap">Requests (20)</div>
+    </div>
+    <div>
+      <div class="shot-wrap m">
+        <img src="shots/app-request-detail.png" alt="Request details" />
+        <span class="marker" style="left:50%;top:4%">1</span>
+        <span class="marker" style="left:25%;top:10.4%">2</span>
+        <span class="marker" style="left:50%;top:42%">3</span>
+        <span class="marker" style="left:50%;top:62%">4</span>
+        <span class="marker" style="left:25%;top:94.2%">5</span>
+        <span class="marker" style="left:73%;top:94.2%">6</span>
+      </div>
+      <div class="shot-cap">Annotated · request details</div>
+    </div>
+  </div>
+
+  <table class="compact">
+    <thead><tr><th style="width:6%">No.</th><th style="width:26%">UI element</th><th style="width:30%">Purpose</th><th>Behaviour</th></tr></thead>
+    <tbody>
+      <tr><td class="num">1</td><td>Header</td><td>Identifies the screen</td><td>Back arrow returns to the queue</td></tr>
+      <tr><td class="num">2</td><td>Requester card</td><td>Name and timestamp</td><td>Read-only summary</td></tr>
+      <tr><td class="num">3</td><td>Contact &amp; location details</td><td>Name, mobile, email, district, mandalam, local body, ward</td><td>Missing values display “Not provided”</td></tr>
+      <tr><td class="num">4</td><td>Requested schemes</td><td>Scheme chips requested by the citizen</td><td>Read-only</td></tr>
+      <tr><td class="num">5</td><td>Assign User</td><td>Route the ticket to a colleague</td><td>Opens assignment picker</td></tr>
+      <tr><td class="num">6</td><td>Convert to Applications</td><td>Turn the request into a create-applicant session</td><td>Opens the create flow prefilled</td></tr>
+    </tbody>
+  </table>
+
+  <p>The details sheet continues with <em>Notes</em> and <em>Request Details</em>: gender, age, social category, minority status, disability status and percentage, student status, employment status, and income.</p>
+
+  <!-- 9.10 SETTINGS -->
+  <h2 id="scr-settings">9.10 Settings and profile</h2>
+  <div class="shots">
+    <div>
+      <div class="shot-wrap s"><img src="shots/app-mod-settings.png" alt="Settings" /></div>
+      <div class="shot-cap">Settings</div>
+    </div>
+    <div>
+      <div class="shot-wrap s"><img src="shots/app-profile.png" alt="Profile" /></div>
+      <div class="shot-cap">My profile</div>
+    </div>
+    <div style="flex:1">
+      <table class="compact" style="margin-top:0">
+        <thead><tr><th style="width:38%">Setting</th><th>Effect</th></tr></thead>
+        <tbody>
+          <tr><td>Profile card</td><td>Opens the signed-in user’s profile</td></tr>
+          <tr><td>Language</td><td>App display language: English / Malayalam</td></tr>
+          <tr><td>Notifications</td><td>Toggle for application and scheme updates</td></tr>
+          <tr><td>Log out</td><td>Ends the session and returns to guest landing</td></tr>
+          <tr><td>Version</td><td>“Vikasita Keralam · Version 1.0.0”</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <p>A second profile-menu sheet is available from the avatar in the dashboard header: <em>Switch View</em>, <em>User</em>, <em>Language</em>, <em>Dark Mode</em>, <em>Settings</em>, <em>Log out</em>.</p>
+
+  <!-- 9.11 NOTIFICATIONS -->
+  <h2 id="scr-notif">9.11 Notifications</h2>
+  <p><strong>Purpose.</strong> Tell the worker what changed and what needs a decision.</p>
+  <div class="shots">
+    <div>
+      <div class="shot-wrap m"><img src="shots/app-notifications.png" alt="Notifications" /></div>
+      <div class="shot-cap">Notifications · 4 unread</div>
+    </div>
+    <div style="flex:1">
+      <table class="compact" style="margin-top:0">
+        <thead><tr><th style="width:34%">Element</th><th>Detail</th></tr></thead>
+        <tbody>
+          <tr><td>Tabs</td><td>All (6) · Unread (4) · Applications (2) · Schemes (1) · Support (1)</td></tr>
+          <tr><td>Grouping</td><td>Today, Yesterday</td></tr>
+          <tr><td>Approval items</td><td>“Delete Approval Required” with application/applicant and requesting officer</td></tr>
+          <tr><td>System items</td><td>e-KYC reminder, scholarship correction, income certificate update, new scheme</td></tr>
+        </tbody>
+      </table>
+      <p class="small">A “Delete Approval Required” notification is an authorisation request: a senior user must approve before a record is removed.</p>
+    </div>
+  </div>
+</section>

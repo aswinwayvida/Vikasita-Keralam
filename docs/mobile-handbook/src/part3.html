@@ -1,0 +1,287 @@
+<!-- ============ CH7 ============ -->
+<section class="chapter" id="ch7">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 7</div>
+    <h1>Organisation and location hierarchy</h1>
+  </div>
+  <p class="chapter-lead">Two different ladders — one organisational, one geographical — and how they connect.</p>
+
+  <h2>7.1 The organisational ladder</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart TD
+  S["State"] --> R["Region"]
+  R --> OD["Organisational District"]
+  OD --> M["Mandalam"]
+  M --> A["Area"]
+  A --> LB["Local body"]
+  LB --> W["Ward"]
+      </pre>
+    </div>
+    <figcaption><b>FIG-008 · Organisational hierarchy.</b> Exactly the order shown on a user profile: Organisation level, Designation, Role, Role level, Region, Organisational district, Mandalam, Area, Local body. <span class="pill v-verified">Verified</span></figcaption>
+  </figure>
+
+  <h2>7.2 The administrative geography</h2>
+  <p>Address capture uses the official administrative ladder, which is <strong>not</strong> the same as the organisational one:</p>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart LR
+  PIN["PIN code"] --> D["District"]
+  D --> AC["Assembly constituency"]
+  AC --> LBT["Local body type"]
+  LBT --> LBN["Local body"]
+  LBN --> WRD["Ward"]
+  WRD --> H["House / street"]
+      </pre>
+    </div>
+    <figcaption><b>FIG-009 · Address ladder.</b> Observed on Step 2 of the create-applicant flow. <span class="pill v-verified">Verified</span> (District, Assembly constituency, Local body type, Local body and Ward were pre-populated by the demo prefill).</figcaption>
+  </figure>
+
+  <h2>7.3 Why two ladders exist</h2>
+  <table class="compact">
+    <thead><tr><th style="width:22%">Ladder</th><th style="width:32%">Used for</th><th>Why it is separate</th></tr></thead>
+    <tbody>
+      <tr><td>Organisational</td><td>Deciding who a worker is and which records they may see</td><td>It is a party structure (Mandalam, Area). It does not map one-to-one onto government districts and panchayats.</td></tr>
+      <tr><td>Administrative</td><td>Recording where a citizen lives, and routing scheme applications</td><td>Government schemes are administered by district, local body and ward, so applications must carry that geography.</td></tr>
+    </tbody>
+  </table>
+  <div class="warn"><b>Do not assume a single linear hierarchy</b>
+    A Mandalam may span more than one local body, and an Assembly constituency cuts across local bodies. Treat the two ladders as parallel, connected only through a user’s assigned area and an applicant’s address.
+  </div>
+
+  <h2>7.4 Location selection dependency</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart TD
+  A["Enter PIN code"] --> B{"PIN resolved?"}
+  B -->|"Yes"| C["District, constituency, local body prefilled"]
+  B -->|"No"| D["Select district manually"]
+  D --> E["Select assembly constituency"]
+  C --> E
+  E --> F["Select local body type"]
+  F --> G["Select local body"]
+  G --> H["Select ward"]
+  H --> I["House, name and street"]
+      </pre>
+    </div>
+    <figcaption><b>FIG-010 · Location selection dependency.</b> Changing a parent value clears dependent selections. <span class="pill v-partial">Partially verified</span> — the clearing rule is standard pattern in the code path but was not exhaustively tested.</figcaption>
+  </figure>
+</section>
+
+<!-- ============ CH8 ============ -->
+<section class="chapter" id="ch8">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 8</div>
+    <h1>Navigation model</h1>
+  </div>
+  <p class="chapter-lead">Three navigational surfaces, and when each appears.</p>
+
+  <h2>8.1 The surfaces</h2>
+  <table class="compact">
+    <thead><tr><th style="width:20%">Surface</th><th style="width:34%">Appears when</th><th>Contains</th></tr></thead>
+    <tbody>
+      <tr><td>Bottom bar</td><td>On root tabs</td><td>Home · Applications · Create · Schemes · Requests</td></tr>
+      <tr><td>Header</td><td>Always on root tabs</td><td>Menu, logo, language, notifications, profile avatar</td></tr>
+      <tr><td>Drawer</td><td>Tap the menu icon</td><td>Dashboard, Applicants, Users, Schemes, Applications, Beneficiaries, Requests, Settings, profile block</td></tr>
+      <tr><td>Header back arrow</td><td>Inside any module or record</td><td>Returns to the previous list; the drawer is not available here</td></tr>
+    </tbody>
+  </table>
+
+  <h2>8.2 Navigation states</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+stateDiagram-v2
+  [*] --> GuestLanding
+  GuestLanding --> Login: "Log in"
+  Login --> OTP: "Get OTP"
+  OTP --> Dashboard: "Verify"
+  Dashboard --> ModuleList: "Menu"
+  ModuleList --> Dashboard: "Choose Dashboard"
+  ModuleList --> Module: "Choose module"
+  Module --> Record: "Tap a row"
+  Record --> Module: "Back"
+  Module --> Dashboard: "Back"
+  Dashboard --> GuestLanding: "Log out"
+      </pre>
+    </div>
+    <figcaption><b>FIG-011 · Navigation states.</b> The bottom bar disappears inside modules and records, replacing the header with a back arrow. <span class="pill v-verified">Verified</span></figcaption>
+  </figure>
+
+  <div class="note"><b>Practical consequence</b>
+    Because the drawer is only reachable from the dashboard, a worker deep inside a module must press back until the dashboard returns before switching modules. This is a real usability constraint, not a bug in the documentation.
+  </div>
+</section>
+
+<!-- ============ CH9 ============ -->
+<section class="chapter" id="ch9">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 9</div>
+    <h1>Screen-by-screen reference</h1>
+  </div>
+  <p class="chapter-lead">Every screen, with its screenshot, purpose, contents and rules.</p>
+
+  <p>Each entry follows the same pattern: what the screen is for, who can reach it, how to get there, a numbered annotated screenshot where useful, a reference table, the rules, and the states you should expect.</p>
+
+  <!-- 9.1 GUEST -->
+  <h2 id="scr-guest">9.1 Guest experience</h2>
+
+  <h3>SCR-01 · Guest landing page</h3>
+  <p><strong>Purpose.</strong> Introduce the campaign, show popular schemes, and offer two routes forward: explore eligibility or log in. <span class="pill v-verified">Verified</span></p>
+  <p><strong>Who can access.</strong> Anyone, signed in or not. <strong>How to reach.</strong> Open the app without a session, or log out from the profile menu.</p>
+
+  <div class="shots">
+    <div>
+      <div class="shot-wrap m">
+        <img src="shots/guest-02-home-sections.png" alt="Guest landing page" />
+        <span class="marker" style="left:6%;top:3.2%">1</span>
+        <span class="marker" style="left:72%;top:3.2%">2</span>
+        <span class="marker" style="left:87.5%;top:3.2%">3</span>
+        <span class="marker" style="left:86%;top:30.7%">4</span>
+        <span class="marker" style="left:15.7%;top:53.5%">5</span>
+        <span class="marker" style="left:80%;top:58.5%">6</span>
+        <span class="marker" style="left:11.3%;top:67.9%">7</span>
+      </div>
+      <div class="shot-cap">Annotated · guest landing</div>
+    </div>
+    <div>
+      <div class="shot-wrap s">
+        <img src="shots/guest-03-schemes-list.png" alt="Guest schemes list" />
+      </div>
+      <div class="shot-cap">Schemes List (8)</div>
+    </div>
+  </div>
+
+  <table class="compact">
+    <thead><tr><th style="width:6%">No.</th><th style="width:22%">UI element</th><th style="width:28%">Purpose</th><th style="width:24%">User interaction</th><th>Expected result</th></tr></thead>
+    <tbody>
+      <tr><td class="num">1</td><td>Menu icon</td><td>Opens the navigation drawer</td><td>Tap</td><td>Drawer slides in with module list</td></tr>
+      <tr><td class="num">2</td><td>Language pill (EN)</td><td>Switches interface language</td><td>Tap</td><td>All labels switch to Malayalam and the pill shows “മല”</td></tr>
+      <tr><td class="num">3</td><td>Log in button</td><td>Starts mobile authentication</td><td>Tap</td><td>Login screen with mobile-number input</td></tr>
+      <tr><td class="num">4</td><td>View All (Popular Schemes)</td><td>Opens the full scheme directory</td><td>Tap</td><td>“Schemes List (8)”</td></tr>
+      <tr><td class="num">5</td><td>Check Now</td><td>Starts the eligibility questionnaire</td><td>Tap</td><td>“Check Eligibility (1/12) — What is your gender?”</td></tr>
+      <tr><td class="num">6</td><td>View All (Events)</td><td>Opens the events list</td><td>Tap</td><td>Event list with 3 items</td></tr>
+      <tr><td class="num">7</td><td>JOIN YATRA</td><td>Event registration call to action</td><td>Tap</td><td>Registration prompt for the event</td></tr>
+    </tbody>
+  </table>
+
+  <h3>SCR-02 · Schemes list (guest)</h3>
+  <p>A flat list of 8 central schemes. Each row shows the official scheme logo, full name and the administering ministry. There is a search icon and a filter icon in the header.</p>
+  <table class="compact">
+    <thead><tr><th style="width:34%">Scheme shown</th><th>Ministry shown</th></tr></thead>
+    <tbody>
+      <tr><td>PM Kisan Samman Nidhi</td><td>Ministry of Agriculture &amp; Farmers Welfare</td></tr>
+      <tr><td>Ayushman Bharat – PM-JAY</td><td>National Health Authority, Govt of India</td></tr>
+      <tr><td>PM Ujjwala Yojana</td><td>Ministry of Petroleum &amp; Natural Gas</td></tr>
+      <tr><td>PM Awas Yojana (PMAY)</td><td>Ministry of Housing &amp; Urban Affairs</td></tr>
+      <tr><td>Atal Pension Yojana (APY)</td><td>Pension Fund Regulatory &amp; Development Authority</td></tr>
+      <tr><td>PM Jan Dhan Yojana (PMJDY)</td><td>Ministry of Finance, Govt of India</td></tr>
+      <tr><td>PM Surya Ghar: Muft Bijli Yojana</td><td>Ministry of New &amp; Renewable Energy</td></tr>
+      <tr><td>PM Vishwakarma Scheme</td><td>Ministry of Micro, Small &amp; Medium Enterprises</td></tr>
+    </tbody>
+  </table>
+  <p class="sig">Count label “Schemes List (8)” confirms the 8-item set. <span class="pill v-verified">Verified</span></p>
+
+  <!-- 9.2 AUTH -->
+  <h2 id="scr-auth">9.2 Login and OTP</h2>
+
+  <div class="shots">
+    <div>
+      <div class="shot-wrap s"><img src="shots/auth-01-login.png" alt="Login screen" /></div>
+      <div class="shot-cap">Login · mobile number</div>
+    </div>
+    <div>
+      <div class="shot-wrap s"><img src="shots/app-create-02-otp.png" alt="OTP screen" /></div>
+      <div class="shot-cap">OTP · 6-digit verification</div>
+    </div>
+  </div>
+
+  <h3>SCR-03 · Login</h3>
+  <p><strong>Purpose.</strong> Identify the worker by mobile number before issuing a one-time code.</p>
+  <table class="compact">
+    <thead><tr><th style="width:24%">Element</th><th>Behaviour</th></tr></thead>
+    <tbody>
+      <tr><td>Mobile number field</td><td>Telephone input, exactly 10 digits, placeholder “Enter 10-digit mobile number”.</td></tr>
+      <tr><td>Get OTP</td><td>Validates the number, then moves to the OTP step. A loading state is shown while the code is “sent”.</td></tr>
+      <tr><td>Continue as Guest</td><td>Returns to the guest landing without signing in.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>SCR-04 · OTP verification</h3>
+  <table class="compact">
+    <thead><tr><th style="width:24%">Element</th><th>Behaviour</th></tr></thead>
+    <tbody>
+      <tr><td>Code input</td><td>Six digits. Digits auto-advance; backspace moves backwards.</td></tr>
+      <tr><td>Masked number</td><td>Shows <code>+91 ••••••1234</code> style masking with an Edit action.</td></tr>
+      <tr><td>Resend timer</td><td>Counts down from 30 seconds; Resend is disabled until it reaches zero.</td></tr>
+      <tr><td>Verify</td><td>Requires 6 digits. Codes expire after 5 minutes; an expired code must be resent.</td></tr>
+      <tr><td>Errors</td><td>“Required” when fewer than six digits; “Expired” when the 5-minute window has passed.</td></tr>
+    </tbody>
+  </table>
+  <div class="warn"><b>Mock behaviour</b>
+    In this build the OTP is not checked against a real gateway: any six digits are accepted after the expiry check. Treat the flow as a verified <em>interface</em>, not a verified authentication service. <span class="pill v-mock">Mock</span>
+  </div>
+
+  <!-- 9.3 DASHBOARD -->
+  <h2 id="scr-dash">9.3 Dashboard (Home)</h2>
+  <p><strong>Purpose.</strong> Show the worker what is happening in their scope for a chosen period, and surface the records that need action.</p>
+
+  <div class="shots">
+    <div>
+      <div class="shot-wrap m">
+        <img src="shots/app-01-dashboard.png" alt="Dashboard" />
+        <span class="marker" style="left:6%;top:3.2%">1</span>
+        <span class="marker" style="left:72%;top:3.2%">2</span>
+        <span class="marker" style="left:84%;top:3.2%">3</span>
+        <span class="marker" style="left:93%;top:3.2%">4</span>
+        <span class="marker" style="left:8%;top:9.3%">5</span>
+        <span class="marker" style="left:47%;top:9.3%">6</span>
+        <span class="marker" style="left:92%;top:9.3%">7</span>
+        <span class="marker" style="left:50%;top:24.4%">8</span>
+        <span class="marker" style="left:80%;top:37%">9</span>
+        <span class="marker" style="left:20%;top:60%">10</span>
+      </div>
+      <div class="shot-cap">Annotated · dashboard</div>
+    </div>
+    <div>
+      <div class="shot-wrap s"><img src="shots/_drawer.png" alt="Navigation drawer" /></div>
+      <div class="shot-cap">Navigation drawer</div>
+    </div>
+  </div>
+
+  <table class="compact">
+    <thead><tr><th style="width:6%">No.</th><th style="width:22%">UI element</th><th style="width:30%">Purpose</th><th style="width:20%">Interaction</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td class="num">1</td><td>Menu</td><td>Full module list</td><td>Tap</td><td>Drawer opens</td></tr>
+      <tr><td class="num">2</td><td>Language</td><td>EN ⇄ മല</td><td>Tap</td><td>Whole UI translates</td></tr>
+      <tr><td class="num">3</td><td>Notifications badge</td><td>Unread count (4)</td><td>Tap</td><td>Notifications screen</td></tr>
+      <tr><td class="num">4</td><td>Profile avatar</td><td>Account menu</td><td>Tap</td><td>Switch view, language, dark mode, settings, log out</td></tr>
+      <tr><td class="num">5</td><td>My View</td><td>Current data scope</td><td>Tap</td><td>Scope/filter popup</td></tr>
+      <tr><td class="num">6</td><td>Period label</td><td>Selected month</td><td>Tap</td><td>Date picker</td></tr>
+      <tr><td class="num">7</td><td>Period controls</td><td>Previous, next, calendar, filters</td><td>Tap</td><td>Period changes or filter sheet</td></tr>
+      <tr><td class="num">8</td><td>KPI cards</td><td>Six headline counts</td><td>Tap</td><td>Drill-down list for that status</td></tr>
+      <tr><td class="num">9</td><td>Events &amp; Announcements</td><td>Campaign content</td><td>Tap View All</td><td>Events list</td></tr>
+      <tr><td class="num">10</td><td>Needs attention</td><td>Applicants missing documents or due follow-up</td><td>Tap a row</td><td>Applicant profile</td></tr>
+    </tbody>
+  </table>
+
+  <h3>What the six KPI cards mean</h3>
+  <table class="compact">
+    <thead><tr><th style="width:22%">Card</th><th>Meaning</th><th class="num">Demo value</th></tr></thead>
+    <tbody>
+      <tr><td>Application Received</td><td>Everything captured in the period, before processing</td><td class="num">63,830</td></tr>
+      <tr><td>Submitted</td><td>Applications that reached the submission step</td><td class="num">57,670</td></tr>
+      <tr><td>Beneficiaries</td><td>Applications marked as benefited/approved</td><td class="num">48,250</td></tr>
+      <tr><td>In Review</td><td>Currently being verified</td><td class="num">8,000</td></tr>
+      <tr><td>Pending</td><td>Waiting on the worker or citizen</td><td class="num">6,160</td></tr>
+      <tr><td>Rejected</td><td>Closed without benefit</td><td class="num">1,420</td></tr>
+    </tbody>
+  </table>
+  <p class="sig">Values are the seeded demo set and vary by period and scope. <span class="pill v-mock">Mock</span></p>
+
+  <h3>Drawer contents</h3>
+  <p>Dashboard · Applicants · Users · Schemes · Applications · Beneficiaries · Requests · Settings, followed by the signed-in person’s name and designation, and a “Powered by Wayvida” line.</p>
+</section>

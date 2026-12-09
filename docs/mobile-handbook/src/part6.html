@@ -1,0 +1,371 @@
+<section class="chapter" id="ch13">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 13</div>
+    <h1>Search, filter, sort and grouping</h1>
+  </div>
+  <p class="chapter-lead">One pattern, reused across every list, with module-specific options.</p>
+
+  <h2>13.1 The filter sheet</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart TD
+  S["Filter and Sort sheet"] --> A["Status"]
+  S --> B["View"]
+  S --> C["Location"]
+  S --> D["Scheme"]
+  S --> E["Sort"]
+  S --> F["Group by"]
+  A --> A1["All statuses, Beneficiaries, Rejected, In Review, Pending, Applied, Application Received"]
+  B --> B1["My View, Team, All"]
+  C --> C1["State, District, Mandalam, Area, Ward"]
+  D --> D1["Scheme list"]
+  E --> E1["Name, Date, Status"]
+  F --> F1["None, Location, Scheme, Status"]
+      </pre>
+    </div>
+    <figcaption><b>FIG-020 · Filter sheet structure.</b> Sections match the titles visible in the drill-down filter bar: Status, Location, View, Sort. <span class="pill v-verified">Verified</span> for the section set; option lists are <span class="pill v-partial">partially verified</span>.</figcaption>
+  </figure>
+
+  <h2>13.2 Behaviour of applied filters</h2>
+  <table class="compact">
+    <thead><tr><th style="width:26%">Action</th><th>Behaviour</th></tr></thead>
+    <tbody>
+      <tr><td>Apply</td><td>Sheet closes; list re-renders; the title count updates to the filtered total.</td></tr>
+      <tr><td>Active chips</td><td>Each selected filter appears as a chip under the period bar, showing its label and value.</td></tr>
+      <tr><td>Remove one</td><td>Tapping the × on a chip removes only that filter and re-queries.</td></tr>
+      <tr><td>Clear All</td><td>Removes every filter and returns to the default scope.</td></tr>
+      <tr><td>Empty result</td><td>Shows an empty state without hiding the filter bar, so the user can relax a filter.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>13.3 Grouped lists</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart LR
+  A["List with Group by"] --> B{"Group selected"}
+  B -->|"None"| C["Flat rows"]
+  B -->|"Location"| D["Accordion per district or area"]
+  B -->|"Scheme"| E["Accordion per scheme"]
+  B -->|"Status"| F["Accordion per status"]
+  D --> G["Header shows group name and count"]
+  E --> G
+  F --> G
+  G --> H["Tap header to expand or collapse"]
+      </pre>
+    </div>
+    <figcaption><b>FIG-021 · Grouping behaviour.</b> Group headers are collapsible and carry a count. <span class="pill v-partial">Partially verified</span></figcaption>
+  </figure>
+
+  <h2>13.4 Module-specific filter configuration</h2>
+  <table class="compact">
+    <thead><tr><th style="width:18%">Module</th><th style="width:30%">Filter sections</th><th>Sort and grouping</th></tr></thead>
+    <tbody>
+      <tr><td>Applicants</td><td>Status, View as, Location, Scheme</td><td>Sort by name/date/status; group by location or scheme</td></tr>
+      <tr><td>Applications (scheme list)</td><td>Status, Location, View</td><td>Sort by name/date; group by status</td></tr>
+      <tr><td>Beneficiaries</td><td>Scheme, Location</td><td>Sort with the “Open sort options” control</td></tr>
+      <tr><td>Requests</td><td>Location, Scheme, Assignment</td><td>Recency by default</td></tr>
+      <tr><td>Users</td><td>Designation, Location</td><td>Alphabetical by name</td></tr>
+      <tr><td>Dashboard “Needs attention”</td><td>Type, Location, View, Scheme</td><td>Sort by name; group by none/location/scheme</td></tr>
+    </tbody>
+  </table>
+  <div class="warn"><b>Do not generalise</b>
+    Each module has its own option set. A “Status” filter in Applications is not identical to “Status” in Requests; the available values come from that module’s data.
+  </div>
+</section>
+
+<section class="chapter" id="ch14">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 14</div>
+    <h1>Dashboard and metrics</h1>
+  </div>
+  <p class="chapter-lead">What each number means, where it comes from, and where it leads.</p>
+
+  <h2>14.1 Metric provenance</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart LR
+  D["Demo dataset"] --> F["Period filter"]
+  D --> S["Scope filter: My View"]
+  F --> C["Counter computation"]
+  S --> C
+  C --> K1["Application Received"]
+  C --> K2["Submitted"]
+  C --> K3["Beneficiaries"]
+  C --> K4["In Review"]
+  C --> K5["Pending"]
+  C --> K6["Rejected"]
+  K1 --> T["Tap card"]
+  T --> L["Drill-down list"]
+      </pre>
+    </div>
+    <figcaption><b>FIG-022 · Metric provenance.</b> Every card is the same underlying collection counted by status, filtered by period and scope.</figcaption>
+  </figure>
+
+  <h2>14.2 Metric reference</h2>
+  <table class="compact">
+    <thead><tr><th style="width:20%">Metric</th><th style="width:28%">Represents</th><th style="width:20%">Source</th><th style="width:16%">Filters</th><th>On tap</th></tr></thead>
+    <tbody>
+      <tr><td>Application Received</td><td>All captured applications</td><td>Application collection</td><td>Period, scope</td><td>Applications list</td></tr>
+      <tr><td>Submitted</td><td>Reached submission</td><td>Application status</td><td>Period, scope</td><td>Filtered list</td></tr>
+      <tr><td>Beneficiaries</td><td>Approved and benefiting</td><td>Application status</td><td>Period, scope</td><td>Beneficiaries</td></tr>
+      <tr><td>In Review</td><td>Under verification</td><td>Application status</td><td>Period, scope</td><td>Filtered list</td></tr>
+      <tr><td>Pending</td><td>Awaiting worker/citizen</td><td>Application status</td><td>Period, scope</td><td>Filtered list</td></tr>
+      <tr><td>Rejected</td><td>Closed without benefit</td><td>Application status</td><td>Period, scope</td><td>Filtered list</td></tr>
+    </tbody>
+  </table>
+
+  <h2>14.3 Secondary dashboard blocks</h2>
+  <table class="compact">
+    <thead><tr><th style="width:24%">Block</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td>Events &amp; Announcements</td><td>Up to three campaign cards with date badge and a call to action. “View All” shows the full list.</td></tr>
+      <tr><td>Needs attention</td><td>Applicants requiring action, labelled with the reason (“1 document missing”, “Follow-up due today”, “2 documents missing”).</td></tr>
+      <tr><td>Period selector</td><td>Previous/next month, calendar picker, and a filter toggle.</td></tr>
+      <tr><td>Scope selector</td><td>“My View” popup that changes the data set to the user’s organisational area.</td></tr>
+    </tbody>
+  </table>
+  <div class="gapbox"><b>Calculation gap</b>
+    The exact formulas (for example whether a rejected application still counts in “Received”) are not exposed in the mobile UI. Counts are derived from the client collection; they are not certified business formulas. <span class="pill v-unknown">Unable to verify</span>
+  </div>
+</section>
+
+<section class="chapter" id="ch15">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 15</div>
+    <h1>Technical architecture</h1>
+  </div>
+  <p class="chapter-lead">How the mobile experience is put together, in five layers.</p>
+
+  <h2>15.1 Layered view</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart TB
+  subgraph UI["Presentation"]
+    A["React components · Tailwind styling"]
+  end
+  subgraph NAV["Navigation"]
+    B["TanStack Router · route /mobile · tab state"]
+  end
+  subgraph LOGIC["Application logic"]
+    C["Screen state, validation, eligibility matching, filters"]
+  end
+  subgraph STATE["State and storage"]
+    D["React state · browser localStorage · session"]
+  end
+  subgraph DATA["Data"]
+    E["Seeded collections: applications, applicants, schemes, requests, users, notifications"]
+  end
+  A --> B --> C --> D --> E
+  E --> D --> C --> A
+      </pre>
+    </div>
+    <figcaption><b>FIG-023 · Layered architecture.</b> There is no evidence of a live backend call in the inspected mobile path; data is seeded in the client.</figcaption>
+  </figure>
+
+  <h2>15.2 Technology stack</h2>
+  <table class="compact">
+    <thead><tr><th style="width:22%">Layer</th><th style="width:34%">Technology</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>Runtime</td><td>React 19 + TypeScript</td><td>Single-page app rendered in the browser</td></tr>
+      <tr><td>Routing</td><td>TanStack Router (file-based routes)</td><td><code>/mobile</code> mounts the mobile shell in standalone mode</td></tr>
+      <tr><td>Build</td><td>Vite 8</td><td>Dev server with HMR</td></tr>
+      <tr><td>Styling</td><td>Tailwind CSS v4</td><td>Utility classes; custom orange accent</td></tr>
+      <tr><td>Icons and charts</td><td>lucide-react, inline SVG</td><td>Scheme logos are bundled images</td></tr>
+      <tr><td>i18n</td><td>In-app language provider</td><td>EN / Malayalam dictionary</td></tr>
+      <tr><td>Persistence</td><td>Browser local storage</td><td>Session and preferences; records reset between sessions</td></tr>
+    </tbody>
+  </table>
+
+  <h2>15.3 Component hierarchy</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart TD
+  R["Route /mobile"] --> M["Mobile preview shell"]
+  M --> H["Header: menu, logo, language, bell, avatar"]
+  M --> C["Active screen"]
+  M --> N["Bottom navigation"]
+  M --> S["Overlays: drawer, sheets, dialogs"]
+  C --> G["Guest landing"]
+  C --> D["Dashboard"]
+  C --> L["Lists: applicants, users, schemes, beneficiaries, requests"]
+  C --> CR["Create flow"]
+      </pre>
+    </div>
+    <figcaption><b>FIG-024 · Component hierarchy.</b> One shell owns header, content area, bottom bar and overlays; screens are swapped inside it.</figcaption>
+  </figure>
+
+  <h2>15.4 Interaction sequence — creating an application</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor W as Worker
+  participant UI as Mobile UI
+  participant L as Logic
+  participant S as Local storage
+  W->>UI: Enter mobile and name
+  UI->>L: Validate fields
+  L-->>UI: Valid
+  W->>UI: Send OTP
+  UI->>L: Start expiry timer
+  W->>UI: Enter OTP
+  L-->>UI: Verified
+  W->>UI: Personal details and address
+  UI->>L: Validate required fields
+  L->>S: Save applicant
+  L-->>UI: Eligible schemes
+  W->>UI: Select scheme and documents
+  UI->>L: Validate required items
+  L->>S: Save application
+  L-->>UI: Application Received
+      </pre>
+    </div>
+    <figcaption><b>FIG-025 · Create-and-save sequence.</b> Every step is client-side; storage writes are local.</figcaption>
+  </figure>
+
+  <h2>15.5 API boundary</h2>
+  <div class="gapbox"><b>No verified API surface</b>
+    The inspected mobile path does not call a server: there are no network requests for applicants, schemes, requests or notifications. Any production API is therefore outside this evidence. <span class="pill v-unknown">Unable to verify</span>
+  </div>
+</section>
+
+<section class="chapter" id="ch16">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 16</div>
+    <h1>Data model</h1>
+  </div>
+  <p class="chapter-lead">The entities the mobile app works with, and how they connect.</p>
+
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+erDiagram
+  APPLICANT ||--o{ APPLICATION : "applies for"
+  SCHEME ||--o{ APPLICATION : "is applied for"
+  APPLICANT ||--o{ DOCUMENT : "provides"
+  APPLICATION ||--o{ DOCUMENT : "requires"
+  USER ||--o{ APPLICATION : "assists"
+  USER ||--o{ REQUEST : "owns"
+  REQUEST ||--o{ APPLICATION : "converted into"
+  LOCATION ||--o{ APPLICANT : "resides in"
+  USER ||--o{ NOTIFICATION : "receives"
+  APPLICATION ||--o{ ACTIVITY : "logs"
+
+  APPLICANT {
+    string name
+    string mobile
+    string dob
+    string gender
+    string caste
+    string incomeBand
+    string district
+    string localBody
+  }
+  SCHEME {
+    string name
+    string ministry
+    string category
+    string benefitType
+    string duration
+  }
+  APPLICATION {
+    string status
+    string schemeName
+    date appliedOn
+  }
+  DOCUMENT {
+    string kind
+    string fileName
+    int sizeKb
+  }
+  REQUEST {
+    string requester
+    string assignedTo
+    string notes
+    string requestedScheme
+  }
+  USER {
+    string name
+    string designation
+    string role
+    string scope
+  }
+      </pre>
+    </div>
+    <figcaption><b>FIG-026 · Entity relationship diagram.</b> Cardinalities reflect the observed behaviour: one applicant has many applications, one application belongs to one scheme.</figcaption>
+  </figure>
+
+  <h2>16.1 Entity explanations</h2>
+  <table class="compact">
+    <thead><tr><th style="width:16%">Entity</th><th style="width:34%">What it represents</th><th>Screens that use it</th></tr></thead>
+    <tbody>
+      <tr><td>Applicant</td><td>A citizen whose profile was created</td><td>Applicants, Create, Applications, Beneficiaries</td></tr>
+      <tr><td>Application</td><td>Applicant × scheme with a status</td><td>Dashboard, Applications, Applicant profile</td></tr>
+      <tr><td>Scheme</td><td>A government welfare programme</td><td>Schemes, Scheme details, Create (eligible schemes)</td></tr>
+      <tr><td>Document</td><td>A proof file required by a scheme</td><td>Document verification</td></tr>
+      <tr><td>Request</td><td>A help ticket</td><td>Requests, Request details</td></tr>
+      <tr><td>User</td><td>A party worker with role and scope</td><td>Users, profile, Settings</td></tr>
+      <tr><td>Location</td><td>District / local body / ward</td><td>Create step 2, all location filters</td></tr>
+      <tr><td>Notification</td><td>An event or approval request</td><td>Notifications</td></tr>
+      <tr><td>Activity</td><td>An audit entry on an application</td><td>Application detail (activity tab)</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="chapter" id="ch17">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 17</div>
+    <h1>Design system and presentation</h1>
+  </div>
+  <p class="chapter-lead">What the interface looks and feels like, and the rules behind it.</p>
+
+  <h2>17.1 Colour</h2>
+  <table class="compact">
+    <thead><tr><th style="width:20%">Token</th><th style="width:16%">Value</th><th>Use</th></tr></thead>
+    <tbody>
+      <tr><td>Saffron / primary</td><td><code>#ff5500</code></td><td>Primary actions, active tab, emphasis, brand accents</td></tr>
+      <tr><td>Deep navy</td><td><code>#243D95</code></td><td>Counters, links, secondary emphasis</td></tr>
+      <tr><td>Success green</td><td><code>#0f7a4d</code></td><td>Beneficiary counts, positive states</td></tr>
+      <tr><td>Danger red</td><td><code>#b3261e</code></td><td>Rejected counts, missing-document flags</td></tr>
+      <tr><td>Surface</td><td><code>#ffffff</code></td><td>Cards on a very light warm background</td></tr>
+      <tr><td>Ink</td><td><code>#0a0f1d</code></td><td>Primary text</td></tr>
+      <tr><td>Muted</td><td><code>#5b6472</code></td><td>Secondary text, metadata</td></tr>
+    </tbody>
+  </table>
+
+  <h2>17.2 Shape and spacing</h2>
+  <ul>
+    <li>Cards use large radii (16–24 px) with a hairline border and almost no shadow; the app reads as soft and printed rather than glassy.</li>
+    <li>The phone shell itself has a 2rem bottom radius, and the bottom bar inherits it.</li>
+    <li>The Create action is a floating circular button raised above the bar — the only element that breaks the row.</li>
+    <li>Lists use 8–12 px vertical rhythm; sections are separated by 24 px rather than dividers.</li>
+  </ul>
+
+  <h2>17.3 Typography</h2>
+  <p>A single sans-serif family with three weights: 600/700 for names and headings, 400 for body, and small caps-style 10 px labels for metadata. Malayalam uses the same scale, which keeps both languages visually balanced.</p>
+
+  <h2>17.4 Component inventory</h2>
+  <table class="compact">
+    <thead><tr><th style="width:26%">Component</th><th>Where it appears</th></tr></thead>
+    <tbody>
+      <tr><td>Person card</td><td>Applicants, Users, Beneficiaries, Applications list</td></tr>
+      <tr><td>Counter pill row</td><td>Every list row and dashboard card</td></tr>
+      <tr><td>Status chip</td><td>Application rows, request details, notifications</td></tr>
+      <tr><td>Scheme card</td><td>Schemes catalogue, eligible schemes</td></tr>
+      <tr><td>Section header with View All</td><td>Events, Popular Schemes, Needs attention</td></tr>
+      <tr><td>Bottom sheet</td><td>Filters, assignment, follow-up</td></tr>
+      <tr><td>Sticky footer action bar</td><td>Create flow, document verification</td></tr>
+      <tr><td>Empty state</td><td>Filtered lists with no matches</td></tr>
+    </tbody>
+  </table>
+
+  <div class="note"><b>Accessibility note</b>
+    Colour is never the only signal: status chips carry text, counters carry labels, and missing-document rows carry an exclamation icon plus wording.
+  </div>
+</section>

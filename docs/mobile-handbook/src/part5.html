@@ -1,0 +1,353 @@
+<section class="chapter" id="ch10">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 10</div>
+    <h1>User journeys and flowcharts</h1>
+  </div>
+  <p class="chapter-lead">The eight journeys that matter, drawn with a consistent notation.</p>
+
+  <div class="legend">
+    <span><i style="background:#eef2ff;border:1px solid #1f3a8a"></i>Process</span>
+    <span><i style="background:#fff1e8;border:1px solid #e2531a"></i>Decision</span>
+    <span><i style="background:#eaf7f0;border:1px solid #0f7a4d"></i>Success</span>
+    <span><i style="background:#fdecea;border:1px solid #b3261e"></i>Error / restricted</span>
+  </div>
+
+  <h2>10.1 Sign-in and authentication</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart TD
+  A(["Tap Log in"]) --> B["Enter 10-digit mobile"]
+  B --> C{"10 digits valid?"}
+  C -->|"No"| C1["Inline error: invalid number"]
+  C1 --> B
+  C -->|"Yes"| D["Get OTP"]
+  D --> E["Enter 6-digit code"]
+  E --> F{"6 digits entered?"}
+  F -->|"No"| F1["Error: code required"]
+  F1 --> E
+  F -->|"Yes"| G{"Within 5 minutes?"}
+  G -->|"No"| G1["Error: code expired"]
+  G1 --> H["Resend code, 30s cooldown"]
+  H --> E
+  G -->|"Yes"| I["Verify"]
+  I --> J(["Dashboard"])
+      </pre>
+    </div>
+    <figcaption><b>FIG-012 · Authentication flow.</b> Two failure branches (invalid number, expired code) and one alternative path (resend).</figcaption>
+  </figure>
+
+  <h2>10.2 Create an applicant</h2>
+  <p>This is the app’s most important journey. It has five screens and one decision gate.</p>
+
+  <div class="shots">
+    <div><div class="shot-wrap s"><img src="shots/app-create-01.png" alt="Create step 1" /></div><div class="shot-cap">1 · Mobile and name</div></div>
+    <div><div class="shot-wrap s"><img src="shots/app-create-02-otp.png" alt="OTP" /></div><div class="shot-cap">2 · Verify OTP</div></div>
+    <div><div class="shot-wrap s"><img src="shots/app-create-03-step2.png" alt="Personal details" /></div><div class="shot-cap">3 · Personal details</div></div>
+    <div><div class="shot-wrap s"><img src="shots/app-create-05-address.png" alt="Address" /></div><div class="shot-cap">4 · Address</div></div>
+  </div>
+  <div class="shots">
+    <div><div class="shot-wrap s"><img src="shots/app-create-06-scheme-select.png" alt="Eligible schemes" /></div><div class="shot-cap">5 · Eligible schemes</div></div>
+    <div><div class="shot-wrap s"><img src="shots/app-create-07-scheme-selected.png" alt="Scheme selected" /></div><div class="shot-cap">6 · Scheme selected</div></div>
+    <div><div class="shot-wrap m"><img src="shots/app-create-08-collection.png" alt="Document verification" /></div><div class="shot-cap">7 · Document verification</div></div>
+  </div>
+
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart TD
+  S(["Create from bottom bar"]) --> A["Enter mobile and full name"]
+  A --> V{"Fields valid?"}
+  V -->|"No"| A1["Show field errors"]
+  A1 --> A
+  V -->|"Yes"| O["Send OTP and enter code"]
+  O --> P["Personal details: DOB, gender, religion, caste, minority, disability, student, marital status, income, Aadhaar"]
+  P --> PV{"All required filled?"}
+  PV -->|"No"| P1["Block Continue, highlight missing"]
+  P1 --> P
+  PV -->|"Yes"| AD["Address: PIN, district, constituency, local body type, local body, ward, house, street"]
+  AD --> SV["Save Profile"]
+  SV --> EL["Eligible schemes list"]
+  EL --> SE{"Scheme selected?"}
+  SE -->|"No"| EL
+  SE -->|"Yes"| VD["Document verification for that scheme"]
+  VD --> UP["Upload documents"]
+  UP --> FD["Final details"]
+  FD --> OK(["Application recorded"])
+      </pre>
+    </div>
+    <figcaption><b>FIG-013 · Create-and-collect journey.</b> Validation gates appear before OTP, before Continue, and again at final details.</figcaption>
+  </figure>
+
+  <h3>Step-by-step: “Create an applicant profile”</h3>
+  <p><strong>Action name:</strong> Create Applicant Profile · <strong>Starting screen:</strong> Dashboard or any list with the centre Create button.</p>
+  <p><strong>Preconditions:</strong> signed in; the citizen’s mobile number and name known.</p>
+  <ol>
+    <li>Tap <em>Create</em>. The screen shows “Step 1 of 2 — Name &amp; Mobile Verification”.</li>
+    <li>Enter the 10-digit mobile number and the full name.</li>
+    <li>Tap <em>Send OTP</em>; enter the six-digit code; tap <em>Verify &amp; Continue</em>.</li>
+    <li>Complete personal details. <em>Prefill Data</em> fills the sample set when demonstrating.</li>
+    <li>Tap <em>Continue</em> to reach address capture; PIN <em>Locate</em> can resolve district and constituency.</li>
+    <li>Tap <em>Save Profile</em>. The screen becomes “Eligible Schemes — N Eligible Schemes for &lt;name&gt;”.</li>
+    <li>Select a scheme card; the footer changes from <em>Continue</em> to <em>Verify Document</em>.</li>
+    <li>Open document verification, collect fields and documents, and save.</li>
+  </ol>
+  <p><strong>Expected result:</strong> a new applicant exists, with at least one application in “Application Received”.<br/>
+  <strong>Alternative scenarios:</strong> invalid mobile → inline error; incomplete personal details → Continue blocked; no scheme selected → Continue disabled; missing documents → footer shows “N required items remaining” and Save is guarded.</p>
+
+  <h2>10.3 Apply for a scheme from its detail page</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart LR
+  A["Scheme details"] --> B["Apply for this Scheme"]
+  B --> C{"Signed in?"}
+  C -->|"No"| D["Login or OTP"]
+  D --> C
+  C -->|"Yes"| E["Create applicant, prefilled with scheme"]
+  E --> F["Document verification for that scheme"]
+      </pre>
+    </div>
+    <figcaption><b>FIG-014 · Apply-from-detail.</b> The scheme context is carried into the create flow so the collection form opens on the right scheme.</figcaption>
+  </figure>
+
+  <h2>10.4 Application status change and approval</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+stateDiagram-v2
+  [*] --> ApplicationReceived
+  ApplicationReceived --> Pending: "Documents awaited"
+  Pending --> DocumentsVerified: "Documents uploaded and checked"
+  ApplicationReceived --> DocumentsVerified
+  DocumentsVerified --> InReview: "Sent for review"
+  InReview --> Beneficiary: "Approved"
+  InReview --> Rejected: "Rejected with reason"
+  Beneficiary --> [*]
+  Rejected --> [*]
+      </pre>
+    </div>
+    <figcaption><b>FIG-015 · Application lifecycle.</b> Labels match the chips shown in lists and counters. The approval step itself is a senior-user action; the mobile build shows the resulting states.</figcaption>
+  </figure>
+
+  <h2>10.5 Handling a request</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart TD
+  A(["Requests (20)"]) --> B["Open a request"]
+  B --> C["Read contact, location and request details"]
+  C --> D{"Who acts?"}
+  D -->|"Assign someone"| E["Assign User"]
+  E --> F["Owner changes to assignee"]
+  D -->|"Handle myself"| G["Convert to Applications"]
+  G --> H["Create applicant, prefilled from request"]
+  H --> I["Select eligible schemes"]
+  I --> J(["Applications recorded"])
+      </pre>
+    </div>
+    <figcaption><b>FIG-016 · Request handling.</b> Assignment and conversion are alternatives, not sequential steps.</figcaption>
+  </figure>
+
+  <h2>10.6 Search, filter and sort</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart LR
+  A["List screen"] --> B["Tap Filter and Sort"]
+  B --> C["Bottom sheet: Status, View, Location, Scheme, Sort"]
+  C --> D["Apply"]
+  D --> E["Results update"]
+  E --> F{"Any results?"}
+  F -->|"Yes"| G["Filtered list with active chips"]
+  F -->|"No"| H["Empty state with Clear All"]
+  G --> I["Tap a chip x to remove one filter"]
+  I --> E
+      </pre>
+    </div>
+    <figcaption><b>FIG-017 · Filter loop.</b> Filters are additive and removable one at a time, or all at once.</figcaption>
+  </figure>
+
+  <h2>10.7 Guest eligibility</h2>
+  <div class="shots">
+    <div>
+      <div class="shot-wrap s"><img src="shots/guest-06-eligibility.png" alt="Eligibility question 1" /></div>
+      <div class="shot-cap">Question 1 of 12 · gender</div>
+    </div>
+    <div style="flex:1">
+      <p>The questionnaire opens with a progress label (“Check Eligibility (1/12)”), one question per screen, a small reassurance line (“Your details help us find suitable schemes”), and a single Continue action. Answers are held locally until the result is produced.</p>
+    </div>
+  </div>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart TD
+  A(["Check Now"]) --> B["Q1 of 12"]
+  B --> C{"Answer selected?"}
+  C -->|"No"| C1["Continue disabled"]
+  C1 --> B
+  C -->|"Yes"| D{"More questions?"}
+  D -->|"Yes"| E["Next question"]
+  E --> C
+  D -->|"No"| F["Match answers to scheme rules"]
+  F --> G["Eligible scheme list"]
+  G --> H["Open scheme details or sign in to apply"]
+      </pre>
+    </div>
+    <figcaption><b>FIG-018 · Eligibility decision flow.</b> Twelve questions; the result set is derived from the answers, not from a server lookup.</figcaption>
+  </figure>
+
+  <h2>10.8 Error handling and recovery</h2>
+  <figure class="avoid">
+    <div class="fig-body">
+      <pre class="mermaid">
+flowchart TD
+  A["User action fails"] --> B{"Failure type"}
+  B -->|"Validation"| C["Inline message under the field, action stays on screen"]
+  B -->|"Missing documents"| D["Footer counts required items, Save guarded"]
+  B -->|"Permission"| E["Action hidden or disabled"]
+  B -->|"Unexpected"| F["Screen error boundary with retry"]
+  C --> G(["User corrects and retries"])
+  D --> G
+  G --> H(["Action completes"])
+      </pre>
+    </div>
+    <figcaption><b>FIG-019 · Error handling.</b> Validation errors are inline and never navigate away; document gaps are surfaced as a count rather than a blocking dialog.</figcaption>
+  </figure>
+</section>
+
+<section class="chapter" id="ch11">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 11</div>
+    <h1>Forms and input fields</h1>
+  </div>
+  <p class="chapter-lead">Every field the app collects, in the language a tester or developer needs.</p>
+
+  <h2>11.1 Login</h2>
+  <table class="compact">
+    <thead><tr><th style="width:18%">Field</th><th style="width:11%">Type</th><th style="width:8%">Required</th><th style="width:20%">Options</th><th style="width:18%">Validation</th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr><td>Mobile number</td><td>Tel</td><td>Yes</td><td>10 digits</td><td>Exactly 10 digits</td><td>Identify the worker</td></tr>
+      <tr><td>OTP</td><td>6 digits</td><td>Yes</td><td>0–9</td><td>6 digits, 5-minute expiry</td><td>Prove ownership of the number</td></tr>
+    </tbody>
+  </table>
+
+  <h2>11.2 Create applicant — step 1 and personal details</h2>
+  <table class="compact">
+    <thead><tr><th style="width:20%">Field</th><th style="width:11%">Type</th><th style="width:8%">Req.</th><th style="width:24%">Options</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>Mobile number</td><td>Tel</td><td>Yes</td><td>10 digits</td><td>Placeholder “10-digit phone number”</td></tr>
+      <tr><td>Full name</td><td>Text</td><td>Yes</td><td>Free text</td><td>Shown on the applicant card</td></tr>
+      <tr><td>Date of birth</td><td>Date</td><td>Yes</td><td>Calendar</td><td>Used to derive age</td></tr>
+      <tr><td>Gender</td><td>Select</td><td>Yes</td><td>Male, Female, Others</td><td>—</td></tr>
+      <tr><td>Religion</td><td>Select</td><td>Yes</td><td>Hindu, Islam, Christianity, Sikhism, Buddhism, Jainism, Other</td><td>—</td></tr>
+      <tr><td>Caste</td><td>Select</td><td>Yes</td><td>General, OBC, SC, ST, OBC-NCL, EWS</td><td>—</td></tr>
+      <tr><td>Minority status</td><td>Select</td><td>Yes</td><td>Yes, No</td><td>—</td></tr>
+      <tr><td>Person with disability</td><td>Select</td><td>Yes</td><td>No, Below 40%, 40% or Above, Not Sure</td><td>Drives disability benefit rules</td></tr>
+      <tr><td>Are you a student?</td><td>Select</td><td>Yes</td><td>Yes, No</td><td>Scholarship eligibility</td></tr>
+      <tr><td>Marital status</td><td>Select</td><td>Yes</td><td>Single/Unmarried, Married, Widowed, Divorcee, Separated</td><td>—</td></tr>
+      <tr><td>Occupation</td><td>Select</td><td>Yes</td><td>10 options incl. Farmer / Agriculture</td><td>Filled by prefill in demo</td></tr>
+      <tr><td>Annual family income</td><td>Select</td><td>Yes</td><td>Below ₹50,000 · ₹50,000–1,00,000 · ₹1,00,000–2,50,000 · ₹2,50,000–5,00,000 · Above ₹5,00,000</td><td>Core eligibility input</td></tr>
+      <tr><td>Aadhaar number</td><td>Text</td><td>Yes</td><td>12 digits</td><td>Identity anchor</td></tr>
+    </tbody>
+  </table>
+
+  <h2>11.3 Create applicant — step 2 (address)</h2>
+  <table class="compact">
+    <thead><tr><th style="width:24%">Field</th><th style="width:10%">Type</th><th style="width:8%">Req.</th><th style="width:22%">Dependency</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>PIN code</td><td>Numeric + Locate</td><td>Yes</td><td>Resolves district and constituency</td><td>—</td></tr>
+      <tr><td>District</td><td>Select</td><td>Yes</td><td>Follows PIN</td><td>14 Kerala districts observed</td></tr>
+      <tr><td>Assembly constituency</td><td>Select</td><td>Yes</td><td>Follows district</td><td>—</td></tr>
+      <tr><td>Local body type</td><td>Select</td><td>Yes</td><td>Follows constituency</td><td>Grama Panchayat, Municipality, Corporation</td></tr>
+      <tr><td>Local body</td><td>Select</td><td>Yes</td><td>Follows type</td><td>—</td></tr>
+      <tr><td>Ward</td><td>Select</td><td>Yes</td><td>Follows local body</td><td>e.g. “Ward 1 - Town North”</td></tr>
+      <tr><td>House / flat number</td><td>Text</td><td>No</td><td>—</td><td>—</td></tr>
+      <tr><td>House name</td><td>Text</td><td>No</td><td>—</td><td>—</td></tr>
+      <tr><td>Street / locality</td><td>Text</td><td>Yes</td><td>—</td><td>—</td></tr>
+    </tbody>
+  </table>
+
+  <h2>11.4 Scheme collection — PM-KISAN example</h2>
+  <p>Collection forms are scheme-specific. PM-KISAN is the deepest observed example and shows the full pattern: land details, bank details, status checks, and a document checklist.</p>
+  <table class="compact">
+    <thead><tr><th style="width:28%">Field</th><th style="width:10%">Type</th><th style="width:7%">Req.</th><th>Options / notes</th></tr></thead>
+    <tbody>
+      <tr><td>Agricultural land ownership</td><td>Select</td><td>Yes</td><td>Single, Joint, No Land</td></tr>
+      <tr><td>Landowner name</td><td>Text</td><td>Yes</td><td>Prefilled from applicant</td></tr>
+      <tr><td>Land district</td><td>Select</td><td>Yes</td><td>14 districts</td></tr>
+      <tr><td>Taluk</td><td>Select</td><td>Yes</td><td>Follows district</td></tr>
+      <tr><td>Revenue village</td><td>Select</td><td>Yes</td><td>Follows taluk</td></tr>
+      <tr><td>Survey / re-survey number</td><td>Text</td><td>No</td><td>Placeholder “e.g. 218/14-B”</td></tr>
+      <tr><td>Thandaper / land account number</td><td>Text</td><td>No</td><td>Placeholder “e.g. TP-4521/2024”</td></tr>
+      <tr><td>Total agricultural land area</td><td>Number + unit</td><td>Yes</td><td>Cent, Acre, Hectare</td></tr>
+      <tr><td>Date of land acquisition</td><td>Date</td><td>No</td><td>“For verification”</td></tr>
+      <tr><td>Bank name</td><td>Select</td><td>Yes</td><td>SBI, Federal, Canara, Union, South Indian, Kerala Gramin, PNB, BoB, HDFC, ICICI, Other</td></tr>
+      <tr><td>Bank account holder name</td><td>Text</td><td>Yes</td><td>—</td></tr>
+      <tr><td>Bank account number</td><td>Password</td><td>Yes</td><td>Masked input</td></tr>
+      <tr><td>IFSC code</td><td>Text</td><td>Yes</td><td>Placeholder “e.g. SBIN0001234”</td></tr>
+      <tr><td>Aadhaar authentication status</td><td>Select</td><td>Yes</td><td>Completed, Pending, Failed</td></tr>
+      <tr><td>PM-KISAN eKYC status</td><td>Select</td><td>Yes</td><td>Completed, Pending</td></tr>
+      <tr><td>Farmer ID availability</td><td>Select</td><td>Yes</td><td>Yes, No, Not sure</td></tr>
+      <tr><td>Existing PM-KISAN beneficiary</td><td>Select</td><td>Yes</td><td>Yes, No, Not sure</td></tr>
+      <tr><td>PM-KISAN registration number</td><td>Text</td><td>No</td><td>Only if already registered</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Document checklist (PM-KISAN)</h3>
+  <table class="compact">
+    <thead><tr><th style="width:52%">Document</th><th>Accepted</th></tr></thead>
+    <tbody>
+      <tr><td>Agricultural Land Ownership Record</td><td>PDF, JPG, PNG · max 5 MB</td></tr>
+      <tr><td>Latest Land Tax Receipt</td><td>PDF, JPG, PNG · max 5 MB</td></tr>
+      <tr><td>Thandaper / Revenue Record</td><td>PDF, JPG, PNG · max 5 MB</td></tr>
+      <tr><td>Bank Passbook — relevant details page</td><td>PDF, JPG, PNG · max 5 MB</td></tr>
+      <tr><td>Aadhaar Card</td><td>PDF, JPG, PNG · max 5 MB</td></tr>
+      <tr><td>Farmer ID / Farmer Registry Proof</td><td>PDF, JPG, PNG · max 5 MB</td></tr>
+      <tr><td>Additional Land Verification Document</td><td>PDF, JPG, PNG · max 5 MB</td></tr>
+    </tbody>
+  </table>
+  <div class="note"><b>Field-level behaviour</b>
+    The footer counter (“14 required items remaining”) counts unfilled required fields plus missing documents, and updates live. Upload is drag-and-drop or file picker.
+  </div>
+</section>
+
+<section class="chapter" id="ch12">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 12</div>
+    <h1>Business rules</h1>
+  </div>
+  <p class="chapter-lead">The rules that make the app behave predictably, in plain and technical language.</p>
+
+  <table class="compact">
+    <thead><tr><th style="width:9%">ID</th><th style="width:24%">Rule</th><th style="width:11%">Module</th><th>Behaviour</th><th style="width:9%">Status</th></tr></thead>
+    <tbody>
+      <tr><td>BR-001</td><td>Mobile number must be 10 digits</td><td>Login, Create</td><td>Get OTP and Send OTP are blocked until the number is exactly 10 digits.</td><td><span class="pill v-verified">Verified</span></td></tr>
+      <tr><td>BR-002</td><td>OTP expires after 5 minutes</td><td>Login, Create</td><td>Verification compares the issue time; expired codes show “code expired” and must be resent.</td><td><span class="pill v-verified">Verified</span></td></tr>
+      <tr><td>BR-003</td><td>Resend cools down for 30 seconds</td><td>Login, Create</td><td>Resend is disabled and shows a countdown until the timer reaches zero.</td><td><span class="pill v-verified">Verified</span></td></tr>
+      <tr><td>BR-004</td><td>Profile cannot be saved with missing required personal details</td><td>Create</td><td>Continue is blocked and missing fields are highlighted.</td><td><span class="pill v-verified">Verified</span></td></tr>
+      <tr><td>BR-005</td><td>Address follows a strict dependency chain</td><td>Create</td><td>District → constituency → local body type → local body → ward. A child cannot be chosen before its parent.</td><td><span class="pill v-partial">Partially verified</span></td></tr>
+      <tr><td>BR-006</td><td>Eligible schemes are derived from applicant attributes</td><td>Create</td><td>After saving, the app lists only schemes whose criteria match the captured attributes (4 of 8 for the demo applicant).</td><td><span class="pill v-verified">Verified</span></td></tr>
+      <tr><td>BR-007</td><td>A scheme cannot be collected without its required items</td><td>Collection</td><td>Footer shows the remaining count; Save stays guarded until required fields and documents are present.</td><td><span class="pill v-verified">Verified</span></td></tr>
+      <tr><td>BR-008</td><td>Documents are limited to PDF/JPG/PNG up to 5 MB</td><td>Collection</td><td>Each upload card states the accepted types and the size limit.</td><td><span class="pill v-verified">Verified</span></td></tr>
+      <tr><td>BR-009</td><td>Ranking counts must reconcile</td><td>Dashboard</td><td>Received, Submitted, Beneficiaries, In Review, Pending and Rejected are independent counters and do not necessarily sum to 100% of received, because a record can move through several states in the period.</td><td><span class="pill v-partial">Partially verified</span></td></tr>
+      <tr><td>BR-010</td><td>Deletion requires approval</td><td>Notifications</td><td>A delete action raises a “Delete Approval Required” notification naming the requester and the record.</td><td><span class="pill v-verified">Verified</span></td></tr>
+      <tr><td>BR-011</td><td>A request may be assigned to exactly one owner</td><td>Requests</td><td>Rows show either “Assigned to: &lt;name&gt;” or “Unassigned”.</td><td><span class="pill v-verified">Verified</span></td></tr>
+      <tr><td>BR-012</td><td>Convert to Applications prefills the create flow</td><td>Requests</td><td>The citizen’s name, mobile, location and requested schemes carry into the create session.</td><td><span class="pill v-verified">Verified</span></td></tr>
+      <tr><td>BR-013</td><td>Language preference applies app-wide</td><td>Global</td><td>The EN/മല toggle changes navigation, statuses, dates and empty states.</td><td><span class="pill v-verified">Verified</span></td></tr>
+      <tr><td>BR-014</td><td>List scope follows role</td><td>All lists</td><td>“My View” filters records to the signed-in user’s organisational area.</td><td><span class="pill v-partial">Partially verified</span></td></tr>
+    </tbody>
+  </table>
+
+  <h2>12.1 Decision table — scheme eligibility</h2>
+  <table class="compact">
+    <thead><tr><th>Income band</th><th>Age</th><th>Occupation</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td>Below ₹50,000</td><td>18–59</td><td>Farmer</td><td>PM-KISAN, PM-JAY and related schemes offered</td></tr>
+      <tr><td>Below ₹50,000</td><td>60+</td><td>Any</td><td>IGN OAPS added to the set</td></tr>
+      <tr><td>Above ₹5,00,000</td><td>Any</td><td>Any</td><td>Income-tested schemes excluded</td></tr>
+      <tr><td>Any</td><td>Any</td><td>Rural, no pucca house</td><td>PMAY-G offered</td></tr>
+    </tbody>
+  </table>
+  <p class="sig">Illustrative mapping consistent with the schemes shown in the demo result (PM-KISAN, PM-JAY, PMAY-G, IGNOAPS). Exact thresholds live in scheme data and were not exhaustively enumerated. <span class="pill v-partial">Partially verified</span></p>
+</section>

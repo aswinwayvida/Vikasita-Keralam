@@ -2338,13 +2338,13 @@ function SchemesPage() {
         <SheetContent
           side="right"
           hideCloseButton
-          className="w-full sm:w-[600px] sm:max-w-[600px] flex flex-col h-full p-0 gap-0 bg-white dark:bg-slate-900 border-l border-border z-50"
+          className="w-full sm:w-[460px] sm:max-w-[460px] flex flex-col h-full p-0 gap-0 bg-white dark:bg-slate-900 border-l border-border z-50"
         >
           {/* Fixed Header */}
           <SheetHeader className="px-5 py-4 border-b border-border bg-white dark:bg-slate-900 flex flex-row items-center justify-between space-y-0 shrink-0">
             <SheetTitle className="text-base font-extrabold flex items-center gap-2 text-foreground">
               <SlidersHorizontal className="h-4 w-4 text-[#FF6900] shrink-0" />
-              <span>{tr("Filter & Sort Schemes", "പദ്ധതികൾ ഫിൽട്ടറും ക്രമീകരണവും")}</span>
+              <span>{tr("Filter Schemes", "പദ്ധതികൾ ഫിൽട്ടർ ചെയ്യുക")}</span>
               {activeFilterCount > 0 && (
                 <span className="inline-flex h-5 min-w-5 px-1.5 items-center justify-center rounded-full bg-[#FF6900] text-[11px] font-extrabold text-white shrink-0">
                   {activeFilterCount}
@@ -2366,46 +2366,10 @@ function SchemesPage() {
 
           {/* Main 2-Column Area */}
           <div className="flex-1 flex min-h-0 overflow-hidden">
-            {/* Left-Side Category Navigation (33%) */}
-            <nav
-              aria-label="Scheme filter categories"
-              className="w-[33%] bg-slate-50 dark:bg-slate-800/40 border-r border-border flex flex-col shrink-0"
-            >
-              {(
-                [
-                  { id: "scheme", label: tr("Scheme", "പദ്ധതി"), icon: FileText },
-                  { id: "status", label: tr("Status", "നില"), icon: CheckCircle2 },
-                  { id: "sort", label: tr("Sort", "ക്രമീകരണം"), icon: ArrowUpDown },
-                ] as const
-              ).map((tab) => {
-                const IconComponent = tab.icon;
-                const isActive = activeFilterTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setActiveFilterTab(tab.id)}
-                    className={cn(
-                      "w-full text-left px-4 py-3.5 border-b border-border/60 transition-colors cursor-pointer flex items-center gap-2.5 border-l-4",
-                      isActive
-                        ? "bg-white dark:bg-slate-900 border-l-[#FF6900] font-bold text-[#FF6900]"
-                        : "border-l-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/60 font-semibold"
-                    )}
-                  >
-                    <IconComponent
-                      className={cn(
-                        "h-4 w-4 shrink-0",
-                        isActive ? "text-[#FF6900]" : "text-slate-400 dark:text-slate-500"
-                      )}
-                    />
-                    <span className="text-xs truncate">{tab.label}</span>
-                  </button>
-                );
-              })}
-            </nav>
+            
 
             {/* Right-Side Configuration Panel (67%, independently scrollable) */}
-            <div className="w-[67%] flex-1 overflow-y-auto p-5 space-y-4 min-h-0 bg-white dark:bg-slate-900">
+            <div className="w-full flex-1 overflow-y-auto p-5 space-y-4 min-h-0 bg-white dark:bg-slate-900">
               {activeFilterTab === "scheme" && (
                 <div className="space-y-4">
                   <div className="space-y-1.5">
@@ -2625,12 +2589,12 @@ function SchemesPage() {
           </div>
 
           {/* Fixed Footer (35% Reset All / 65% Apply Filters) */}
-          <SheetFooter className="px-5 py-3.5 border-t border-border bg-white dark:bg-slate-900 flex flex-row items-center gap-3 shrink-0">
+          <SheetFooter className="px-5 py-3.5 border-t border-border bg-white dark:bg-slate-900 flex flex-row items-center justify-end gap-3 shrink-0">
             <Button
               type="button"
               variant="outline"
               onClick={resetDraftFilters}
-              className="w-[35%] h-10 text-xs font-bold border-orange-300 dark:border-orange-700 bg-white dark:bg-slate-900 text-[#EA580C] dark:text-orange-400 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer flex items-center justify-center gap-1.5"
+              className="h-10 px-4 text-xs font-bold border-orange-300 dark:border-orange-700 bg-white dark:bg-slate-900 text-[#EA580C] dark:text-orange-400 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer flex items-center justify-center gap-1.5"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>{tr("Reset All", "എല്ലാം റീസെറ്റ് ചെയ്യുക")}</span>
@@ -2638,7 +2602,7 @@ function SchemesPage() {
             <Button
               type="button"
               onClick={applyFilterDrawer}
-              className="w-[65%] h-10 text-xs font-bold bg-[#FF6900] hover:bg-[#FF6900]/90 text-white cursor-pointer"
+              className="h-10 min-w-[150px] px-5 text-xs font-bold bg-[#FF6900] hover:bg-[#FF6900]/90 text-white cursor-pointer"
             >
               {tr("Apply Filters", "ഫിൽട്ടറുകൾ പ്രയോഗിക്കുക")}
             </Button>

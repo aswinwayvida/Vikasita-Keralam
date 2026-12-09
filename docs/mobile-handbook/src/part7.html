@@ -1,0 +1,118 @@
+<section class="chapter" id="ch18">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 18</div>
+    <h1>QA scenarios</h1>
+  </div>
+  <p class="chapter-lead">Concrete checks with expected results. These are candidate tests, derived from observed behaviour.</p>
+
+  <table class="compact">
+    <thead><tr><th style="width:8%">ID</th><th style="width:26%">Scenario</th><th style="width:30%">Steps</th><th>Expected result</th></tr></thead>
+    <tbody>
+      <tr><td>QA-01</td><td>Login with invalid number</td><td>Enter 9 digits, tap Get OTP</td><td>Error shown; no OTP step</td></tr>
+      <tr><td>QA-02</td><td>OTP expiry</td><td>Request OTP, wait 5 min, verify</td><td>“Code expired”; resend offered</td></tr>
+      <tr><td>QA-03</td><td>Resend cooldown</td><td>Request OTP, tap Resend immediately</td><td>Disabled with countdown from 30s</td></tr>
+      <tr><td>QA-04</td><td>Create with missing name</td><td>Enter mobile only, Send OTP</td><td>Field error; cannot proceed</td></tr>
+      <tr><td>QA-05</td><td>Personal details gate</td><td>Leave income empty, tap Continue</td><td>Continue blocked; field highlighted</td></tr>
+      <tr><td>QA-06</td><td>Address dependency</td><td>Change district after selecting ward</td><td>Constituency and downstream values reset</td></tr>
+      <tr><td>QA-07</td><td>Eligible scheme count</td><td>Save a profile with demo prefill</td><td>Shows 4 eligible schemes</td></tr>
+      <tr><td>QA-08</td><td>No scheme selected</td><td>Open eligible schemes, tap Continue</td><td>Continue unavailable until a card is selected</td></tr>
+      <tr><td>QA-09</td><td>Document guard</td><td>Open PM-KISAN collection with empty form</td><td>Footer reads “14 required items remaining”; Save guarded</td></tr>
+      <tr><td>QA-10</td><td>Oversized upload</td><td>Upload a 6 MB PDF</td><td>Rejected with size message</td></tr>
+      <tr><td>QA-11</td><td>Wrong file type</td><td>Upload a .docx</td><td>Rejected; accepted types stated</td></tr>
+      <tr><td>QA-12</td><td>Language persistence</td><td>Switch to Malayalam, open another module</td><td>Malayalam retained across screens</td></tr>
+      <tr><td>QA-13</td><td>Filter remove one</td><td>Apply two filters, remove one chip</td><td>Only that filter is cleared; count updates</td></tr>
+      <tr><td>QA-14</td><td>Empty search result</td><td>Search a non-existent name</td><td>Empty state; filter bar still available</td></tr>
+      <tr><td>QA-15</td><td>Request assignment</td><td>Open an unassigned request, Assign User</td><td>Owner becomes the chosen user</td></tr>
+      <tr><td>QA-16</td><td>Convert request</td><td>Convert a request to applications</td><td>Create flow opens prefilled with citizen data</td></tr>
+      <tr><td>QA-17</td><td>Logout</td><td>Profile avatar → Log out</td><td>Guest landing; dashboard unreachable</td></tr>
+      <tr><td>QA-18</td><td>Deep-link guard</td><td>Open a module URL while signed out</td><td>Guest experience or login prompt</td></tr>
+    </tbody>
+  </table>
+
+  <div class="note"><b>Status</b>
+    These scenarios are <em>derived</em>, not executed as a suite. Scenarios marked from verification labels in earlier chapters reflect observed behaviour; the rest express expected behaviour for regression testing.
+  </div>
+</section>
+
+<section class="chapter" id="ch19">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 19</div>
+    <h1>Documentation gaps and verification status</h1>
+  </div>
+  <p class="chapter-lead">What this handbook does not yet know — stated plainly.</p>
+
+  <table class="compact">
+    <thead><tr><th style="width:26%">Gap</th><th style="width:16%">Impact</th><th>Detail</th></tr></thead>
+    <tbody>
+      <tr><td>No native app package</td><td><span class="pill v-unknown">High</span></td><td>The mobile experience is a browser-rendered shell. Camera capture, push notifications, offline mode and app-store behaviour cannot be documented from this repository.</td></tr>
+      <tr><td>No backend observed</td><td><span class="pill v-unknown">High</span></td><td>All records are seeded client-side. Server validation, authorisation and persistence rules are unknown.</td></tr>
+      <tr><td>Single persona</td><td><span class="pill v-unknown">Medium</span></td><td>Only a State Admin session was available. Role-by-role restrictions (matrix in Chapter 6) are inferred, not tested.</td></tr>
+      <tr><td>Approval actions</td><td><span class="pill v-unknown">Medium</span></td><td>Approval and rejection states are visible as chips and approvals appear in notifications, but the senior-user action screens were not reachable.</td></tr>
+      <tr><td>Final submission</td><td><span class="pill v-unknown">Medium</span></td><td>The collection screen was reached and validated, but the final submit and its confirmation were not driven to completion.</td></tr>
+      <tr><td>Exact eligibility thresholds</td><td><span class="pill v-partial">Medium</span></td><td>The 12 questions and the 4-scheme result were observed; the precise rule per scheme is in scheme data that was not enumerated.</td></tr>
+      <tr><td>Report module</td><td><span class="pill v-partial">Low</span></td><td>Reports exist as a component in the codebase but were not exposed as a mobile destination in the walked navigation.</td></tr>
+      <tr><td>Accessibility conformance</td><td><span class="pill v-unknown">Low</span></td><td>Contrast, focus order and screen-reader labels were not audited systematically.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="chapter" id="ch20">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 20</div>
+    <h1>Glossary and coverage checklist</h1>
+  </div>
+  <p class="chapter-lead">Terms used in this handbook, and a final check that nothing was skipped.</p>
+
+  <h2>20.1 Glossary</h2>
+  <table class="compact">
+    <thead><tr><th style="width:22%">Term</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td>Applicant</td><td>A citizen whose profile has been captured; no scheme attached yet.</td></tr>
+      <tr><td>Application</td><td>One applicant linked to one scheme, carrying a status.</td></tr>
+      <tr><td>Beneficiary</td><td>An applicant whose application has been approved and is benefiting.</td></tr>
+      <tr><td>Collection</td><td>The scheme-specific data and document capture screen (“Document Verification”).</td></tr>
+      <tr><td>Designation</td><td>The organisational title a person holds (e.g. District Secretary).</td></tr>
+      <tr><td>Eligibility</td><td>Whether a citizen meets a scheme’s criteria; determined by the 12-question check or applicant attributes.</td></tr>
+      <tr><td>Guest</td><td>A visitor who has not signed in.</td></tr>
+      <tr><td>Mandalam</td><td>An organisational unit below the district.</td></tr>
+      <tr><td>My View</td><td>The default data scope, matching the signed-in user’s area.</td></tr>
+      <tr><td>Request</td><td>An internal help ticket raised for a citizen.</td></tr>
+      <tr><td>Role</td><td>A permission template (State Admin, Party Worker).</td></tr>
+      <tr><td>Scope</td><td>The geographic reach of a role (state, district, mandalam, ward).</td></tr>
+      <tr><td>OTP</td><td>One-time password; six digits, valid for five minutes.</td></tr>
+      <tr><td>Seeded data</td><td>Illustrative records built into the client for demonstration.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>20.2 Coverage checklist</h2>
+  <table class="compact">
+    <thead><tr><th style="width:62%">Requirement</th><th class="center" style="width:19%">Status</th><th>Where</th></tr></thead>
+    <tbody>
+      <tr><td>Application sitemap</td><td class="center">Done</td><td>Ch 4, FIG-001 to FIG-004</td></tr>
+      <tr><td>Information architecture</td><td class="center">Done</td><td>Ch 5, FIG-005</td></tr>
+      <tr><td>Role and permission matrices</td><td class="center">Done, partial verification</td><td>Ch 6, FIG-006 to FIG-007</td></tr>
+      <tr><td>Organisation and location hierarchy</td><td class="center">Done</td><td>Ch 7, FIG-008 to FIG-010</td></tr>
+      <tr><td>Screen-by-screen documentation with screenshots</td><td class="center">Done for all reachable screens</td><td>Ch 9, SCR-01 to SCR-14</td></tr>
+      <tr><td>Annotated screenshots with reference tables</td><td class="center">Done for 6 key screens</td><td>Ch 9</td></tr>
+      <tr><td>Flowcharts for every major journey</td><td class="center">Done, 8 journeys</td><td>Ch 10, FIG-012 to FIG-019</td></tr>
+      <tr><td>Input field documentation</td><td class="center">Done</td><td>Ch 11</td></tr>
+      <tr><td>Business rules with IDs</td><td class="center">Done, 14 rules</td><td>Ch 12</td></tr>
+      <tr><td>Search, filter, sort and grouping</td><td class="center">Done</td><td>Ch 13, FIG-020 to FIG-021</td></tr>
+      <tr><td>Dashboard and metrics</td><td class="center">Done</td><td>Ch 14, FIG-022</td></tr>
+      <tr><td>Technical architecture</td><td class="center">Done</td><td>Ch 15, FIG-023 to FIG-025</td></tr>
+      <tr><td>Entity relationship diagram</td><td class="center">Done</td><td>Ch 16, FIG-026</td></tr>
+      <tr><td>Design system</td><td class="center">Done</td><td>Ch 17</td></tr>
+      <tr><td>QA scenarios</td><td class="center">Done, derived</td><td>Ch 18</td></tr>
+      <tr><td>Gaps and unverified areas</td><td class="center">Done</td><td>Ch 19</td></tr>
+      <tr><td>Glossary</td><td class="center">Done</td><td>Ch 20</td></tr>
+      <tr><td>No desktop screens included</td><td class="center">Confirmed</td><td>Entire document</td></tr>
+      <tr><td>No application changes made</td><td class="center">Confirmed</td><td>Read-only review</td></tr>
+    </tbody>
+  </table>
+
+  <div class="ok"><b>Final statement</b>
+    This handbook documents the mobile application only. It was produced by read-only inspection and live navigation. No screen, component, style or data file in the application was modified. Where evidence was insufficient, the document says so rather than inventing behaviour.
+  </div>
+
+  <p class="topbar-note">Prepared 8 December 2026 · Version 1.0 · Screenshots captured from the running application with illustrative demo data.</p>
+</section>

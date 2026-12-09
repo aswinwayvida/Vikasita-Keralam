@@ -12,6 +12,7 @@ import {
   Copy,
   CreditCard,
   Download,
+  ExternalLink,
   Eye,
   EyeOff,
   FileCheck2,
@@ -26,12 +27,16 @@ import {
   IndianRupee,
   Landmark,
   Layers,
+  Link2,
   Mail,
   MapPin,
   MessageCircle,
   MessageSquare,
   MoreVertical,
+  Pencil,
   Phone,
+  Plus,
+  Search,
   Send,
   ShieldCheck,
   Sprout,
@@ -39,9 +44,27 @@ import {
   Trash2,
   Upload,
   User,
+  UserPlus,
   UserRoundCheck,
   XCircle,
 } from "lucide-react";
+import { toast } from "sonner";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import {
   adminApplications,
   formatWaitingTime,
@@ -53,7 +76,7 @@ import { getDistrictName } from "@/data/geo";
 import { loadHelpdeskRequests, type HelpdeskRequest } from "@/lib/helpdesk-requests";
 import { useLang } from "@/i18n/LanguageProvider";
 import { Button } from "@/components/ui/button";
-import { StagePill } from "./admin.applications";
+import { applicationStatuses, StagePill } from "./admin.applications";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -152,11 +175,17 @@ function DesktopStatusBadge({
     "Received",
     "Document Verified",
     "Applied",
-    "Submitted",
     "In Review",
-    "Approved",
     "Rejected",
+    "Approved",
   ];
+
+  const formatStatusLabel = (st: string) =>
+    st === "Document Verified"
+      ? "Documents Verified"
+      : st === "Approved"
+        ? "Beneficiaries"
+        : st;
 
   return (
     <DropdownMenu>
@@ -169,10 +198,10 @@ function DesktopStatusBadge({
           )}
         >
           <Icon className="h-3.5 w-3.5 shrink-0" />
-          <span>{status}</span>
+          <span>{formatStatusLabel(status)}</span>
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-44 z-50 dark:bg-slate-900 dark:border-slate-800">
+      <DropdownMenuContent align="start" className="w-56 z-50 dark:bg-slate-900 dark:border-slate-800">
         {statuses.map((st) => {
           const itemConfig = statusConfig[st];
           const ItemIcon = itemConfig.icon;
@@ -186,7 +215,7 @@ function DesktopStatusBadge({
               )}
             >
               <ItemIcon className="h-3.5 w-3.5" />
-              <span>{st}</span>
+              <span>{formatStatusLabel(st)}</span>
             </DropdownMenuItem>
           );
         })}
@@ -228,18 +257,24 @@ function ApplicationDetailsPage() {
       case "Completed":
         return "Approved";
       case "Follow-up needed":
-        return "In Review";
+        return "Received";
       default:
         return "Received";
     }
   };
 
+  const matchedIndex = adminApplications.findIndex((item) => item.id === application?.id);
+  const listDefaultStatus =
+    matchedIndex >= 0
+      ? applicationStatuses[matchedIndex % applicationStatuses.length]
+      : application
+        ? mapInitialStatus(application.queueStage)
+        : "Received";
+
   const [activeTab, setActiveTab] = useState<"details" | "files" | "applicant">("details");
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [showAadhaar, setShowAadhaar] = useState(false);
-  const [appStatus, setAppStatus] = useState<string>(() =>
-    application ? mapInitialStatus(application.queueStage) : "Received"
-  );
+  const [appStatus, setAppStatus] = useState<string>(listDefaultStatus);
   const [mockProgress, setMockProgress] = useState<DesktopMockProgress | null>(null);
 
   useEffect(() => {
@@ -262,7 +297,7 @@ function ApplicationDetailsPage() {
       const count = application.queueStage === "Completed" ? 6 : application.queueStage === "Follow-up needed" ? 4 : application.queueStage === "Ready to submit" ? 3 : 1;
       const base = Date.parse(application.createdAt);
       const events = Number.isFinite(base) ? Array.from({ length: count }, (_, stage) => ({ stage, userId: stage === 0 ? creator : assistingId, at: new Date(base + stage * 3600000).toISOString(), ...(stage === 5 ? { status: "Approved" } : {}) })) : [];
-      const initial: DesktopMockProgress = { status: mapInitialStatus(application.queueStage), assistingId, events, statusChanges: [], ...(application.queueStage === "Follow-up needed" && Number.isFinite(base) ? { followUp: { userId: assistingId, at: new Date(base + 4 * 3600000).toISOString() } } : {}) };
+      const initial: DesktopMockProgress = { status: listDefaultStatus, assistingId, events, statusChanges: [], ...(application.queueStage === "Follow-up needed" && Number.isFinite(base) ? { followUp: { userId: assistingId, at: new Date(base + 4 * 3600000).toISOString() } } : {}) };
       window.localStorage.setItem(key, JSON.stringify(initial));
       setMockProgress(initial);
       setAppStatus(initial.status);
@@ -335,6 +370,153 @@ function ApplicationDetailsPage() {
     setCopiedField(fieldKey);
     setTimeout(() => setCopiedField(null), 2000);
   };
+
+  const defaultTrackingId = `TRK-${String(880000 + Math.max(0, applicationIndex) * 137).slice(0, 6)}`;
+  const defaultTrackingUrl = `https://vikasita.kerala.gov.in/track/${defaultTrackingId}`;
+  const defaultOfficialWebsite = application.schemeId
+    ? `https://services.kerala.gov.in/scheme/${application.schemeId}`
+    : "https://kerala.gov.in";
+
+  const [savedTracking, setSavedTracking] = useState<{
+    trackingId: string;
+    trackingUrl: string;
+    officialWebsite: string;
+  } | null>(() => {
+    try {
+      const raw = window.localStorage.getItem(`vikasita_desktop_tracking_v1:${application.id}`);
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          trackingId?: string;
+          trackingUrl?: string;
+          officialWebsite?: string;
+        };
+        if (parsed.trackingId) {
+          return {
+            trackingId: parsed.trackingId,
+            trackingUrl: parsed.trackingUrl || `https://vikasita.kerala.gov.in/track/${parsed.trackingId}`,
+            officialWebsite: parsed.officialWebsite || defaultOfficialWebsite,
+          };
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return null;
+  });
+
+  const trackingId = savedTracking?.trackingId || defaultTrackingId;
+  const trackingUrl = savedTracking?.trackingUrl || defaultTrackingUrl;
+  const officialWebsiteUrl = savedTracking?.officialWebsite || defaultOfficialWebsite;
+  const isReviewApprovedRejected = ["In Review", "Approved", "Rejected"].includes(appStatus);
+  const isSubmittedOrApplied = ["Submitted", "Applied"].includes(appStatus);
+  const isTrackingSectionVisible = isReviewApprovedRejected || isSubmittedOrApplied;
+
+  const [isAddTrackingOpen, setIsAddTrackingOpen] = useState(false);
+  const [draftTrackingId, setDraftTrackingId] = useState("");
+  const [draftTrackingUrl, setDraftTrackingUrl] = useState(defaultTrackingUrl);
+  const [draftOfficialWebsite, setDraftOfficialWebsite] = useState(defaultOfficialWebsite);
+
+  const openAddTrackingDialog = () => {
+    setDraftTrackingId(savedTracking?.trackingId || (isReviewApprovedRejected ? defaultTrackingId : ""));
+    setDraftTrackingUrl(savedTracking?.trackingUrl || defaultTrackingUrl);
+    setDraftOfficialWebsite(savedTracking?.officialWebsite || defaultOfficialWebsite);
+    setIsAddTrackingOpen(true);
+  };
+
+  const [isFollowUpDialogOpen, setIsFollowUpDialogOpen] = useState(false);
+  const [draftFollowUpDate, setDraftFollowUpDate] = useState(() => {
+    const tomorrow = new Date(Date.now() + 86400000);
+    return tomorrow.toISOString().slice(0, 10);
+  });
+
+  const handleSaveFollowUp = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!draftFollowUpDate) {
+      toast.error(lang === "ml" ? "ദയവായി ഫോളോ അപ്പ് തീയതി തിരഞ്ഞെടുക്കുക" : "Please select a follow-up date");
+      return;
+    }
+    const isoDate = new Date(`${draftFollowUpDate}T10:00:00`).toISOString();
+    setMockProgress((previous) => {
+      const base: DesktopMockProgress = previous || {
+        status: appStatus,
+        events: [],
+        statusChanges: [],
+      };
+      const next: DesktopMockProgress = {
+        ...base,
+        followUp: { at: isoDate },
+      };
+      try {
+        window.localStorage.setItem(
+          `vikasita_desktop_mock_progress_v1:${application.id}`,
+          JSON.stringify(next)
+        );
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+    setIsFollowUpDialogOpen(false);
+    toast.success(lang === "ml" ? "ഫോളോ അപ്പ് തീയതി സേവ് ചെയ്തു!" : "Follow-up date saved!");
+  };
+
+  const handleSaveTracking = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanedId = draftTrackingId.trim();
+    if (!cleanedId) {
+      toast.error(lang === "ml" ? "ദയവായി ട്രാക്കിംഗ് ഐഡി നൽകുക" : "Please enter a Tracking ID");
+      return;
+    }
+    const nextTracking = {
+      trackingId: cleanedId,
+      trackingUrl: draftTrackingUrl.trim() || `https://vikasita.kerala.gov.in/track/${cleanedId}`,
+      officialWebsite: draftOfficialWebsite.trim() || defaultOfficialWebsite,
+    };
+    setSavedTracking(nextTracking);
+    try {
+      window.localStorage.setItem(
+        `vikasita_desktop_tracking_v1:${application.id}`,
+        JSON.stringify(nextTracking)
+      );
+    } catch {
+      // ignore storage errors
+    }
+    setMockProgress((previous) => {
+      if (!previous) return previous;
+      const alreadyHasStage3 = previous.events.some((ev) => ev.stage === 3);
+      if (alreadyHasStage3) return previous;
+      const next = {
+        ...previous,
+        events: [...previous.events, { stage: 3, at: new Date().toISOString() }],
+      };
+      try {
+        window.localStorage.setItem(
+          `vikasita_desktop_mock_progress_v1:${application.id}`,
+          JSON.stringify(next)
+        );
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+    setIsAddTrackingOpen(false);
+    toast.success(lang === "ml" ? "ട്രാക്കിംഗ് ഐഡി ചേർത്തു!" : "Tracking ID added!");
+  };
+
+  const [isAssignDrawerOpen, setIsAssignDrawerOpen] = useState(false);
+  const [assignUserSearch, setAssignUserSearch] = useState("");
+  const [assignedUserName, setAssignedUserName] = useState<string>(application.reviewer || "");
+  const desktopUsers = loadManagedDesktopUsers();
+  const filteredAssignUsers = desktopUsers.filter((user) => {
+    const q = assignUserSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      user.name.toLowerCase().includes(q) ||
+      (user.nameMl && user.nameMl.toLowerCase().includes(q)) ||
+      user.designationEn.toLowerCase().includes(q) ||
+      (user.designationMl && user.designationMl.toLowerCase().includes(q))
+    );
+  });
 
   const detailsRows = [
     { icon: Sprout, label: "Agricultural Land Ownership", value: "Single", key: "land_ownership" },
@@ -677,8 +859,38 @@ function ApplicationDetailsPage() {
                   {scheme?.ministry?.[lang] ?? scheme?.category}
                 </p>
               </div>
-              <div className="pl-2.5 border-l border-border/70 dark:border-slate-800 shrink-0">
+              <div className="pl-2.5 border-l border-border/70 dark:border-slate-800 shrink-0 flex flex-col items-end gap-1">
                 <DesktopStatusBadge status={appStatus} onStatusChange={changeDesktopStatus} />
+                {appStatus === "Received" && (
+                  <div className="flex items-center gap-1.5">
+                    {mockProgress?.followUp?.at && (
+                      <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                        {lang === "ml" ? "ഫോളോ അപ്പ്:" : "Follow up:"}{" "}
+                        {new Date(mockProgress.followUp.at).toLocaleDateString(
+                          lang === "ml" ? "ml-IN" : "en-IN",
+                          { day: "2-digit", month: "short", year: "numeric" }
+                        )}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (mockProgress?.followUp?.at) {
+                          const existingDate = new Date(mockProgress.followUp.at);
+                          if (!Number.isNaN(existingDate.getTime())) {
+                            setDraftFollowUpDate(existingDate.toISOString().slice(0, 10));
+                          }
+                        }
+                        setIsFollowUpDialogOpen(true);
+                      }}
+                      className="text-[10px] font-bold text-primary hover:underline cursor-pointer"
+                    >
+                      {mockProgress?.followUp?.at
+                        ? lang === "ml" ? "മാറ്റുക" : "Edit"
+                        : lang === "ml" ? "+ ഫോളോ അപ്പ്" : "+ Follow up"}
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -723,6 +935,61 @@ function ApplicationDetailsPage() {
                   <MessageSquare className="h-4 w-4 text-muted-foreground dark:text-slate-400" />
                   <span>{lang === "ml" ? "അപേക്ഷകന് സന്ദേശം അയക്കുക" : "Message to Applicant"}</span>
                 </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => {
+                    const digits = (application.mobile || "").replace(/\D/g, "");
+                    const phone = digits.length === 10 ? `91${digits}` : digits;
+                    if (phone) {
+                      window.open(`https://wa.me/${phone}`, "_blank", "noopener,noreferrer");
+                    } else {
+                      toast.info(lang === "ml" ? "വാട്ട്‌സ്ആപ്പ് സന്ദേശം അയക്കുന്നു..." : "Opening WhatsApp message...");
+                    }
+                  }}
+                  className="cursor-pointer gap-2.5 py-2"
+                >
+                  <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
+                    <path
+                      fill="#25D366"
+                      d="M12 2a10 10 0 0 0-8.66 15l-1.3 4.75 4.88-1.28A10 10 0 1 0 12 2Z"
+                    />
+                    <path
+                      fill="#FFFFFF"
+                      d="M16.57 14.37c-.24-.12-1.43-.71-1.65-.79-.22-.08-.38-.12-.54.12s-.62.79-.76.95c-.14.16-.28.18-.52.06a6.56 6.56 0 0 1-1.93-1.19 7.25 7.25 0 0 1-1.33-1.66c-.14-.24-.01-.37.11-.49.11-.11.24-.28.36-.42.12-.14.16-.24.24-.4.08-.16.04-.3-.02-.42-.06-.12-.54-1.3-.74-1.78-.2-.47-.4-.41-.54-.42h-.46a.89.89 0 0 0-.64.3 2.7 2.7 0 0 0-.84 2c0 1.18.86 2.32.98 2.48.12.16 1.69 2.58 4.1 3.62.57.25 1.02.4 1.37.51.58.18 1.1.16 1.52.1.46-.07 1.43-.58 1.63-1.15.2-.57.2-1.05.14-1.15-.06-.1-.22-.16-.46-.28Z"
+                    />
+                  </svg>
+                  <span>{lang === "ml" ? "വാട്ട്‌സ്ആപ്പ് സന്ദേശം" : "Message WhatsApp"}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => {
+                    setAssignUserSearch("");
+                    setIsAssignDrawerOpen(true);
+                  }}
+                  className="cursor-pointer gap-2.5 py-2"
+                >
+                  <UserPlus className="h-4 w-4 text-muted-foreground dark:text-slate-400" />
+                  <span>{lang === "ml" ? "ഉപയോക്താവിനെ അസൈൻ ചെയ്യുക" : "Assign User"}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => {
+                    handleCopy(trackingUrl, "trackingUrl");
+                    toast.success(
+                      lang === "ml"
+                        ? "ട്രാക്കിംഗ് ലിങ്ക് കോപ്പി ചെയ്തു!"
+                        : "Tracking link copied to clipboard!"
+                    );
+                  }}
+                  className="cursor-pointer gap-2.5 py-2"
+                >
+                  <Link2 className="h-4 w-4 text-muted-foreground dark:text-slate-400" />
+                  <span>{lang === "ml" ? "ട്രാക്കിംഗ് ലിങ്ക്" : "Tracking Link"}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => window.open(officialWebsiteUrl, "_blank", "noopener,noreferrer")}
+                  className="cursor-pointer gap-2.5 py-2"
+                >
+                  <ExternalLink className="h-4 w-4 text-muted-foreground dark:text-slate-400" />
+                  <span>{lang === "ml" ? "ഔദ്യോഗിക വെബ്‌സൈറ്റ്" : "Official Website"}</span>
+                </DropdownMenuItem>
                 <DropdownMenuSeparator className="dark:bg-slate-800" />
                 <DropdownMenuItem className="cursor-pointer gap-2.5 py-2 text-destructive focus:bg-destructive/10 focus:text-destructive">
                   <Trash2 className="h-4 w-4" />
@@ -732,6 +999,95 @@ function ApplicationDetailsPage() {
             </DropdownMenu>
           </div>
         </div>
+
+        {/* Merged Desktop Tracking ID & Tracking Link Row inside Applicant Banner Card */}
+        {isTrackingSectionVisible && (
+          <div className="mt-3 pt-3 border-t border-border/70 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              {(isReviewApprovedRejected || (isSubmittedOrApplied && savedTracking)) && (
+                <>
+                  <div className="inline-flex items-center gap-1.5 rounded-lg bg-primary/10 px-2.5 py-1 font-bold text-primary">
+                    <Hash className="h-3.5 w-3.5" />
+                    <span>{lang === "ml" ? "ട്രാക്കിംഗ് ഐഡി:" : "Tracking ID:"}</span>
+                    <span className="font-mono tabular-nums">{trackingId}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleCopy(trackingId, "trackingId");
+                        toast.success(lang === "ml" ? "ട്രാക്കിംഗ് ഐഡി കോപ്പി ചെയ്തു!" : "Tracking ID copied!");
+                      }}
+                      className="ml-0.5 text-primary/70 hover:text-primary cursor-pointer"
+                      title={lang === "ml" ? "ട്രാക്കിംഗ് ഐഡി കോപ്പി ചെയ്യുക" : "Copy Tracking ID"}
+                    >
+                      {copiedField === "trackingId" ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-muted-foreground dark:text-slate-300">
+                    <Link2 className="h-3.5 w-3.5 text-primary shrink-0" />
+                    <span className="font-semibold">{lang === "ml" ? "ട്രാക്കിംഗ് ലിങ്ക്:" : "Tracking Link:"}</span>
+                    <a
+                      href={trackingUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-medium text-primary hover:underline truncate max-w-[320px] md:max-w-md"
+                    >
+                      {trackingUrl}
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleCopy(trackingUrl, "trackingUrl");
+                        toast.success(
+                          lang === "ml"
+                            ? "ട്രാക്കിംഗ് ലിങ്ക് കോപ്പി ചെയ്തു!"
+                            : "Tracking link copied to clipboard!"
+                        );
+                      }}
+                      className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-0.5 text-[11px] font-semibold text-foreground hover:bg-muted transition-colors cursor-pointer"
+                    >
+                      {copiedField === "trackingUrl" ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
+                      <span>
+                        {copiedField === "trackingUrl"
+                          ? lang === "ml" ? "കോപ്പി ചെയ്തു" : "Copied"
+                          : lang === "ml" ? "കോപ്പി" : "Copy"}
+                      </span>
+                    </button>
+                  </div>
+                </>
+              )}
+              {isSubmittedOrApplied && !savedTracking && (
+                <span className="text-muted-foreground dark:text-slate-400 font-medium">
+                  {lang === "ml"
+                    ? "ഈ അപേക്ഷയ്ക്കായി ട്രാക്കിംഗ് ഐഡി ചേർത്തിട്ടില്ല."
+                    : "No tracking ID added yet for this submitted application."}
+                </span>
+              )}
+            </div>
+
+            <div className="ml-auto flex items-center gap-2">
+              {isSubmittedOrApplied && !savedTracking ? (
+                <button
+                  type="button"
+                  onClick={openAddTrackingDialog}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground shadow-2xs hover:bg-primary/90 transition-colors cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>{lang === "ml" ? "ട്രാക്കിംഗ് ഐഡി ചേർക്കുക" : "Add Tracking ID"}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={openAddTrackingDialog}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-white dark:bg-slate-900 px-3 text-xs font-bold text-foreground shadow-2xs hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                  title={lang === "ml" ? "ട്രാക്കിംഗ് വിവരങ്ങൾ എഡിറ്റ് ചെയ്യുക" : "Edit Tracking Details"}
+                >
+                  <Pencil className="h-3.5 w-3.5 text-primary" />
+                  <span>{lang === "ml" ? "എഡിറ്റ്" : "Edit"}</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="space-y-4">
@@ -987,7 +1343,7 @@ function ApplicationDetailsPage() {
                       </div>
                       {documentConflict && <p className="rounded-lg border border-amber-300/60 bg-amber-50 px-2 py-1.5 text-[11px] font-semibold text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300">{lang === "ml" ? `${pendingDocuments.length} ആവശ്യമായ രേഖകൾ കാത്തിരിക്കുന്നു; സ്ഥിരീകരണം പരിശോധിക്കുക.` : `${pendingDocuments.length} required document${pendingDocuments.length === 1 ? " is" : "s are"} pending; review document verification.`}</p>}
                       {assisting && <p className="text-[11px] font-semibold text-muted-foreground dark:text-slate-400">{lang === "ml" ? "സഹായിച്ചത്:" : "Assisted By:"} <Link to="/admin/settings/user-details" search={{ userId: assisting.id }} className="text-foreground hover:text-primary hover:underline">{lang === "ml" ? assisting.nameMl || assisting.name : assisting.name}</Link> ({lang === "ml" ? assisting.designationMl || assisting.designationEn : assisting.designationEn})</p>}
-                      {followUp && <p className="rounded-lg border border-amber-300/60 bg-amber-50 px-2 py-1.5 text-[11px] font-semibold text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300">{lang === "ml" ? "തുടർനടപടി: അപേക്ഷയുടെ നില പരിശോധിക്കുക." : "Follow-up: Check the application status."} {assisting && <><Link to="/admin/settings/user-details" search={{ userId: assisting.id }} className="hover:underline">{lang === "ml" ? assisting.nameMl || assisting.name : assisting.name}</Link> · </>}{new Date(followUp.at).toLocaleString(lang === "ml" ? "ml-IN" : "en-IN", { dateStyle: "medium", timeStyle: "short" })}</p>}
+                      {appStatus === "Received" && followUp && <p className="rounded-lg border border-amber-300/60 bg-amber-50 px-2 py-1.5 text-[11px] font-semibold text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300">{lang === "ml" ? "ഫോളോ അപ്പ്:" : "Follow up:"} {assisting && <><Link to="/admin/settings/user-details" search={{ userId: assisting.id }} className="hover:underline">{lang === "ml" ? assisting.nameMl || assisting.name : assisting.name}</Link> · </>}{new Date(followUp.at).toLocaleDateString(lang === "ml" ? "ml-IN" : "en-IN", { day: "2-digit", month: "short", year: "numeric" })}</p>}
                       {mockProgress?.statusChanges.map((change, index) => <p key={`${change.at}-${index}`} className="text-[11px] text-muted-foreground dark:text-slate-400">{lang === "ml" ? "അപേക്ഷയുടെ നില പുതുക്കി:" : "Application Status Updated:"} {change.status} · {lang === "ml" ? "രേഖപ്പെടുത്തിയത്: ലഭ്യമല്ല" : "Recorded By: Not Available"} · {new Date(change.at).toLocaleString(lang === "ml" ? "ml-IN" : "en-IN", { dateStyle: "medium", timeStyle: "short" })}</p>)}
                       <div className="relative pl-1 pr-2 py-1 space-y-4">
                         {stages.map((stage, index) => {
@@ -1002,8 +1358,8 @@ function ApplicationDetailsPage() {
                               {done ? <Check className="h-3 w-3 stroke-[3]" /> : rejected ? <XCircle className="h-3 w-3" /> : active ? <Clock3 className="h-3 w-3" /> : null}
                             </div>
                             <div className="min-w-0 flex-1 pt-0.5"><h4 className="text-xs font-extrabold text-foreground dark:text-white leading-snug">{lang === "ml" ? stage.ml : stage.en}{rejected && <span className="text-red-600 dark:text-red-400"> · {lang === "ml" ? "നിരസിച്ചു" : "Rejected"}</span>}</h4>
-                              {active && event && <p className="text-[11px] font-semibold text-orange-600 dark:text-orange-400">{followUp && appStatus === "In Review" ? (lang === "ml" ? "തുടർനടപടി ആവശ്യമാണ്" : "Follow-up required") : (lang === "ml" ? "നിലവിലെ ഘട്ടം" : "Current Step")}</p>}
-                              {event ? <p className="text-[11px] text-muted-foreground dark:text-slate-400 font-medium mt-0.5">{lang === "ml" ? "രേഖപ്പെടുത്തിയത്:" : "Recorded By:"} {performer ? <><Link to="/admin/settings/user-details" search={{ userId: performer.id }} className="text-foreground hover:text-primary hover:underline">{lang === "ml" ? performer.nameMl || performer.name : performer.name}</Link> ({lang === "ml" ? performer.designationMl || performer.designationEn : performer.designationEn})</> : (lang === "ml" ? "ലഭ്യമല്ല" : "Not Available")} · {new Date(event.at).toLocaleString(lang === "ml" ? "ml-IN" : "en-IN", { dateStyle: "medium", timeStyle: "short" })}{index === 3 && <> · {lang === "ml" ? "ട്രാക്കിംഗ് ഐഡി" : "Tracking ID"}: VK-{application.id}</>}</p> : !done && <p className="text-[11px] text-muted-foreground dark:text-slate-400 font-medium mt-0.5">{active && <span className="text-orange-600 dark:text-orange-400">{followUp && appStatus === "In Review" ? (lang === "ml" ? "തുടർനടപടി ആവശ്യമാണ്" : "Follow-up required") : (lang === "ml" ? "നിലവിലെ ഘട്ടം" : "Current Step")} · </span>}{lang === "ml" ? stage.actionMl : stage.actionEn}</p>}
+                              {active && event && <p className="text-[11px] font-semibold text-orange-600 dark:text-orange-400">{lang === "ml" ? "നിലവിലെ ഘട്ടം" : "Current Step"}</p>}
+                              {event ? <p className="text-[11px] text-muted-foreground dark:text-slate-400 font-medium mt-0.5">{lang === "ml" ? "രേഖപ്പെടുത്തിയത്:" : "Recorded By:"} {performer ? <><Link to="/admin/settings/user-details" search={{ userId: performer.id }} className="text-foreground hover:text-primary hover:underline">{lang === "ml" ? performer.nameMl || performer.name : performer.name}</Link> ({lang === "ml" ? performer.designationMl || performer.designationEn : performer.designationEn})</> : (lang === "ml" ? "ലഭ്യമല്ല" : "Not Available")} · {new Date(event.at).toLocaleString(lang === "ml" ? "ml-IN" : "en-IN", { dateStyle: "medium", timeStyle: "short" })}{index === 3 && <> · {lang === "ml" ? "ട്രാക്കിംഗ് ഐഡി" : "Tracking ID"}: VK-{application.id}</>}</p> : !done && <p className="text-[11px] text-muted-foreground dark:text-slate-400 font-medium mt-0.5">{active && <span className="text-orange-600 dark:text-orange-400">{lang === "ml" ? "നിലവിലെ ഘട്ടം" : "Current Step"} · </span>}{lang === "ml" ? stage.actionMl : stage.actionEn}</p>}
                             </div>
                           </div>;
                         })}
@@ -1453,6 +1809,206 @@ function ApplicationDetailsPage() {
           </section>
         </aside>
       </div>
+
+      {/* Desktop Assign User Sheet */}
+      <Sheet open={isAssignDrawerOpen} onOpenChange={setIsAssignDrawerOpen}>
+        <SheetContent side="right" className="w-full sm:max-w-md flex flex-col h-full p-0 gap-0 bg-card border-l border-border z-50">
+          <SheetHeader className="p-5 border-b border-border text-left space-y-1">
+            <SheetTitle className="text-base font-bold flex items-center gap-2 text-foreground">
+              <UserPlus className="h-5 w-5 text-primary" />
+              <span>{lang === "ml" ? "ഉപയോക്താവിനെ അസൈൻ ചെയ്യുക" : "Assign User"}</span>
+            </SheetTitle>
+            <SheetDescription className="text-xs text-muted-foreground">
+              {lang === "ml"
+                ? "ഈ അപേക്ഷയ്ക്കായി ഒരു ഉപയോക്താവിനെ തിരഞ്ഞെടുക്കുക."
+                : "Select a team user to assign this application to."}
+            </SheetDescription>
+            <div className="relative mt-3 pt-1">
+              <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+              <input
+                type="text"
+                value={assignUserSearch}
+                onChange={(e) => setAssignUserSearch(e.target.value)}
+                placeholder={lang === "ml" ? "പേരിലോ തസ്തികയിലോ തിരയുക..." : "Search users by name or designation..."}
+                className="h-9 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+              />
+            </div>
+          </SheetHeader>
+          <div className="flex-1 overflow-y-auto p-3 space-y-1.5">
+            {filteredAssignUsers.length === 0 ? (
+              <p className="py-8 text-center text-xs text-muted-foreground">
+                {lang === "ml" ? "ഉപയോക്താക്കളെ കണ്ടെത്തിയില്ല." : "No users found."}
+              </p>
+            ) : (
+              filteredAssignUsers.map((user) => {
+                const displayName = lang === "ml" ? user.nameMl || user.name : user.name;
+                const displayDesignation = lang === "ml" ? user.designationMl || user.designationEn : user.designationEn;
+                const isSelected = assignedUserName === user.name;
+                return (
+                  <button
+                    key={user.id}
+                    type="button"
+                    onClick={() => {
+                      setAssignedUserName(user.name);
+                      setIsAssignDrawerOpen(false);
+                      toast.success(
+                        lang === "ml"
+                          ? `${displayName} എന്നയാൾക്ക് അസൈൻ ചെയ്തു.`
+                          : `Assigned to ${displayName}.`
+                      );
+                    }}
+                    className={cn(
+                      "w-full flex items-center justify-between gap-3 rounded-xl border p-3 text-left transition-colors cursor-pointer",
+                      isSelected
+                        ? "border-primary bg-primary/5"
+                        : "border-border/80 bg-background hover:bg-muted/60"
+                    )}
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-foreground truncate">{displayName}</p>
+                      {displayDesignation && (
+                        <p className="text-[11px] text-muted-foreground truncate mt-0.5">{displayDesignation}</p>
+                      )}
+                    </div>
+                    {isSelected && <Check className="h-4 w-4 text-primary shrink-0" />}
+                  </button>
+                );
+              })
+            )}
+          </div>
+          <SheetFooter className="border-t border-border p-3">
+            <Button type="button" variant="outline" onClick={() => setIsAssignDrawerOpen(false)} className="w-full">
+              {lang === "ml" ? "അടയ്ക്കുക" : "Close"}
+            </Button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
+
+      {/* Desktop Add Tracking ID Popup Dialog */}
+      <Dialog open={isAddTrackingOpen} onOpenChange={setIsAddTrackingOpen}>
+        <DialogContent className="sm:max-w-md bg-white dark:bg-slate-950 border-border [&>button:last-of-type]:flex [&>button:last-of-type]:h-7 [&>button:last-of-type]:w-7 [&>button:last-of-type]:items-center [&>button:last-of-type]:justify-center [&>button:last-of-type]:rounded-full [&>button:last-of-type]:bg-slate-100 [&>button:last-of-type]:text-slate-600 [&>button:last-of-type]:opacity-100 hover:[&>button:last-of-type]:bg-slate-200">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base font-bold text-foreground">
+              <Hash className="h-4 w-4 text-primary" />
+              <span>{lang === "ml" ? "ട്രാക്കിംഗ് ഐഡി ചേർക്കുക" : "Add Tracking ID"}</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              {lang === "ml"
+                ? "അപേക്ഷയുടെ ട്രാക്കിംഗ് ഐഡി, ട്രാക്കിംഗ് ലിങ്ക്, പദ്ധതിയുടെ ഔദ്യോഗിക വെബ്‌സൈറ്റ് എന്നിവ നൽകുക."
+                : "Enter the Tracking ID and review or edit the Tracking Link and Official Website for this scheme."}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSaveTracking} className="space-y-4 pt-1">
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-foreground">
+                {lang === "ml" ? "ട്രാക്കിംഗ് ഐഡി" : "Tracking ID"} <span className="text-destructive">*</span>
+              </label>
+              <input
+                type="text"
+                value={draftTrackingId}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setDraftTrackingId(val);
+                  if (val.trim()) {
+                    setDraftTrackingUrl(`https://vikasita.kerala.gov.in/track/${val.trim()}`);
+                  }
+                }}
+                placeholder={defaultTrackingId}
+                className="h-9 w-full rounded-lg border border-border bg-white dark:bg-slate-900 px-3 text-xs font-medium text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+                required
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-foreground">
+                {lang === "ml" ? "ട്രാക്കിംഗ് ലിങ്ക്" : "Tracking Link"}
+              </label>
+              <input
+                type="url"
+                value={draftTrackingUrl}
+                onChange={(e) => setDraftTrackingUrl(e.target.value)}
+                className="h-9 w-full rounded-lg border border-border bg-white dark:bg-slate-900 px-3 text-xs font-medium text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-bold text-foreground">
+                  {lang === "ml" ? "ഔദ്യോഗിക വെബ്‌സൈറ്റ്" : "Official Website"}
+                </label>
+                <a
+                  href={draftOfficialWebsite || defaultOfficialWebsite}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
+                >
+                  <ExternalLink className="h-3 w-3" />
+                  <span>{lang === "ml" ? "തുറക്കുക" : "Open"}</span>
+                </a>
+              </div>
+              <input
+                type="url"
+                value={draftOfficialWebsite}
+                onChange={(e) => setDraftOfficialWebsite(e.target.value)}
+                className="h-9 w-full rounded-lg border border-border bg-white dark:bg-slate-900 px-3 text-xs font-medium text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+              />
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsAddTrackingOpen(false)}
+                className="bg-white dark:bg-slate-900 border-border text-foreground hover:bg-slate-50 dark:hover:bg-slate-800"
+              >
+                {lang === "ml" ? "റദ്ദാക്കുക" : "Cancel"}
+              </Button>
+              <Button type="submit">
+                {lang === "ml" ? "സേവ് ചെയ്യുക" : "Save Tracking ID"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Desktop Follow Up Date Dialog (Subpart of Received -> Document Verified) */}
+      <Dialog open={isFollowUpDialogOpen} onOpenChange={setIsFollowUpDialogOpen}>
+        <DialogContent className="sm:max-w-sm bg-card border-border">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base font-bold text-foreground">
+              <Calendar className="h-4 w-4 text-primary" />
+              <span>{lang === "ml" ? "ഫോളോ അപ്പ് തീയതി സൃഷ്ടിക്കുക" : "Create Follow Up"}</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              {lang === "ml"
+                ? "രേഖകൾ മറ്റൊരു ദിവസം ശേഖരിക്കുന്നതിനായി ഫോളോ അപ്പ് തീയതി തിരഞ്ഞെടുക്കുക."
+                : "Select a follow-up date to collect pending documents for verification."}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSaveFollowUp} className="space-y-4 pt-1">
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-foreground">
+                {lang === "ml" ? "ഫോളോ അപ്പ് തീയതി" : "Follow Up Date"} <span className="text-destructive">*</span>
+              </label>
+              <input
+                type="date"
+                value={draftFollowUpDate}
+                onChange={(e) => setDraftFollowUpDate(e.target.value)}
+                className="h-9 w-full rounded-lg border border-border bg-background px-3 text-xs font-medium text-foreground focus:border-primary focus:outline-none"
+                required
+              />
+            </div>
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setIsFollowUpDialogOpen(false)}>
+                {lang === "ml" ? "റദ്ദാക്കുക" : "Cancel"}
+              </Button>
+              <Button type="submit">
+                {lang === "ml" ? "സേവ് ചെയ്യുക" : "Save Follow Up"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

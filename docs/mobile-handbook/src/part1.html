@@ -1,0 +1,260 @@
+<!-- ============ COVER ============ -->
+<section class="cover">
+  <div>
+    <div class="kicker">Project Knowledge Handbook</div>
+    <h1>Vikasita Keralam<br/>Mobile Application</h1>
+    <div class="rule"></div>
+    <div class="sub">A complete, plain-language and technical reference for the existing mobile experience — its screens, journeys, rules, data and permissions.</div>
+  </div>
+  <div class="cover-mid">
+    <div class="cm-title">Inside this handbook</div>
+    <div class="cm-grid">
+      <div><b>01–03</b> Purpose, scope and product overview</div>
+      <div><b>04–08</b> Sitemap, architecture, roles and navigation</div>
+      <div><b>09</b> Every screen, annotated and explained</div>
+      <div><b>10–14</b> Journeys, forms, rules, filters, metrics</div>
+      <div><b>15–17</b> Technology, data model and design system</div>
+      <div><b>18–20</b> QA scenarios, gaps and glossary</div>
+    </div>
+  </div>
+  <div class="meta">
+    <div><span>Document version</span>1.0</div>
+    <div><span>Document status</span>For review — evidence-based draft</div>
+    <div><span>Review date</span>8 December 2026</div>
+    <div><span>Product</span>Vikasita Keralam (വികസിത കേരളം)</div>
+    <div><span>Scope</span>Mobile application only</div>
+    <div><span>Method</span>Read-only analysis + live screen capture</div>
+  </div>
+  <div class="foot">
+    Documentation only. No implementation, redesign or modification of the application was performed.
+    Screenshots show the running application with illustrative demo data.
+  </div>
+</section>
+
+<!-- ============ DOC CONTROL ============ -->
+<section class="chapter" id="doc-control">
+  <div class="chapter-head">
+    <div class="chapter-no">Front matter</div>
+    <h1>Document control and how to read this handbook</h1>
+  </div>
+
+  <table class="compact">
+    <thead><tr><th style="width:26%">Item</th><th>Detail</th></tr></thead>
+    <tbody>
+      <tr><td>Document title</td><td>Vikasita Keralam — Mobile Application Handbook</td></tr>
+      <tr><td>Version / status</td><td>1.0 · For review (evidence-based draft)</td></tr>
+      <tr><td>Prepared</td><td>8 December 2026</td></tr>
+      <tr><td>Audience</td><td>Stakeholders, product managers, designers, developers, QA, end users, new team members</td></tr>
+      <tr><td>Application inspected</td><td>The mobile experience served at <code>/mobile</code> of this repository, running locally</td></tr>
+      <tr><td>Analysis method</td><td>Read-only source review, live navigation of every reachable mobile screen, and captured screenshots</td></tr>
+      <tr><td>Out of scope</td><td>Desktop admin screens, backend services, changes to application code or design</td></tr>
+      <tr><td>Naming</td><td>“The app” means the mobile experience. “User” means a signed-in party worker or administrator. “Guest” means a visitor who has not signed in.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>How to read this handbook</h2>
+  <p>Each chapter begins with a short summary written for non-technical readers. Technical details, source references and field-level specifications follow in subsections. You do not need to read the technical parts to understand what the product does.</p>
+  <p>Every claim carries a verification label so you always know how much confidence to place in it:</p>
+
+  <div class="legend">
+    <span><span class="pill v-verified">Verified</span> observed in the running app or in source code</span>
+    <span><span class="pill v-partial">Partially verified</span> some evidence, not fully confirmed</span>
+    <span><span class="pill v-mock">Mock / sample</span> illustrative demo data, not a live service</span>
+    <span><span class="pill v-unknown">Unable to verify</span> evidence insufficient</span>
+    <span><span class="pill v-na">Not applicable</span> outside the mobile scope</span>
+  </div>
+
+  <div class="warn"><b>Important context</b>
+    The mobile experience in this repository runs entirely in the browser with seeded sample records (applicants, schemes, beneficiaries, requests, notifications). Numbers such as “63,830 applications” are <strong>demo values</strong>. They demonstrate the interface; they are not production data, and no live government service is called.
+  </div>
+
+  <h2>Contents</h2>
+  <div class="toc">
+    <div class="l1"><a href="#ch1">1. Executive summary</a></div>
+    <div class="l1"><a href="#ch2">2. Scope, method and evidence</a></div>
+    <div class="l1"><a href="#ch3">3. Product overview</a></div>
+    <div class="l1"><a href="#ch4">4. Complete application sitemap</a></div>
+    <div class="l1"><a href="#ch5">5. Information architecture</a></div>
+    <div class="l1"><a href="#ch6">6. Roles, designations and permissions</a></div>
+    <div class="l1"><a href="#ch7">7. Organisation and location hierarchy</a></div>
+    <div class="l1"><a href="#ch8">8. Navigation model</a></div>
+    <div class="l1"><a href="#ch9">9. Screen-by-screen reference</a></div>
+    <div class="l2"><a href="#scr-guest">9.1 Guest experience</a></div>
+    <div class="l2"><a href="#scr-auth">9.2 Login and OTP</a></div>
+    <div class="l2"><a href="#scr-dash">9.3 Dashboard</a></div>
+    <div class="l2"><a href="#scr-apps">9.4 Applications</a></div>
+    <div class="l2"><a href="#scr-applicants">9.5 Applicants</a></div>
+    <div class="l2"><a href="#scr-users">9.6 Users</a></div>
+    <div class="l2"><a href="#scr-schemes">9.7 Schemes</a></div>
+    <div class="l2"><a href="#scr-ben">9.8 Beneficiaries</a></div>
+    <div class="l2"><a href="#scr-req">9.9 Requests</a></div>
+    <div class="l2"><a href="#scr-settings">9.10 Settings and profile</a></div>
+    <div class="l2"><a href="#scr-notif">9.11 Notifications</a></div>
+    <div class="l1"><a href="#ch10">10. User journeys and flowcharts</a></div>
+    <div class="l1"><a href="#ch11">11. Forms and input fields</a></div>
+    <div class="l1"><a href="#ch12">12. Business rules</a></div>
+    <div class="l1"><a href="#ch13">13. Search, filter, sort and grouping</a></div>
+    <div class="l1"><a href="#ch14">14. Dashboard and metrics</a></div>
+    <div class="l1"><a href="#ch15">15. Technical architecture</a></div>
+    <div class="l1"><a href="#ch16">16. Data model</a></div>
+    <div class="l1"><a href="#ch17">17. Design system</a></div>
+    <div class="l1"><a href="#ch18">18. QA scenarios</a></div>
+    <div class="l1"><a href="#ch19">19. Documentation gaps</a></div>
+    <div class="l1"><a href="#ch20">20. Glossary and coverage checklist</a></div>
+  </div>
+  <p class="sig">All entries in the contents list are clickable in the PDF. Use your PDF reader’s bookmarks panel for the same structure.</p>
+</section>
+
+<!-- ============ CH1 ============ -->
+<section class="chapter" id="ch1">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 1</div>
+    <h1>Executive summary</h1>
+  </div>
+  <p class="chapter-lead">What the app is, who it serves, and what it lets people do — in one page.</p>
+
+  <div class="kpi-grid">
+    <div class="kpi"><div class="k">Primary users</div><div class="v">Party workers</div><div class="d">Paid workers and coordinators</div></div>
+    <div class="kpi"><div class="k">Public entry</div><div class="v">Guests</div><div class="d">Browse schemes, check eligibility</div></div>
+    <div class="kpi"><div class="k">Core job</div><div class="v">Assist applications</div><div class="d">Create, verify, track</div></div>
+  </div>
+
+  <p>Vikasita Keralam is a welfare-scheme assistance application. It helps a party worker sit with a citizen, identify which government welfare schemes that citizen may qualify for, capture the citizen’s details, verify documents, and submit applications — while giving supervisors simple counts of what is happening in their area.</p>
+
+  <p>The mobile experience has two halves:</p>
+  <ul>
+    <li><strong>Guest mode</strong> — anyone can open the app, browse popular central schemes, read a scheme’s benefits and documents, and answer a short eligibility questionnaire. No login required.</li>
+    <li><strong>Worker mode</strong> — after a mobile-number + OTP login, the worker sees a dashboard of counts for the selected period, a list of applicants, a list of applications grouped by scheme, beneficiaries, internal help requests, a users directory, and settings.</li>
+  </ul>
+
+  <h3>What a new team member must know on day one</h3>
+  <table class="compact">
+    <thead><tr><th style="width:22%">Question</th><th>Answer</th></tr></thead>
+    <tbody>
+      <tr><td>Where do I start?</td><td>Bottom navigation has five entries: Home, Applications, Create (centre), Schemes, Requests. A side drawer exposes the full module list.</td></tr>
+      <tr><td>What is the central action?</td><td>“Create” — build an applicant profile, then choose eligible schemes and collect documents.</td></tr>
+      <tr><td>What is the unit of work?</td><td>An <em>application</em>: one applicant × one scheme, with a status (Applied → In Review → Beneficiary / Rejected).</td></tr>
+      <tr><td>What is a “Request”?</td><td>An internal help-desk ticket raised by a citizen or worker, which a worker can assign and convert into applications.</td></tr>
+      <tr><td>What language does it run in?</td><td>English and Malayalam, switchable at any time.</td></tr>
+      <tr><td>Is data real?</td><td><span class="pill v-mock">Mock</span> All records in this build are seeded demo data.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="note"><b>One-sentence summary</b>
+    A bilingual mobile workspace where party workers convert citizen details into verified welfare-scheme applications, and where supervisors can see, at a glance, how many applications are received, in review, approved or rejected.
+  </div>
+</section>
+
+<!-- ============ CH2 ============ -->
+<section class="chapter" id="ch2">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 2</div>
+    <h1>Scope, method and evidence</h1>
+  </div>
+  <p class="chapter-lead">How this document was produced, and what it deliberately does not claim.</p>
+
+  <h2>2.1 Scope</h2>
+  <table class="compact">
+    <thead><tr><th style="width:30%">Included</th><th>Excluded</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>
+          <ul style="margin:0;padding-left:1.1em">
+            <li>All screens reachable in the mobile experience</li>
+            <li>Guest and signed-in journeys</li>
+            <li>Forms, fields and validations</li>
+            <li>Roles, designations and access indicators</li>
+            <li>Organisation and location model</li>
+            <li>Client-side data structures and storage</li>
+          </ul>
+        </td>
+        <td>
+          <ul style="margin:0;padding-left:1.1em">
+            <li>Desktop admin console screens</li>
+            <li>Server, database and deployment internals</li>
+            <li>Real government API integrations (none are called)</li>
+            <li>Any code change, fix or redesign</li>
+          </ul>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>2.2 Method</h2>
+  <ol>
+    <li>Read the mobile route and its component tree to understand what the app is built from.</li>
+    <li>Ran the app locally and walked every reachable screen, recording text and screenshots.</li>
+    <li>Cross-checked each screen’s behaviour against the source to recover rules that are not visible.</li>
+    <li>Classified every statement with a verification label.</li>
+  </ol>
+
+  <h2>2.3 Evidence classification used in this document</h2>
+  <table class="compact">
+    <thead><tr><th style="width:20%">Label</th><th style="width:38%">Meaning</th><th>Example in this document</th></tr></thead>
+    <tbody>
+      <tr><td><span class="pill v-verified">Verified</span></td><td>Directly observed in the running app, or unambiguously present in source.</td><td>The bottom bar has five entries including a centre Create button.</td></tr>
+      <tr><td><span class="pill v-partial">Partially verified</span></td><td>Behaviour seen, but the full rule or its limits were not exercised.</td><td>Role-based restriction of specific actions.</td></tr>
+      <tr><td><span class="pill v-mock">Mock / sample</span></td><td>Values or records produced by demo data or local state.</td><td>“2,117 applicants”, sample beneficiary names.</td></tr>
+      <tr><td><span class="pill v-unknown">Unable to verify</span></td><td>Not reachable, not exercised, or no evidence.</td><td>Server-side approval workflow.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>2.4 Known limits of this review</h2>
+  <div class="gapbox"><b>Gaps that affect confidence</b>
+    <ul style="margin:0;padding-left:1.1em">
+      <li>There is no separately packaged native app in this repository; the mobile experience is a browser-rendered preview shell. Native-only behaviour (camera, push, offline) is therefore <span class="pill v-unknown">Unable to verify</span>.</li>
+      <li>All content is seeded in the client. No server response was observed, so server-side validation and persistence rules are <span class="pill v-unknown">Unable to verify</span>.</li>
+      <li>Some deeper flows (document upload completion, final submission, approval actions) were reached but not driven to completion.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============ CH3 ============ -->
+<section class="chapter" id="ch3">
+  <div class="chapter-head">
+    <div class="chapter-no">Chapter 3</div>
+    <h1>Product overview</h1>
+  </div>
+  <p class="chapter-lead">The purpose, the promise, and the shape of the product.</p>
+
+  <h2>3.1 Why the product exists</h2>
+  <p>Government welfare schemes are numerous, fragmented across ministries, and written in administrative language. Citizens often do not know what they qualify for, and field workers need a fast, consistent way to record a citizen’s information and submit the right applications.</p>
+  <p>Vikasita Keralam closes that gap with three ideas:</p>
+  <ul>
+    <li><strong>Discover</strong> — show schemes in plain language with benefit, eligibility and document checklists.</li>
+    <li><strong>Qualify</strong> — turn eligibility criteria into a short questionnaire, and match the citizen to schemes.</li>
+    <li><strong>Complete</strong> — capture applicant details once, then collect scheme-specific data and documents.</li>
+  </ul>
+
+  <h2>3.2 The two operating modes</h2>
+  <table class="compact">
+    <thead><tr><th style="width:16%">Mode</th><th style="width:26%">Who</th><th>What they can do</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><strong>Guest</strong></td>
+        <td>A citizen or visitor, not signed in</td>
+        <td>View the branded landing page, browse popular and featured schemes, read scheme details, run the 12-step eligibility check, and sign in.</td>
+      </tr>
+      <tr>
+        <td><strong>Worker</strong></td>
+        <td>A signed-in party worker (for example State Admin, District Secretary, Mandalam President)</td>
+        <td>Dashboard counts, applicant directory, application list by scheme, beneficiary list, requests queue, user directory, notifications, settings, and the create-and-collect workflow.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>3.3 The five value pillars</h2>
+  <div class="three-col">
+    <div class="kpi"><div class="k">01 · Reach</div><div class="v" style="font-size:11pt">Scheme discovery</div><div class="d">8 central schemes with benefit, ministry, documents and official links.</div></div>
+    <div class="kpi"><div class="k">02 · Guidance</div><div class="v" style="font-size:11pt">Eligibility</div><div class="d">12 plain questions producing a matched scheme list.</div></div>
+    <div class="kpi"><div class="k">03 · Capture</div><div class="v" style="font-size:11pt">Applicant profile</div><div class="d">Identity, personal and address details in two steps.</div></div>
+    <div class="kpi"><div class="k">04 · Completion</div><div class="v" style="font-size:11pt">Collection</div><div class="d">Scheme-specific fields and document checklist.</div></div>
+    <div class="kpi"><div class="k">05 · Oversight</div><div class="v" style="font-size:11pt">Visibility</div><div class="d">Counts, filters and drill-down by scheme and location.</div></div>
+  </div>
+
+  <h2>3.4 Language and tone</h2>
+  <p>The interface is fully bilingual. The language pill in the top bar toggles between English (<code>EN</code>) and Malayalam (<code>മല</code>). Scheme names, status labels, navigation and empty states all translate; dates are shown in the selected language’s month name.</p>
+  <div class="note"><b>Design intent</b>
+    The visual language is warm and civic — saffron accent on white cards, rounded surfaces, portrait silhouettes for people, and official scheme logos on cards. It reads as a government service, not a corporate app.
+  </div>
+</section>
