@@ -55,7 +55,7 @@ export function DistrictOverviewChart() {
   const { lang } = useLang();
   const rows = useMemo(() => buildRows(lang), [lang]);
   const [view, setView] = useState<"count" | "percent">("count");
-  const [sort, setSort] = useState("total-asc");
+  const [sort, setSort] = useState("total-desc");
   
   const [showAll, setShowAll] = useState(false);
   const [hidden, setHidden] = useState<Status[]>([]);
@@ -81,10 +81,10 @@ export function DistrictOverviewChart() {
           default: return b.total - a.total;
         }
       });
-    return showAll ? list : list.slice(0, 10);
+    return showAll ? list : list.slice(0, 8);
   }, [rows, sort, showAll]);
 
-  const maxTotal = useMemo(() => Math.max(1, ...rows.map((row) => row.total)), [rows]);
+  const maxTotal = useMemo(() => Math.max(1500, Math.ceil(Math.max(...rows.map((row) => row.total)) / 300) * 300), [rows]);
 
 
 
@@ -100,11 +100,12 @@ export function DistrictOverviewChart() {
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
           
           <div className="relative">
-            <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-primary" />
             <select
             value={sort}
             onChange={(event) => setSort(event.target.value)}
-            className="h-8 w-44 appearance-none rounded-lg border border-border bg-white px-2.5 pr-8 text-[11px] font-medium text-foreground shadow-xs outline-none transition-shadow focus:border-primary focus:ring-2 focus:ring-primary/20 dark:bg-slate-900"
+            aria-label="Sort districts"
+            className="h-8 w-44 cursor-pointer appearance-none rounded-lg border border-orange-200 bg-white px-3 pr-8 text-[11px] font-semibold text-foreground shadow-xs outline-none transition-colors hover:border-primary focus:border-primary focus:ring-2 focus:ring-primary/20 dark:border-slate-700 dark:bg-slate-900"
           >
             <option value="total-desc">Total: High to Low</option>
             <option value="total-asc">Total: Low to High</option>
@@ -173,7 +174,18 @@ export function DistrictOverviewChart() {
       </div>
 
       <div className={cn("mt-2", showAll && "max-h-[420px] overflow-y-auto pr-1")}>
-        <div className="space-y-5">
+        <div className="relative">
+          {view === "count" && (
+            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-6 top-0 z-10 flex gap-3">
+              <div className="w-56 shrink-0" />
+              <div className="relative flex-1">
+              {Array.from({ length: maxTotal / 300 + 1 }, (_, index) => index * 300).map((tick) => (
+                <div key={tick} className={cn("absolute bottom-0 top-0 border-l", tick === 0 ? "border-solid border-slate-500 dark:border-slate-300" : "border-dashed border-slate-400/80 dark:border-slate-400/80")} style={{ left: `${(tick / maxTotal) * 100}%` }} />
+              ))}
+              </div>
+            </div>
+          )}
+        <div className="relative space-y-5">
           {visible.map((row) => {
             const scale = view === "percent" ? row.total : maxTotal;
             return (
@@ -216,9 +228,20 @@ export function DistrictOverviewChart() {
             );
           })}
         </div>
+        {view === "count" && (
+          <div aria-label="Application count scale" className="mt-2 flex h-4 gap-3 text-[10px] text-slate-500 dark:text-slate-400">
+            <div className="w-56 shrink-0" />
+            <div className="relative flex-1">
+            {Array.from({ length: maxTotal / 300 + 1 }, (_, index) => index * 300).map((tick) => (
+              <span key={tick} className={cn("absolute", tick === 0 ? "translate-x-0" : tick === maxTotal ? "-translate-x-full" : "-translate-x-1/2")} style={{ left: `${(tick / maxTotal) * 100}%` }}>{tick}</span>
+            ))}
+            </div>
+          </div>
+        )}
+        </div>
       </div>
 
-      {!showAll && rows.length > 10 && (
+      {!showAll && rows.length > 8 && (
         <button
           type="button"
           onClick={() => setShowAll(true)}
