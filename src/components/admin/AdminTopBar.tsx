@@ -183,12 +183,12 @@ export function AdminTopBar() {
           {/* Preview Mobile App Button placed in Header right next to Language Toggle */}
           <button
             onClick={() => setIsMobileModalOpen(true)}
-            className="h-9.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20 shadow-2xs transition-all flex items-center gap-1.5 cursor-pointer font-sans"
+            className="h-9.5 rounded-full border border-neutral-600 bg-gradient-to-br from-neutral-700 via-neutral-900 to-black px-4 text-xs font-bold text-white shadow-[4px_4px_9px_rgba(0,0,0,0.22),-3px_-3px_8px_rgba(255,255,255,0.85),inset_1px_1px_2px_rgba(255,255,255,0.2)] hover:brightness-110 active:translate-y-px active:shadow-[inset_2px_2px_5px_rgba(0,0,0,0.45)] dark:border-neutral-300 dark:from-white dark:via-neutral-100 dark:to-neutral-300 dark:text-black dark:shadow-[4px_4px_9px_rgba(0,0,0,0.45),-3px_-3px_8px_rgba(255,255,255,0.08),inset_1px_1px_2px_rgba(255,255,255,0.95)] dark:hover:brightness-95 dark:active:shadow-[inset_2px_2px_5px_rgba(0,0,0,0.2)] transition-all flex items-center gap-1.5 cursor-pointer font-sans"
             title={lang === "ml" ? "മൊബൈൽ ആപ്പ് പ്രിവ്യൂ തുറക്കുക" : "Open Mobile App Preview Window"}
           >
-            <Smartphone className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+            <Smartphone className="h-4 w-4" />
             <span className="hidden sm:inline">
-              {lang === "ml" ? "📱 മൊബൈൽ ആപ്പ് പ്രിവ്യൂ" : "📱 Preview Mobile App"}
+              {lang === "ml" ? "മൊബൈൽ ആപ്പ് പ്രിവ്യൂ" : "Preview Mobile App"}
             </span>
           </button>
 
