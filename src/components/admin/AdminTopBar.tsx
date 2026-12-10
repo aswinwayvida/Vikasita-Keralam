@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Bell,
+  Check,
   ChevronDown,
   ChevronRight,
   Globe,
@@ -12,7 +13,6 @@ import {
   Sun,
   Users,
 } from "lucide-react";
-import { LanguageToggle } from "@/components/public/LanguageToggle";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useLang } from "@/i18n/LanguageProvider";
@@ -78,6 +78,7 @@ export function AdminTopBar() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isMobileModalOpen, setIsMobileModalOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [isLangOpen, setIsLangOpen] = useState(false);
   const [isUserView, setIsUserView] = useState(false);
   const [isDark, setIsDark] = useState(() =>
     typeof document !== "undefined" ? document.documentElement.classList.contains("dark") : false
@@ -191,12 +192,65 @@ export function AdminTopBar() {
             </span>
           </button>
 
-          <LanguageToggle />
+          <Popover open={isLangOpen} onOpenChange={setIsLangOpen}>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-border/80 bg-card text-foreground hover:bg-muted transition-colors shrink-0"
+                title={lang === "ml" ? "ഭാഷ തിരഞ്ഞെടുക്കുക" : "Select language"}
+                aria-label="Select language"
+              >
+                <Globe className="h-4 w-4 text-muted-foreground" />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-40 p-1.5" sideOffset={8}>
+              <button
+                type="button"
+                onClick={() => {
+                  setLang("en");
+                  setIsLangOpen(false);
+                }}
+                className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-semibold transition-colors ${
+                  lang === "en" ? "bg-primary/10 text-primary font-bold" : "text-foreground hover:bg-muted"
+                }`}
+              >
+                <span>English</span>
+                {lang === "en" && <Check className="h-3.5 w-3.5" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setLang("ml");
+                  setIsLangOpen(false);
+                }}
+                className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-semibold transition-colors ${
+                  lang === "ml" ? "bg-primary/10 text-primary font-bold" : "text-foreground hover:bg-muted"
+                }`}
+              >
+                <span>മലയാളം</span>
+                {lang === "ml" && <Check className="h-3.5 w-3.5" />}
+              </button>
+            </PopoverContent>
+          </Popover>
+
+          <button
+            type="button"
+            onClick={toggleDarkMode}
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-border/80 bg-card text-foreground hover:bg-muted transition-colors shrink-0"
+            title={isDark ? "Switch to light mode" : "Switch to dark mode"}
+            aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+          >
+            {isDark ? (
+              <Sun className="h-4 w-4 text-amber-500" />
+            ) : (
+              <Moon className="h-4 w-4 text-slate-600 dark:text-slate-300" />
+            )}
+          </button>
 
           {/* Notifications Icon */}
           <Link
             to="/admin/notifications"
-            className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border/80 bg-card text-foreground/70 hover:text-primary shrink-0"
+            className="relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-border/80 bg-card text-foreground/70 hover:text-primary shrink-0"
             aria-label="Notifications"
           >
             <Bell className="h-4 w-4" />
@@ -209,7 +263,7 @@ export function AdminTopBar() {
           <Popover open={isProfileOpen} onOpenChange={setIsProfileOpen}>
             <PopoverTrigger asChild>
               <button
-                className="flex items-center gap-2 rounded-xl border border-border/80 bg-card hover:bg-muted/60 px-2 py-1 sm:px-2.5 sm:py-1.5 transition-all cursor-pointer shadow-2xs shrink-0 focus:outline-none focus:ring-2 focus:ring-primary/20 font-sans"
+                className="flex items-center gap-2 rounded-lg border border-border/60 bg-card hover:bg-muted/60 px-2 py-1 sm:px-2.5 sm:py-1.5 transition-all cursor-pointer shadow-2xs shrink-0 focus:outline-none focus:ring-2 focus:ring-primary/20 font-sans"
                 aria-label="User menu"
               >
                 <img
