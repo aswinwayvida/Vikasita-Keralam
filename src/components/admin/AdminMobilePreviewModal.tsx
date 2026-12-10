@@ -7718,7 +7718,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
   const [trackingIdDraft, setTrackingIdDraft] = useState<string>("");
   const [trackingCopied, setTrackingCopied] = useState<boolean>(false);
   const [isDecisionSheetOpen, setIsDecisionSheetOpen] = useState<boolean>(false);
-  const [decisionChoice, setDecisionChoice] = useState<"approved" | "rejected" | null>(null);
+  const [decisionChoice, setDecisionChoice] = useState<"approved" | "review" | "rejected" | null>(null);
   const [decisionNotes, setDecisionNotes] = useState<string>("");
   const [previewDocument, setPreviewDocument] = useState<
     { name: string; kind: MobileDocumentKind; size: string } | null
@@ -7777,7 +7777,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                 ? "applied"
                 : current.workflowStatus,
             auditLog: [
-              ...current.auditLog,
+            ...(current.auditLog ?? []),
               createActivityEntry({
                 titleEn: current.trackingId ? "Tracking ID updated" : "Tracking ID added",
                 titleMl: current.trackingId ? "ട്രാക്കിംഗ് ഐഡി അപ്ഡേറ്റ് ചെയ്തു" : "ട്രാക്കിംഗ് ഐഡി ചേർത്തു",
@@ -7814,24 +7814,31 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
   const handleSaveDecision = () => {
     if (!decisionChoice) return;
     const isApproved = decisionChoice === "approved";
+    const isReview = decisionChoice === "review";
     const reason = decisionNotes.trim();
 
     setSelectedApplicationRecord((current) =>
       current
         ? {
             ...current,
-            workflowStatus: isApproved ? "assisted" : "rejected",
-            decisionReason: isApproved ? "" : reason,
+            workflowStatus: isApproved ? "assisted" : isReview ? "review" : "rejected",
+            decisionReason: decisionChoice === "rejected" ? reason : "",
             auditLog: [
-              ...current.auditLog,
+              ...(current.auditLog ?? []),
               createActivityEntry({
-                titleEn: isApproved ? "Decision recorded: Approved" : "Decision recorded: Rejected",
+                titleEn: isApproved
+                  ? "Decision recorded: Approved"
+                  : isReview
+                    ? "Decision recorded: In Review"
+                    : "Decision recorded: Rejected",
                 titleMl: isApproved
                   ? "തീരുമാനം രേഖപ്പെടുത്തി: അംഗീകരിച്ചു"
-                  : "തീരുമാനം രേഖപ്പെടുത്തി: നിരസിച്ചു",
+                  : isReview
+                    ? "തീരുമാനം രേഖപ്പെടുത്തി: പരിശോധനയിൽ"
+                    : "തീരുമാനം രേഖപ്പെടുത്തി: നിരസിച്ചു",
                 actorEn: current.assistedByEn,
                 actorMl: current.assistedByMl,
-                notes: isApproved ? undefined : reason,
+                notes: decisionChoice === "rejected" ? reason : undefined,
               }),
             ],
           }
@@ -8586,7 +8593,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
           ...target,
           applicationPortalOpened: true,
           auditLog: [
-            ...target.auditLog,
+            ...(target.auditLog ?? []),
             createActivityEntry({
               titleEn: "Apply Scheme opened on the official portal",
               titleMl: "ഔദ്യോഗിക പോർട്ടലിൽ അപേക്ഷാ ഫോം തുറന്നു",
@@ -9902,6 +9909,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
             <div>
               {isDocumentVerifiedStage && !record.applicationPortalOpened ? (
             <div>
+              <div className="flex items-stretch gap-2">
               <a
                 href={hasSchemeWebsite ? schemeWebsiteUrl : undefined}
                 target="_blank"
@@ -9911,20 +9919,13 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                   if (!hasSchemeWebsite) event.preventDefault();
                   handleApplyScheme();
                 }}
-                className={`flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-[#ff5500] text-[12px] font-extrabold text-white shadow-xs transition-colors hover:bg-orange-600 cursor-pointer active:scale-[0.99] ${
+                className={`flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#ff5500] text-[12px] font-extrabold text-white shadow-xs transition-colors hover:bg-orange-600 cursor-pointer active:scale-[0.99] ${
                   hasSchemeWebsite ? "" : "pointer-events-none opacity-50"
                 }`}
               >
                 <span>{lang === "ml" ? "പദ്ധതിക്ക് അപേക്ഷിക്കുക" : "Apply Scheme"}</span>
                 <ChevronRight className="h-4 w-4 stroke-[2.5]" />
               </a>
-              {!hasSchemeWebsite && (
-                <p className="mt-1 text-[10.5px] font-medium leading-snug text-slate-500 dark:text-slate-400">
-                  {lang === "ml"
-                    ? "ഈ പദ്ധതിയുടെ ഔദ്യോഗിക വെബ്സൈറ്റ് ലഭ്യമല്ല."
-                    : "Official scheme website is not available for this scheme."}
-                </p>
-              )}
               {!record.trackingId && (
                 <button
                   type="button"
@@ -9932,11 +9933,20 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                     setTrackingIdDraft("");
                     setIsTrackingSheetOpen(true);
                   }}
-                  className="mt-2 flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-[#ff5500] bg-white text-[12px] font-extrabold text-[#ff5500] transition-colors hover:bg-[#fff4e5] cursor-pointer active:scale-[0.99] dark:border-orange-700 dark:bg-slate-900 dark:text-orange-300"
+                  className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#ff5500] bg-white text-[12px] font-extrabold text-[#ff5500] transition-colors hover:bg-[#fff4e5] cursor-pointer active:scale-[0.99] dark:border-orange-700 dark:bg-slate-900 dark:text-orange-300"
                 >
-                  <span>{lang === "ml" ? "ട്രാക്കിംഗ് ഐഡി നൽകുക" : "Enter Tracking ID"}</span>
+                  <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
+                  <span>{lang === "ml" ? "ട്രാക്കിംഗ് ഐഡി" : "Tracking ID"}</span>
                   <ChevronRight className="h-4 w-4 stroke-[2.5]" />
                 </button>
+              )}
+              </div>
+              {!hasSchemeWebsite && (
+                <p className="mt-1 text-[10.5px] font-medium leading-snug text-slate-500 dark:text-slate-400">
+                  {lang === "ml"
+                    ? "ഈ പദ്ധതിയുടെ ഔദ്യോഗിക വെബ്സൈറ്റ് ലഭ്യമല്ല."
+                    : "Official scheme website is not available for this scheme."}
+                </p>
               )}
             </div>
           ) : isReceivedStage ? (
@@ -26631,7 +26641,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
               onClick={() => setIsTrackingSheetOpen(false)}
             >
               <div
-                className="w-full rounded-t-3xl border-t border-border bg-background p-4 pb-6 shadow-2xl animate-in slide-in-from-bottom duration-300"
+                className="w-full rounded-t-3xl border-t border-border bg-white p-4 pb-6 text-[#0F172A] shadow-2xl animate-in slide-in-from-bottom duration-300 dark:bg-white dark:text-[#0F172A]"
                 onClick={(event) => event.stopPropagation()}
               >
                 <div className="flex items-center justify-between">
@@ -26674,7 +26684,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                   <button
                     type="button"
                     onClick={() => setIsTrackingSheetOpen(false)}
-                    className="flex h-11 flex-1 items-center justify-center rounded-xl border border-slate-200 bg-white text-[13px] font-extrabold text-[#0F172A] transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:hover:bg-slate-800 cursor-pointer"
+                    className="flex h-11 flex-[2] items-center justify-center rounded-md border border-slate-200 bg-white text-[13px] font-extrabold text-[#0F172A] transition-colors hover:bg-slate-50 cursor-pointer"
                   >
                     {lang === "ml" ? "റദ്ദാക്കുക" : "Cancel"}
                   </button>
@@ -26682,7 +26692,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                     type="button"
                     onClick={handleSaveTrackingId}
                     disabled={!trackingIdDraft.trim()}
-                    className="flex h-11 flex-1 items-center justify-center rounded-xl bg-[#ff5500] text-[13px] font-extrabold text-white shadow-xs transition-colors hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none dark:disabled:bg-slate-700 dark:disabled:text-slate-400 cursor-pointer"
+                    className="flex h-11 flex-[3] items-center justify-center rounded-md bg-[#ff5500] text-[13px] font-extrabold text-white shadow-xs transition-colors hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none cursor-pointer"
                   >
                     {lang === "ml" ? "സേവ് ചെയ്യുക" : "Save"}
                   </button>
@@ -26811,15 +26821,15 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
               onClick={handleCloseDecisionSheet}
             >
               <div
-                className="w-full rounded-t-3xl border-t border-border bg-background p-4 pb-6 shadow-2xl animate-in slide-in-from-bottom duration-300"
+                className="w-full rounded-t-3xl border-t border-border bg-white p-4 pb-6 text-[#0F172A] shadow-2xl animate-in slide-in-from-bottom duration-300 dark:bg-white dark:text-[#0F172A]"
                 onClick={(event) => event.stopPropagation()}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <h3 className="text-[15px] font-extrabold text-[#0F172A] dark:text-white">
+                    <h3 className="text-[15px] font-extrabold text-[#0F172A]">
                       {lang === "ml" ? "സ്കീം തീരുമാനം സ്ഥിരീകരിക്കുക" : "Confirm scheme decision"}
                     </h3>
-                    <p className="mt-1 text-[11.5px] font-medium leading-snug text-slate-500 dark:text-slate-400">
+                    <p className="mt-1 text-[11.5px] font-medium leading-snug text-slate-500">
                       {lang === "ml"
                         ? "അപേക്ഷയുടെ ഔദ്യോഗിക തീരുമാനം എന്താണ്?"
                         : "What is the application’s official decision?"}
@@ -26829,37 +26839,68 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                     type="button"
                     onClick={handleCloseDecisionSheet}
                     aria-label={lang === "ml" ? "അടയ്ക്കുക" : "Close"}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 cursor-pointer"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition-colors hover:bg-slate-200 cursor-pointer"
                   >
                     <X className="h-4.5 w-4.5 stroke-[2]" />
                   </button>
                 </div>
 
                 <div className="mt-3 space-y-2">
+                  {!["review", "in_review", "in_progress"].includes(selectedApplicationRecord?.workflowStatus ?? "") && (
+                  <button
+                    type="button"
+                    onClick={() => setDecisionChoice("review")}
+                    aria-pressed={decisionChoice === "review"}
+                    className={`flex w-full items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors cursor-pointer ${
+                      decisionChoice === "review"
+                        ? "border-[#ff5500] bg-orange-50"
+                        : "border-slate-200 bg-white hover:bg-slate-50"
+                    }`}
+                  >
+                    <span
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+                        decisionChoice === "review"
+                          ? "bg-[#ff5500] text-white"
+                          : "bg-slate-100 text-slate-500"
+                      }`}
+                    >
+                      <FileSearch className="h-4 w-4 stroke-[2]" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className={`block text-[13px] font-extrabold ${decisionChoice === "review" ? "text-[#ff5500]" : "text-[#0F172A]"}`}>
+                        {lang === "ml" ? "പരിശോധനയിൽ" : "In Review"}
+                      </span>
+                      <span className="mt-0.5 block text-[10.5px] font-medium text-slate-500">
+                        {lang === "ml" ? "അപേക്ഷ കൂടുതൽ പരിശോധിക്കണം" : "Application needs further review"}
+                      </span>
+                    </span>
+                  </button>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => setDecisionChoice("approved")}
                     aria-pressed={decisionChoice === "approved"}
                     className={`flex w-full items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors cursor-pointer ${
                       decisionChoice === "approved"
-                        ? "border-[#ff5500] bg-[#fff7ec] dark:border-orange-700 dark:bg-orange-950/40"
-                        : "border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800"
+                        ? "border-emerald-500 bg-emerald-50"
+                        : "border-slate-200 bg-white hover:bg-slate-50"
                     }`}
                   >
                     <span
                       className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
                         decisionChoice === "approved"
-                          ? "bg-[#ff5500] text-white"
-                          : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+                          ? "bg-emerald-600 text-white"
+                          : "bg-slate-100 text-slate-500"
                       }`}
                     >
                       <CheckCircle2 className="h-4 w-4 stroke-[2]" />
                     </span>
                     <span className="min-w-0">
-                      <span className="block text-[13px] font-extrabold text-[#0F172A] dark:text-white">
+                      <span className={`block text-[13px] font-extrabold ${decisionChoice === "approved" ? "text-emerald-700" : "text-[#0F172A]"}`}>
                         {lang === "ml" ? "ഗുണഭോക്താവ്" : "Beneficiary"}
                       </span>
-                      <span className="mt-0.5 block text-[10.5px] font-medium text-slate-500 dark:text-slate-400">
+                      <span className="mt-0.5 block text-[10.5px] font-medium text-slate-500">
                         {lang === "ml" ? "അപേക്ഷ അംഗീകരിച്ചു" : "Application approved by the scheme"}
                       </span>
                     </span>
@@ -26871,24 +26912,24 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                     aria-pressed={decisionChoice === "rejected"}
                     className={`flex w-full items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors cursor-pointer ${
                       decisionChoice === "rejected"
-                        ? "border-[#ff5500] bg-[#fff7ec] dark:border-orange-700 dark:bg-orange-950/40"
-                        : "border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800"
+                        ? "border-rose-500 bg-rose-50"
+                        : "border-slate-200 bg-white hover:bg-slate-50"
                     }`}
                   >
                     <span
                       className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
                         decisionChoice === "rejected"
-                          ? "bg-[#ff5500] text-white"
-                          : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+                          ? "bg-rose-600 text-white"
+                          : "bg-slate-100 text-slate-500"
                       }`}
                     >
                       <XCircle className="h-4 w-4 stroke-[2]" />
                     </span>
                     <span className="min-w-0">
-                      <span className="block text-[13px] font-extrabold text-[#0F172A] dark:text-white">
+                      <span className={`block text-[13px] font-extrabold ${decisionChoice === "rejected" ? "text-rose-700" : "text-[#0F172A]"}`}>
                         {lang === "ml" ? "നിരസിച്ചു" : "Rejected"}
                       </span>
-                      <span className="mt-0.5 block text-[10.5px] font-medium text-slate-500 dark:text-slate-400">
+                      <span className="mt-0.5 block text-[10.5px] font-medium text-slate-500">
                         {lang === "ml" ? "അപേക്ഷ നിരസിച്ചു" : "Application rejected by the scheme"}
                       </span>
                     </span>
@@ -26911,7 +26952,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                       placeholder={
                         lang === "ml" ? "നിരസിക്കാനുള്ള കാരണം രേഖപ്പെടുത്തുക" : "Record the reason for rejection"
                       }
-                      className="mt-1.5 w-full resize-none rounded-xl border border-[#f1ddc7] bg-[#fffaf3] px-3.5 py-2.5 text-[13px] font-medium text-[#0F172A] outline-none transition-colors placeholder:font-normal placeholder:text-slate-400 focus:border-[#ff5500] focus:ring-2 focus:ring-orange-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                      className="mt-1.5 w-full resize-none rounded-xl border border-[#f1ddc7] bg-[#fffaf3] px-3.5 py-2.5 text-[13px] font-medium text-[#0F172A] outline-none transition-colors placeholder:font-normal placeholder:text-slate-400 focus:border-[#ff5500] focus:ring-2 focus:ring-orange-200"
                     />
                   </div>
                 )}
@@ -26920,7 +26961,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                   <button
                     type="button"
                     onClick={handleCloseDecisionSheet}
-                    className="flex h-11 flex-1 items-center justify-center rounded-xl border border-slate-200 bg-white text-[13px] font-extrabold text-[#0F172A] transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:hover:bg-slate-800 cursor-pointer"
+                    className="flex h-11 flex-[2] items-center justify-center rounded-md border border-slate-200 bg-white text-[13px] font-extrabold text-[#0F172A] transition-colors hover:bg-slate-50 cursor-pointer"
                   >
                     {lang === "ml" ? "റദ്ദാക്കുക" : "Cancel"}
                   </button>
@@ -26928,7 +26969,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                     type="button"
                     onClick={handleSaveDecision}
                     disabled={!decisionChoice}
-                    className="flex h-11 flex-1 items-center justify-center rounded-xl bg-[#ff5500] text-[13px] font-extrabold text-white shadow-xs transition-colors hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none dark:disabled:bg-slate-700 dark:disabled:text-slate-400 cursor-pointer"
+                    className="flex h-11 flex-[3] items-center justify-center rounded-md bg-[#ff5500] text-[13px] font-extrabold text-white shadow-xs transition-colors hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none cursor-pointer"
                   >
                     {lang === "ml" ? "തീരുമാനം സേവ് ചെയ്യുക" : "Save Decision"}
                   </button>
