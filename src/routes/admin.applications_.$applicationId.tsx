@@ -186,6 +186,8 @@ function DesktopStatusBadge({
       ? "Documents Verified"
       : st === "Approved"
         ? "Beneficiaries"
+        : st === "Applied"
+          ? "Submitted"
         : st;
 
   return (

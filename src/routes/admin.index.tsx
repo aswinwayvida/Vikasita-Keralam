@@ -692,109 +692,33 @@ export function AdminDashboard() {
       {/* 2. EXECUTIVE 8 KPI CARDS (MATCHING REFERENCE DESIGN WITH 3D ICONS)       */}
       {/* ========================================================================= */}
       <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-2.5">
-        {/* Card 1: Application Received */}
-        <div className="group rounded-lg border border-amber-200/50 dark:border-border relative bg-card p-2 sm:px-3 sm:py-2.5 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2 pr-12 sm:pr-14">
-            <span className="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 leading-tight">
-              {lang === "ml" ? "ലഭിച്ച അപേക്ഷകൾ" : "Application Received"}
-            </span>
-            <img src={received3dIcon} alt="Application Received" className="absolute right-3 top-1/2 h-10 w-10 -translate-y-1/2 object-contain sm:h-11 sm:w-11" />
-          </div>
-          <div className="mt-0 font-display text-lg sm:text-2xl font-extrabold text-foreground tracking-tight">
-            63,830
-          </div>
-        </div>
-
-        {/* Card 2: Submitted */}
-        <div className="group rounded-lg border border-amber-200/50 dark:border-border relative bg-card p-2 sm:px-3 sm:py-2.5 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2 pr-12 sm:pr-14">
-            <span className="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 leading-tight">
-              {lang === "ml" ? "സമർപ്പിച്ച അപേക്ഷകൾ" : "Submitted"}
-            </span>
-            <img src={applications3dIcon} alt="Submitted" className="absolute right-3 top-1/2 h-10 w-10 -translate-y-1/2 object-contain sm:h-11 sm:w-11" />
-          </div>
-          <div className="mt-0 font-display text-lg sm:text-2xl font-extrabold text-foreground tracking-tight">
-            58,410
-          </div>
-        </div>
-
-        {/* Card 3: Beneficiaries */}
-        <div className="group rounded-lg border border-amber-200/50 dark:border-border relative bg-card p-2 sm:px-3 sm:py-2.5 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2 pr-12 sm:pr-14">
-            <span className="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 leading-tight">
-              {lang === "ml" ? "ഗുണഭോക്താക്കൾ" : "Beneficiaries"}
-            </span>
-            <img src={assisted3dIcon} alt="Beneficiaries" className="absolute right-3 top-1/2 h-10 w-10 -translate-y-1/2 object-contain sm:h-11 sm:w-11" />
-          </div>
-          <div className="mt-0 font-display text-lg sm:text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 tracking-tight">
-            48,250
-          </div>
-        </div>
-
-        {/* Card 4: In Review */}
-        <div className="group rounded-lg border border-amber-200/50 dark:border-border relative bg-card p-2 sm:px-3 sm:py-2.5 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2 pr-12 sm:pr-14">
-            <span className="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 leading-tight">
-              {lang === "ml" ? "പരിശോധനയിലുള്ളവ" : "In Review"}
-            </span>
-            <img src={inReview3dIcon} alt="In Review" className="absolute right-3 top-1/2 h-10 w-10 -translate-y-1/2 object-contain sm:h-11 sm:w-11" />
-          </div>
-          <div className="mt-0 font-display text-lg sm:text-2xl font-extrabold text-foreground tracking-tight">
-            8,000
-          </div>
-        </div>
-
-        {/* Card 5: Pending */}
-        <div className="group rounded-lg border border-amber-200/50 dark:border-border relative bg-card p-2 sm:px-3 sm:py-2.5 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2 pr-12 sm:pr-14">
-            <span className="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 leading-tight">
-              {lang === "ml" ? "തീർപ്പുകൽപ്പിക്കാത്തവ" : "Pending"}
-            </span>
-            <img src={pending3dIcon} alt="Pending" className="absolute right-3 top-1/2 h-10 w-10 -translate-y-1/2 object-contain sm:h-11 sm:w-11" />
-          </div>
-          <div className="mt-0 font-display text-lg sm:text-2xl font-extrabold text-amber-600 dark:text-amber-500 tracking-tight">
-            6,160
-          </div>
-        </div>
-
-        {/* Card 6: Rejected */}
-        <div className="group rounded-lg border border-amber-200/50 dark:border-border relative bg-card p-2 sm:px-3 sm:py-2.5 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2 pr-12 sm:pr-14">
-            <span className="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 leading-tight">
-              {lang === "ml" ? "നിരസിച്ചവ" : "Rejected"}
-            </span>
-            <img src={rejected3dIcon} alt="Rejected" className="absolute right-3 top-1/2 h-10 w-10 -translate-y-1/2 object-contain sm:h-11 sm:w-11" />
-          </div>
-          <div className="mt-0 font-display text-lg sm:text-2xl font-extrabold text-rose-600 dark:text-rose-500 tracking-tight">
-            1,420
-          </div>
-        </div>
-
-        {/* Card 7: Users */}
-        <div className="group rounded-lg border border-amber-200/50 dark:border-border relative bg-card p-2 sm:px-3 sm:py-2.5 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2 pr-12 sm:pr-14">
-            <span className="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 leading-tight">
-              {lang === "ml" ? "ഉപയോക്താക്കൾ" : "Users"}
-            </span>
-            <img src={users3dIcon} alt="Users" className="absolute right-3 top-1/2 h-10 w-10 -translate-y-1/2 object-contain sm:h-11 sm:w-11" />
-          </div>
-          <div className="mt-0 font-display text-lg sm:text-2xl font-extrabold text-foreground tracking-tight">
-            1,24,500
-          </div>
-        </div>
-
-        {/* Card 8: Schemes */}
-        <div className="group rounded-lg border border-amber-200/50 dark:border-border relative bg-card p-2 sm:px-3 sm:py-2.5 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2 pr-12 sm:pr-14">
-            <span className="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 leading-tight">
-              {lang === "ml" ? "പദ്ധതികൾ" : "Schemes"}
-            </span>
-            <img src={schemes3dIcon} alt="Schemes" className="absolute right-3 top-1/2 h-10 w-10 -translate-y-1/2 object-contain sm:h-11 sm:w-11" />
-          </div>
-          <div className="mt-0 font-display text-lg sm:text-2xl font-extrabold text-foreground tracking-tight">
-            740
-          </div>
-        </div>
+        {[
+          { id: "applicants", labelEn: "Applicants", labelMl: "അപേക്ഷകർ", value: "52,000", icon: users3dIcon, valueClass: "text-foreground" },
+          { id: "applications", labelEn: "Applications", labelMl: "അപേക്ഷകൾ", value: "63,830", icon: received3dIcon, valueClass: "text-foreground" },
+          { id: "submitted", labelEn: "Submitted", labelMl: "സമർപ്പിച്ചു", value: "58,410", icon: applications3dIcon, valueClass: "text-foreground" },
+          { id: "beneficiaries", labelEn: "Beneficiaries", labelMl: "ഗുണഭോക്താക്കൾ", value: "48,250", icon: assisted3dIcon, valueClass: "text-emerald-600 dark:text-emerald-400" },
+          { id: "in_review", labelEn: "In Review", labelMl: "പരിശോധനയിൽ", value: "8,000", icon: inReview3dIcon, valueClass: "text-foreground" },
+          { id: "rejected", labelEn: "Rejected", labelMl: "നിരസിച്ചു", value: "1,420", icon: rejected3dIcon, valueClass: "text-rose-600 dark:text-rose-500" },
+          { id: "pending", labelEn: "Pending", labelMl: "തീർപ്പുകൽപ്പിക്കാത്തത്", value: "6,160", icon: pending3dIcon, valueClass: "text-amber-600 dark:text-amber-500" },
+          { id: "schemes", labelEn: "Schemes", labelMl: "പദ്ധതികൾ", value: "18", icon: schemes3dIcon, valueClass: "text-foreground" },
+        ].map((card) => (
+          <button type="button" key={card.id} onClick={() => {
+            if (card.id === "applicants") navigate({ to: "/admin/Applicants" });
+            else if (card.id === "beneficiaries") navigate({ to: "/admin/beneficiaries-list" });
+            else if (card.id === "schemes") navigate({ to: "/admin/schemes" });
+            else navigate({ to: "/admin/applications", search: { stage: undefined, filter: ({ submitted: "applied", in_review: "review", rejected: "rejected", pending: "pending" } as Record<string, string>)[card.id] } });
+          }} className="group text-left cursor-pointer rounded-lg border border-amber-200/50 dark:border-border relative bg-card p-2 sm:px-3 sm:py-2.5 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between">
+            <div className="flex items-center justify-between gap-2 pr-12 sm:pr-14">
+              <span className="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 leading-tight">
+                {lang === "ml" ? card.labelMl : card.labelEn}
+              </span>
+              <img src={card.icon} alt={card.labelEn} className="absolute right-3 top-1/2 h-10 w-10 -translate-y-1/2 object-contain sm:h-11 sm:w-11" />
+            </div>
+            <div className={`mt-0 font-display text-lg sm:text-2xl font-extrabold ${card.valueClass} tracking-tight`}>
+              {card.value}
+            </div>
+          </button>
+        ))}
       </div>
 
 

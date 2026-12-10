@@ -525,6 +525,8 @@ export function StatusPill({ status }: { status: ApplicationStatus | string }) {
       ? "Beneficiaries"
       : status === "Document Verified"
         ? "Documents Verified"
+        : status === "Applied"
+          ? "Submitted"
         : status;
 
   return (
@@ -580,6 +582,7 @@ const DEFAULT_VISIBLE_COLUMNS: ApplicationColumnKey[] = DEFAULT_COLUMN_ORDER.fil
   (k) => !DEFAULT_HIDDEN_COLUMNS.has(k)
 );
 const STORAGE_VISIBLE_COLUMNS_KEY = "vk_admin_applications_visible_columns_v5";
+const STATUS_COLUMN_DEFAULT_MIGRATION_KEY = "vk_desktop_applications_status_column_default_v1";
 const STORAGE_COLUMN_ORDER_KEY = "vk_admin_applications_column_order_v5";
 
 const VALID_APPLICATION_COLUMN_KEYS = new Set<ApplicationColumnKey>(DEFAULT_COLUMN_ORDER);
@@ -1014,7 +1017,11 @@ export function ApplicationsPage({
   const [activeFilterTab, setActiveFilterTab] = useState<AppFilterTab>(beneficiariesOnly || helpRequests ? "location" : "status");
 
   // Applied Filter & Sort states
-  const [statusFilter, setStatusFilter] = useState<AppStatusFilter>("all");
+  const [statusFilter, setStatusFilter] = useState<AppStatusFilter>(() => {
+    if (embedded || typeof window === "undefined" || window.location.pathname !== "/admin/applications") return "all";
+    const filter = new URLSearchParams(window.location.search).get("filter");
+    return filter === "applied" || filter === "review" || filter === "rejected" || filter === "pending" ? filter : "all";
+  });
   const [locationLevel, setLocationLevel] = useState<AppLocationLevel>("state");
   const [regionFilter, setRegionFilter] = useState<string>("all");
   const [orgDistrictFilter, setOrgDistrictFilter] = useState<string>("all");
@@ -1196,6 +1203,9 @@ export function ApplicationsPage({
                 (helpRequests || k !== "notes")
             );
             if (filteredKeys.length > 0) {
+              if (!embedded && !beneficiariesOnly && !helpRequests && window.location.pathname === "/admin/applications" && !window.localStorage.getItem(STATUS_COLUMN_DEFAULT_MIGRATION_KEY)) {
+                filteredKeys.push("status");
+              }
               return new Set<ApplicationColumnKey>([...filteredKeys, "actions"]);
             }
           }
@@ -1240,6 +1250,9 @@ export function ApplicationsPage({
   useEffect(() => {
     if (typeof window !== "undefined") {
       try {
+        if (!embedded && !beneficiariesOnly && !helpRequests && window.location.pathname === "/admin/applications") {
+          window.localStorage.setItem(STATUS_COLUMN_DEFAULT_MIGRATION_KEY, "1");
+        }
         window.localStorage.setItem(
           STORAGE_VISIBLE_COLUMNS_KEY,
           JSON.stringify(Array.from(visibleColumns))
@@ -1248,7 +1261,7 @@ export function ApplicationsPage({
         // Ignore storage errors
       }
     }
-  }, [visibleColumns]);
+  }, [visibleColumns, embedded, beneficiariesOnly, helpRequests]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -2422,7 +2435,7 @@ export function ApplicationsPage({
       rejected: tr("Rejected", "നിരസിച്ചവ"),
       review: tr("In Review", "പരിശോധനയിൽ"),
       pending: tr("Documents Verified", "രേഖാ പരിശോധന പൂർത്തിയായി"),
-      applied: tr("Applied", "അപേക്ഷിച്ചു"),
+      applied: tr("Submitted", "അപേക്ഷിച്ചു"),
       application_received: tr("Received", "ലഭിച്ചു"),
     };
     if (statusFilter !== "all") {
@@ -3142,7 +3155,7 @@ export function ApplicationsPage({
                               { id: "all", label: tr("All Statuses", "എല്ലാ നിലകളും"), color: null },
                               { id: "application_received", label: tr("Received", "ലഭിച്ചു"), color: "bg-sky-500" },
                               { id: "pending", label: tr("Documents Verified", "രേഖാ പരിശോധന പൂർത്തിയായി"), color: "bg-purple-500" },
-                              { id: "applied", label: tr("Applied", "അപേക്ഷിച്ചു"), color: "bg-blue-500" },
+                              { id: "applied", label: tr("Submitted", "അപേക്ഷിച്ചു"), color: "bg-blue-500" },
                               { id: "review", label: tr("In Review", "പരിശോധനയിൽ"), color: "bg-amber-500" },
                               { id: "rejected", label: tr("Rejected", "നിരസിച്ചവ"), color: "bg-red-500" },
                               { id: "beneficiary", label: tr("Beneficiaries", "ഗുണഭോക്താക്കൾ"), color: "bg-emerald-500" },

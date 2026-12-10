@@ -1355,7 +1355,7 @@ function SchemesPage() {
       rejected: tr("Rejected", "നിരസിച്ചവ"),
       review: tr("In Review", "പരിശോധനയിൽ"),
       pending: tr("Pending", "പെൻഡിംഗ്"),
-      applied: tr("Applied", "അപേക്ഷിച്ചു"),
+      applied: tr("Submitted", "അപേക്ഷിച്ചു"),
       application_received: tr("Application Received", "ലഭിച്ച അപേക്ഷകൾ"),
       follow_up: tr("Follow Up", "തുടർനടപടി"),
     };
@@ -2441,7 +2441,7 @@ function SchemesPage() {
                         { id: "rejected", label: tr("Rejected", "നിരസിച്ചവ"), color: "bg-red-500" },
                         { id: "review", label: tr("In Review", "പരിശോധനയിൽ"), color: "bg-blue-600" },
                         { id: "pending", label: tr("Pending", "പെൻഡിംഗ്"), color: "bg-orange-500" },
-                        { id: "applied", label: tr("Applied", "അപേക്ഷിച്ചു"), color: "bg-teal-600" },
+                        { id: "applied", label: tr("Submitted", "അപേക്ഷിച്ചു"), color: "bg-teal-600" },
                         { id: "application_received", label: tr("Application Received", "ലഭിച്ച അപേക്ഷകൾ"), color: "bg-sky-500" },
                         { id: "follow_up", label: tr("Follow Up", "തുടർനടപടി"), color: "bg-rose-500" },
                       ] as const

@@ -712,7 +712,7 @@ function AssistedStagePill({ stage }: { stage: string }) {
       return (
         <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-600 dark:border-blue-800/60 dark:bg-blue-950/40 dark:text-blue-400">
           <Send className="h-3 w-3" />
-          Applied
+          Submitted
         </span>
       );
     case "Submitted":
@@ -1149,7 +1149,7 @@ function AssistedApplications({ userId, lang }: { userId: string; lang: "en" | "
     { label: tr("All Statuses", "എല്ലാ സ്ഥിതികളും"), values: [], color: "#ff6900" },
     { label: tr("Received", "ലഭിച്ചു"), values: ["Received"], color: "#0ea5e9" },
     { label: tr("Documents Verified", "രേഖകൾ പരിശോധിച്ചു"), values: ["Document Verified"], color: "#8b5cf6" },
-    { label: tr("Applied", "അപേക്ഷിച്ചു"), values: ["Applied"], color: "#3b82f6" },
+    { label: tr("Submitted", "അപേക്ഷിച്ചു"), values: ["Applied"], color: "#3b82f6" },
     { label: tr("In Review", "പരിശോധനയിൽ"), values: ["In Review"], color: "#f59e0b" },
     { label: tr("Rejected", "നിരസിച്ചു"), values: ["Rejected"], color: "#ef4444" },
     { label: tr("Beneficiaries", "ഗുണഭോക്താക്കൾ"), values: ["Approved", "Submitted"], color: "#10b981" },

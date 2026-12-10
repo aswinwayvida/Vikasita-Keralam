@@ -145,7 +145,7 @@ function DesktopStatusBadge({
           )}
         >
           <Icon className="h-3.5 w-3.5 shrink-0" />
-          <span>{status}</span>
+          <span>{status === "Applied" ? "Submitted" : status}</span>
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-44 z-50">
