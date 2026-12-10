@@ -59,6 +59,7 @@ export function DistrictOverviewChart() {
   
   const [showAll, setShowAll] = useState(false);
   const [hidden, setHidden] = useState<Status[]>([]);
+  const [showTotal, setShowTotal] = useState(false);
   const [hover, setHover] = useState<{ label: string; x: number; y: number } | null>(null);
 
   const visible = useMemo(() => {
@@ -140,20 +141,29 @@ export function DistrictOverviewChart() {
       </div>
 
       <div className="mt-2 flex flex-wrap items-center gap-3">
+        <button type="button" aria-pressed={showTotal} onClick={() => setShowTotal(true)} className={cn("flex items-center gap-1.5 text-[10.5px] font-medium", !showTotal && "opacity-60")}>
+          <span className="h-2.5 w-2.5 rounded-sm bg-primary" />
+          Total Applications
+        </button>
         {STATUS_META.map((meta) => {
           const off = hidden.includes(meta.key);
           return (
             <button
               key={meta.key}
               type="button"
-              onClick={() =>
+              onClick={() => {
+                if (showTotal) {
+                  setShowTotal(false);
+                  setHidden([]);
+                  return;
+                }
                 setHidden((current) =>
                   current.includes(meta.key)
                     ? current.filter((key) => key !== meta.key)
                     : [...current, meta.key]
-                )
-              }
-              className={cn("flex items-center gap-1.5 text-[10.5px] font-medium", off && "opacity-40 line-through")}
+                );
+              }}
+              className={cn("flex items-center gap-1.5 text-[10.5px] font-medium", (showTotal || off) && "opacity-40", !showTotal && off && "line-through")}
             >
               <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: meta.colour }} />
               {meta.label}
@@ -169,8 +179,16 @@ export function DistrictOverviewChart() {
             return (
               <div key={row.id} className="flex items-center gap-3">
                 <span className="w-56 shrink-0 truncate text-[12.5px] font-bold text-foreground">{row.name} <span className="font-semibold text-muted-foreground">({row.total.toLocaleString()})</span></span>
-                <div className="flex h-7 flex-1 overflow-visible rounded-sm bg-muted">
-                  {STATUS_META.filter((meta) => !hidden.includes(meta.key)).map((meta) => {
+                <div className={cn("flex h-7 flex-1 overflow-visible rounded-sm", view === "percent" && "bg-muted")}>
+                  {showTotal ? (
+                    <div
+                      className="flex items-center justify-center bg-primary text-[9px] font-bold text-primary-foreground"
+                      style={{ width: `${(row.total / scale) * 100}%` }}
+                      title={`${row.name} · Total Applications: ${row.total.toLocaleString()}`}
+                    >
+                      {view === "percent" ? "100%" : row.total.toLocaleString()}
+                    </div>
+                  ) : STATUS_META.filter((meta) => !hidden.includes(meta.key)).map((meta) => {
                     const value = row[meta.key];
                     const pct = (value / scale) * 100;
                     return (
