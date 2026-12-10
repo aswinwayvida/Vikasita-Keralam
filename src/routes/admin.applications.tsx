@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Search,
   ChevronDown,
@@ -94,6 +95,12 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { useAdminTopSearch } from "@/lib/admin-search-store";
 import { cn } from "@/lib/utils";
+import {
+  desktopApplicantCreatorDesignations,
+  desktopApplicantCreatorNames,
+  getDesktopCreatorAvatar,
+  getDesktopCreatorDesignation,
+} from "@/data/desktop-applicant-creators";
 
 const applicationsThemeStyles = {
   "--primary": "#FF6900",
@@ -344,7 +351,7 @@ export const Route = createFileRoute("/admin/applications")({
     stage: typeof search.stage === "string" ? search.stage : undefined,
     filter: typeof search.filter === "string" ? search.filter : undefined,
   }),
-  head: () => ({ meta: [{ title: "Applications List · Admin" }] }),
+  head: () => ({ meta: [{ title: "Applications · Admin" }] }),
   component: ApplicationsPage,
 });
 
@@ -463,13 +470,7 @@ export function getApplicantAvatarStyle(applicant: string): string {
   return AVATAR_COLOR_PALETTES[index];
 }
 
-const reviewerDesignations: Record<string, string> = {
-  "Not assigned": "Unassigned",
-  "Anitha K.": "Mandalam Coordinator",
-  "Rahul M.": "Area Member",
-  "Nithya S.": "Booth Member",
-  "District desk": "District Helpdesk",
-};
+const reviewerDesignations = desktopApplicantCreatorDesignations;
 
 function getStatusIndicatorColor(status: ApplicationStatus | string): string {
   if (status === "Received") return "bg-sky-500";
@@ -488,31 +489,31 @@ export function StatusPill({ status }: { status: ApplicationStatus | string }) {
   let Icon = Clock;
 
   if (status === "Received") {
-    badgeClass = "bg-sky-500/10 text-sky-600 border-sky-500/20";
+    badgeClass = "bg-sky-500/10 text-sky-600 border-sky-500/20 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-400/30";
     Icon = Clock;
   } else if (status === "Follow Up Required" || status === "Follow-up needed") {
     badgeClass = "bg-destructive/10 text-destructive border-destructive/20";
     Icon = AlertCircle;
   } else if (status === "Document Verified" || status === "Checking documents") {
-    badgeClass = "bg-purple-500/10 text-purple-600 border-purple-500/20";
+    badgeClass = "bg-purple-500/10 text-purple-600 border-purple-500/20 dark:bg-purple-500/15 dark:text-purple-300 dark:border-purple-400/30";
     Icon = FileCheck2;
   } else if (status === "Applied" || status === "Ready to submit" || status === "New") {
-    badgeClass = "bg-blue-500/10 text-blue-600 border-blue-500/20";
+    badgeClass = "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-400/30";
     Icon = Send;
   } else if (status === "Submitted") {
-    badgeClass = "bg-cyan-500/10 text-cyan-600 border-cyan-500/20";
+    badgeClass = "bg-cyan-500/10 text-cyan-600 border-cyan-500/20 dark:bg-cyan-500/15 dark:text-cyan-300 dark:border-cyan-400/30";
     Icon = Send;
   } else if (status === "Approved" || status === "Completed") {
-    badgeClass = "bg-emerald-500/10 text-emerald-600 border-emerald-500/20";
+    badgeClass = "bg-emerald-500/10 text-emerald-600 border-emerald-500/20 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-400/30";
     Icon = CheckCircle2;
   } else if (status === "Rejected") {
-    badgeClass = "bg-red-500/10 text-red-600 border-red-500/20";
+    badgeClass = "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/15 dark:text-red-300 dark:border-red-400/30";
     Icon = XCircle;
   } else if (status === "In Review") {
-    badgeClass = "bg-amber-500/10 text-amber-600 border-amber-500/20";
+    badgeClass = "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-400/30";
     Icon = Clock3;
   } else if (status === "Pending") {
-    badgeClass = "bg-amber-500/10 text-amber-600 border-amber-500/20";
+    badgeClass = "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-400/30";
     Icon = Clock3;
   }
 
@@ -546,33 +547,68 @@ type ApplicationColumnKey =
   | "createdBy"
   | "status"
   | "applyLink"
+  | "notes"
   | "actions";
 
 const APPLICATION_COLUMNS: { key: ApplicationColumnKey; en: string; ml: string }[] = [
   { key: "appDate", en: "Date", ml: "അപേക്ഷാ തീയതി" },
   { key: "applicant", en: "Applicant", ml: "അപേക്ഷകന്റെ പേര്" },
-  { key: "trackingId", en: "Tracking ID", ml: "ട്രാക്കിംഗ് ഐഡി" },
-  { key: "scheme", en: "Scheme & Category", ml: "പദ്ധതിയും വിഭാഗവും" },
   { key: "district", en: "District", ml: "ജില്ല" },
   { key: "mandalam", en: "Mandalam", ml: "മണ്ഡലം" },
   { key: "localBodyWard", en: "Local Body & Ward", ml: "തദ്ദേശ സ്ഥാപനവും വാർഡും" },
-  { key: "createdBy", en: "Created By", ml: "സൃഷ്ടിച്ചത്" },
+  { key: "scheme", en: "Scheme & Category", ml: "പദ്ധതിയും വിഭാഗവും" },
   { key: "status", en: "Status", ml: "സ്റ്റാറ്റസ്" },
+  { key: "createdBy", en: "Assigned To", ml: "അസൈൻ ചെയ്തയാൾ" },
   { key: "applyLink", en: "Apply Link", ml: "അപേക്ഷാ ലിങ്ക്" },
+  { key: "trackingId", en: "Tracking ID", ml: "ട്രാക്കിംഗ് ഐഡി" },
+  { key: "notes", en: "Notes", ml: "കുറിപ്പുകൾ" },
   { key: "actions", en: "Actions", ml: "നടപടികൾ" },
 ];
 
 const DEFAULT_COLUMN_ORDER: ApplicationColumnKey[] = APPLICATION_COLUMNS.map((c) => c.key);
 const DEFAULT_HIDDEN_COLUMNS = new Set<ApplicationColumnKey>([
   "trackingId",
+  "district",
   "mandalam",
-  "localBodyWard",
+  "applyLink",
+  "notes",
 ]);
 const DEFAULT_VISIBLE_COLUMNS: ApplicationColumnKey[] = DEFAULT_COLUMN_ORDER.filter(
   (k) => !DEFAULT_HIDDEN_COLUMNS.has(k)
 );
-const STORAGE_VISIBLE_COLUMNS_KEY = "vk_admin_applications_visible_columns_v3";
-const STORAGE_COLUMN_ORDER_KEY = "vk_admin_applications_column_order_v3";
+const STORAGE_VISIBLE_COLUMNS_KEY = "vk_admin_applications_visible_columns_v5";
+const STORAGE_COLUMN_ORDER_KEY = "vk_admin_applications_column_order_v5";
+
+const VALID_APPLICATION_COLUMN_KEYS = new Set<ApplicationColumnKey>(DEFAULT_COLUMN_ORDER);
+
+function normalizeApplicationColumnOrder(order: ApplicationColumnKey[]): ApplicationColumnKey[] {
+  const next: ApplicationColumnKey[] = [];
+  for (const key of order) {
+    if (VALID_APPLICATION_COLUMN_KEYS.has(key) && !next.includes(key)) next.push(key);
+  }
+  for (const key of DEFAULT_COLUMN_ORDER) {
+    if (!next.includes(key)) next.push(key);
+  }
+
+  // Actions must always remain the right-most column.
+  const actionsIndex = next.indexOf("actions");
+  if (actionsIndex >= 0) next.splice(actionsIndex, 1);
+
+  // District and Mandalam must appear before Local Body & Ward.
+  const localBodyIndex = next.indexOf("localBodyWard");
+  if (localBodyIndex >= 0) {
+    for (const key of ["district", "mandalam"] as ApplicationColumnKey[]) {
+      const keyIndex = next.indexOf(key);
+      if (keyIndex > next.indexOf("localBodyWard")) {
+        next.splice(keyIndex, 1);
+        next.splice(next.indexOf("localBodyWard"), 0, key);
+      }
+    }
+  }
+
+  next.push("actions");
+  return next;
+}
 
 const areaNames = [
   "Thiruvananthapuram Urban",
@@ -584,6 +620,22 @@ const areaNames = [
   "Thrissur North",
   "Palakkad Rural",
 ];
+
+const helpRequestNotes = [
+  "Requested help with document upload and scheme application.",
+  "Needs follow-up on a rejected application.",
+  "Asked for guidance on income certificate requirements.",
+  "Needs help linking Aadhaar with the bank account.",
+  "Requested assistance completing the online application form.",
+  "Asked for a status update on the submitted application.",
+  "Requested a pension scheme eligibility check for the family.",
+  "Needs help with land document verification.",
+];
+
+export function getHelpRequestNote(applicationId: string): string {
+  const index = adminApplications.findIndex((item) => item.id === applicationId);
+  return helpRequestNotes[(index >= 0 ? index : 0) % helpRequestNotes.length];
+}
 
 type SortByKey =
   | "appDate"
@@ -692,8 +744,8 @@ const SORT_OPTIONS: {
   },
   {
     key: "createdBy",
-    en: "Created By",
-    ml: "സൃഷ്ടിച്ചത്",
+    en: "Assigned To",
+    ml: "അസൈൻ ചെയ്തയാൾ",
     defaultOrder: "asc",
     ascEn: "A to Z",
     ascMl: "A മുതൽ Z വരെ",
@@ -753,6 +805,7 @@ type RichApplicationRecord = AdminApplication & {
   trackingId: string;
   reviewerDesignation: string;
   applyUrl: string;
+  notes: string;
 };
 
 
@@ -769,7 +822,7 @@ function getPageNumbers(current: number, total: number): (number | string)[] {
   return [1, "...", current - 1, current, current + 1, "...", total];
 }
 
-export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesOnly?: boolean } = {}) {
+export function ApplicationsPage({ beneficiariesOnly = false, helpRequests = false }: { beneficiariesOnly?: boolean; helpRequests?: boolean } = {}) {
   const { lang } = useLang();
   const navigate = useNavigate();
   const topSearchQuery = useAdminTopSearch();
@@ -783,7 +836,11 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
       const orgDistName = districtEn || "Thiruvananthapuram";
       const areaName = areaNames[index % areaNames.length];
       const trackingId = `TRK-${String(880000 + index * 137).slice(0, 6)}`;
-      const reviewerDesig = reviewerDesignations[app.reviewer] || "Desk Officer";
+      const isUnassignedHelpRequest = helpRequests && index % 3 === 0;
+      const assignedReviewer = isUnassignedHelpRequest ? "Not assigned" : app.reviewer;
+      const reviewerDesig = isUnassignedHelpRequest
+        ? "Unassigned"
+        : reviewerDesignations[assignedReviewer] || getDesktopCreatorDesignation(assignedReviewer);
 
       const districtPanchayats = panchayats.filter((p) => p.districtId === app.districtId);
       const localBodyObj =
@@ -854,8 +911,10 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
         wardNumber,
         updatedAt,
         trackingId,
+        reviewer: assignedReviewer,
         reviewerDesignation: reviewerDesig,
         applyUrl: `https://services.kerala.gov.in/scheme/${app.schemeId}/apply`,
+        notes: helpRequestNotes[index % helpRequestNotes.length],
       };
     })
   );
@@ -900,7 +959,7 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
     | "booth";
   type GroupSortBy = "count" | "name";
 
-  const [activeFilterTab, setActiveFilterTab] = useState<AppFilterTab>(beneficiariesOnly ? "location" : "status");
+  const [activeFilterTab, setActiveFilterTab] = useState<AppFilterTab>(beneficiariesOnly || helpRequests ? "location" : "status");
 
   // Applied Filter & Sort states
   const [statusFilter, setStatusFilter] = useState<AppStatusFilter>("all");
@@ -998,6 +1057,14 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
   const [customEndDate, setCustomRangeEnd] = useState("");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
+  const openRecordDetails = (recordId: string) => {
+    if (helpRequests) {
+      void navigate({ to: "/admin/help-requests/$requestId", params: { requestId: recordId } });
+      return;
+    }
+    void navigate({ to: "/admin/applications/$applicationId", params: { applicationId: recordId } });
+  };
+
   const availableStatuses = useMemo(() => [...applicationStatuses], []);
   const availableSchemes = useMemo(() => {
     const list = schemes.map((s) => s.en);
@@ -1016,7 +1083,52 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
   const availableDistricts = useMemo(() => districts.map((d) => d.en).sort(), []);
   const availableAreas = useMemo(() => Array.from(new Set(areaNames)).sort(), []);
   const availableCreatedBys = useMemo(() => Array.from(new Set(Object.keys(reviewerDesignations))).sort(), []);
+  const manageableApplicationColumns = useMemo(
+    () =>
+      APPLICATION_COLUMNS.filter((column) => {
+        if (!helpRequests && column.key === "notes") return false;
+        if (
+          helpRequests &&
+          (column.key === "status" || column.key === "applyLink" || column.key === "trackingId")
+        ) {
+          return false;
+        }
+        return true;
+      }),
+    [helpRequests]
+  );
 
+  // Help Request keeps its default visible set, while all other columns stay
+  // available through Manage Columns.
+  useEffect(() => {
+    if (!helpRequests) return;
+    setColumnOrder(normalizeApplicationColumnOrder(DEFAULT_COLUMN_ORDER));
+    setVisibleColumns(
+      new Set<ApplicationColumnKey>([
+        "appDate",
+        "applicant",
+        "district",
+        "mandalam",
+        "scheme",
+        "createdBy",
+        "actions",
+      ])
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [helpRequests]);
+
+  const [assignFor, setAssignFor] = useState<string | null>(null);
+  const [assignQuery, setAssignQuery] = useState("");
+  const [assignSelected, setAssignSelected] = useState<string[]>([]);
+  const ASSIGNABLE_USERS = [
+    { name: "Anand V. Nair", role: "Booth President", location: "Balaramapuram Booth 44, Thiruvananthapuram" },
+    { name: "Neethu R. Menon", role: "Secretary", location: "Chathannoor Mandalam, Kollam" },
+    { name: "Reshma S. Pillai", role: "Treasurer", location: "Thrissur Central, Thrissur" },
+    { name: "C. Gokuldas", role: "Area President", location: "Palakkad, Palakkad" },
+    { name: "Nimisha Subramanian", role: "General Secretary", location: "Ponnani, Malappuram" },
+    { name: "C. Radhakrishnan", role: "District President", location: "Kannur, Kannur" },
+  ];
+  const [assignedOverrides, setAssignedOverrides] = useState<Record<string, string>>({});
   const [visibleColumns, setVisibleColumns] = useState<Set<ApplicationColumnKey>>(() => {
     if (typeof window !== "undefined") {
       try {
@@ -1026,10 +1138,13 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
           if (Array.isArray(parsed)) {
             const validKeys = new Set(DEFAULT_COLUMN_ORDER);
             const filteredKeys = parsed.filter(
-              (k): k is ApplicationColumnKey => typeof k === "string" && validKeys.has(k as ApplicationColumnKey)
+              (k): k is ApplicationColumnKey =>
+                typeof k === "string" &&
+                validKeys.has(k as ApplicationColumnKey) &&
+                (helpRequests || k !== "notes")
             );
             if (filteredKeys.length > 0) {
-              return new Set(filteredKeys);
+              return new Set<ApplicationColumnKey>([...filteredKeys, "actions"]);
             }
           }
         }
@@ -1060,14 +1175,14 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
             for (const defKey of DEFAULT_COLUMN_ORDER) {
               if (!deduped.includes(defKey)) deduped.push(defKey);
             }
-            return deduped;
+            return normalizeApplicationColumnOrder(deduped);
           }
         }
       } catch {
         // Ignore storage errors and use defaults
       }
     }
-    return [...DEFAULT_COLUMN_ORDER];
+    return normalizeApplicationColumnOrder(DEFAULT_COLUMN_ORDER);
   });
 
   useEffect(() => {
@@ -1179,7 +1294,7 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
     { id: "u7", name: "C. Radhakrishnan", nameMl: "സി. രാധാകൃഷ്ണൻ", role: "District President", roleMl: "ജില്ലാ പ്രസിഡന്റ്", location: "Kannur, Kannur", avatar: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&auto=format&fit=crop&q=80" },
     { id: "u8", name: "M. L. Anjana", nameMl: "എം. എൽ. അഞ്ജന", role: "Vice President", roleMl: "വൈസ് പ്രസിഡന്റ്", location: "Alappuzha, Alappuzha", avatar: "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&auto=format&fit=crop&q=80" },
     { id: "u9", name: "Anitha K.", nameMl: "അനിത കെ.", role: "Senior Superintendent", roleMl: "സീനിയർ സൂപ്പർവൈസർ", location: "District Office, Thiruvananthapuram", avatar: "https://images.unsplash.com/photo-1548142813-c348350df52b?w=150&auto=format&fit=crop&q=80" },
-    { id: "u10", name: "Rahul M.", nameMl: "രാഹുൽ എം.", role: "District Coordinator", roleMl: "ഡിസ്ട്രിക്റ്റ് കോർഡിനേറ്റർ", location: "Welfare Cell, Ernakulam", avatar: "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150&auto=format&fit=crop&q=80" },
+    { id: "u10", name: "Rahul M.", nameMl: "രാഹുൽ എം.", role: "Booth President", roleMl: "ബൂത്ത് പ്രസിഡന്റ്", location: "Welfare Cell, Ernakulam", avatar: "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150&auto=format&fit=crop&q=80" },
   ], []);
 
   const [isAssignDrawerOpen, setIsAssignDrawerOpen] = useState(false);
@@ -1348,7 +1463,7 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
           ? {
               ...item,
               reviewer: newUser,
-              reviewerDesignation: reviewerDesignations[newUser] || "Desk Officer",
+        reviewerDesignation: reviewerDesignations[newUser] || getDesktopCreatorDesignation(newUser),
             }
           : item
       )
@@ -1361,6 +1476,7 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
   };
 
   const toggleColumn = (key: ApplicationColumnKey) => {
+    if (key === "actions") return;
     setVisibleColumns((prev) => {
       const next = new Set(prev);
       if (next.has(key)) {
@@ -1386,7 +1502,7 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
     const nextOrder = [...columnOrder];
     const [moved] = nextOrder.splice(draggedColumnIndex, 1);
     nextOrder.splice(dropIndex, 0, moved);
-    setColumnOrder(nextOrder);
+    setColumnOrder(normalizeApplicationColumnOrder(nextOrder));
     setDraggedColumnIndex(null);
   };
 
@@ -2122,7 +2238,8 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
     });
   }
 
-  const openFilterDrawer = (tab: AppFilterTab = "status") => {
+  const openFilterDrawer = (requestedTab: AppFilterTab = "status") => {
+    const tab: AppFilterTab = helpRequests && (requestedTab === "status" || requestedTab === "view") ? "location" : requestedTab;
     setDraftStatusFilter(statusFilter);
     setDraftLocationLevel(locationLevel);
     setDraftRegionFilter(regionFilter);
@@ -2487,9 +2604,11 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
             <h2 className="text-base font-bold text-foreground md:shrink-0 md:whitespace-nowrap">
               {beneficiariesOnly
                 ? tr("Beneficiaries List", "ഗുണഭോക്താക്കളുടെ പട്ടിക")
-                : lang === "ml"
-                  ? "അപേക്ഷകളുടെ ലിസ്റ്റ്"
-                  : "Applications List"}
+                : helpRequests
+                  ? lang === "ml" ? `സഹായ അഭ്യർത്ഥനകൾ (${filtered.length})` : `Help Request(${filtered.length})`
+                  : lang === "ml"
+                    ? "അപേക്ഷകളുടെ ലിസ്റ്റ്"
+                    : "Applications"}
             </h2>
 
             {selectedIds.size > 0 && (
@@ -2851,7 +2970,9 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
                     <span>
                       {beneficiariesOnly
                         ? tr("Filter & Sort Beneficiaries", "ഗുണഭോക്താക്കളെ ഫിൽട്ടറും ക്രമീകരണവും")
-                        : tr("Filter & Sort Applications", "അപേക്ഷകൾ ഫിൽട്ടറും ക്രമീകരണവും")}
+                        : helpRequests
+                          ? tr("Filter & Sort Request", "അഭ്യർത്ഥനകൾ ഫിൽട്ടറും ക്രമീകരണവും")
+                          : tr("Filter & Sort Applications", "അപേക്ഷകൾ ഫിൽട്ടറും ക്രമീകരണവും")}
                     </span>
                   </SheetTitle>
                   <SheetDescription className="sr-only">
@@ -2883,7 +3004,7 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
                         { id: "sort", label: tr("Sort", "ക്രമീകരണം"), icon: ArrowUpDown },
                       ] as const
                     )
-                      .filter((tab) => !(beneficiariesOnly && tab.id === "status"))
+                      .filter((tab) => !(beneficiariesOnly && tab.id === "status") && !(helpRequests && (tab.id === "status" || tab.id === "view")))
                       .map((tab) => {
                       const IconComponent = tab.icon;
                       const isActive = activeFilterTab === tab.id;
@@ -3778,9 +3899,20 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
 
             {/* New Application Button + 3-Dot Menu (Import / Export) */}
             <div className="flex items-center gap-1.5 shrink-0">
-              <Button asChild className="hidden sm:inline-flex h-8 rounded-md px-2.5 text-xs font-semibold shrink-0 gap-1">
-                <Link to="/admin/applications/new" search={{ stage: undefined, filter: undefined }}>
-                  <Plus className="h-3.5 w-3.5" /> {lang === "ml" ? "പുതിയ അപേക്ഷ" : "New Application"}
+              <Button
+                asChild
+                className={cn(
+                  "hidden sm:inline-flex h-9 w-9 items-center justify-center rounded-full bg-primary p-0 text-primary-foreground shadow-xs hover:bg-primary/90 shrink-0",
+                  helpRequests && "!hidden"
+                )}
+              >
+                <Link
+                  to="/admin/applications/new"
+                  search={{ stage: undefined, filter: undefined }}
+                  title={lang === "ml" ? "പുതിയ അപേക്ഷകൻ" : "Create applicant"}
+                  aria-label={lang === "ml" ? "പുതിയ അപേക്ഷകൻ" : "Create applicant"}
+                >
+                  <Plus className="h-4 w-4" />
                 </Link>
               </Button>
 
@@ -3789,7 +3921,7 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"
-                    className="h-8 w-8 inline-flex items-center justify-center rounded-xl border border-border bg-background md:bg-white dark:md:bg-slate-800 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer shrink-0"
+                    className="mr-3 h-8 w-8 inline-flex items-center justify-center rounded-full border border-border bg-background md:bg-white dark:md:bg-slate-800 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer shrink-0"
                     title={lang === "ml" ? "കൂടുതൽ ഓപ്ഷനുകൾ" : "More options"}
                   >
                     <MoreVertical className="h-4 w-4" />
@@ -3901,12 +4033,7 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
               return (
                 <div
                   key={record.id}
-                  onClick={() =>
-                    navigate({
-                      to: "/admin/applications/$applicationId",
-                      params: { applicationId: record.id },
-                    })
-                  }
+                  onClick={() => openRecordDetails(record.id)}
                   className={`rounded-xl border border-border/80 bg-card p-4 space-y-3 shadow-2xs hover:border-primary/40 hover:shadow-xs transition-all cursor-pointer ${
                     isSelected ? "border-primary/50 bg-primary/[0.04]" : ""
                   }`}
@@ -3921,7 +4048,7 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
                         />
                       </div>
                       <span className="font-sans tabular-nums font-bold text-xs text-foreground truncate">
-                        {record.trackingId}
+                        {helpRequests ? record.reference : record.trackingId}
                       </span>
                     </div>
                     <StatusPill status={record.appStatus || record.queueStage} />
@@ -3939,13 +4066,24 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
                         {getApplicantInitials(record.applicant)}
                       </div>
                       <div className="min-w-0">
-                        <Link
-                          to="/admin/beneficiaries"
-                          onClick={(e) => e.stopPropagation()}
-                          className="font-bold text-sm text-foreground hover:text-primary hover:underline block truncate"
-                        >
-                          {displayName}
-                        </Link>
+                        {helpRequests ? (
+                          <Link
+                            to="/admin/help-requests/$requestId"
+                            params={{ requestId: record.id }}
+                            onClick={(e) => e.stopPropagation()}
+                            className="font-bold text-sm text-foreground hover:text-primary hover:underline block truncate"
+                          >
+                            {displayName}
+                          </Link>
+                        ) : (
+                          <Link
+                            to="/admin/Applicants"
+                            onClick={(e) => e.stopPropagation()}
+                            className="font-bold text-sm text-foreground hover:text-primary hover:underline block truncate"
+                          >
+                            {displayName}
+                          </Link>
+                        )}
                         <p className="text-xs text-muted-foreground font-medium">{record.mobile}</p>
                       </div>
                     </div>
@@ -3953,7 +4091,7 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
                       <Link
                         to="/admin/schemes"
                         onClick={(e) => e.stopPropagation()}
-                        className="text-xs font-bold text-primary hover:underline block"
+                        className="text-xs font-bold text-foreground hover:underline block"
                       >
                         {sch ? (lang === "ml" ? sch.ml : sch.en) : record.schemeId}
                       </Link>
@@ -4007,6 +4145,13 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
                     if (!visibleColumns.has(colKey)) return null;
                     // Beneficiaries list already means "Approved"; the status column is redundant.
                     if (beneficiariesOnly && colKey === "status") return null;
+                    if (
+                      helpRequests &&
+                      (colKey === "status" || colKey === "applyLink" || colKey === "trackingId")
+                    ) {
+                      return null;
+                    }
+                    if (!helpRequests && colKey === "notes") return null;
                     const meta = APPLICATION_COLUMNS.find((c) => c.key === colKey);
                     if (!meta) return null;
                     const colSortKeyMap: Partial<Record<ApplicationColumnKey, SortByKey>> = {
@@ -4026,7 +4171,9 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
                         key={colKey}
                         className={cn(
                           "p-3 select-none",
-                          colKey === "actions" ? "text-right" : "",
+                          colKey === "actions"
+                            ? "sticky right-0 z-20 min-w-[64px] bg-slate-50 md:bg-slate-100 dark:bg-slate-900 dark:md:bg-[#1c2b43] text-right shadow-[-10px_0_12px_-12px_rgba(15,23,42,0.45)]"
+                            : "",
                           mappedSortKey && "cursor-pointer hover:text-foreground transition-colors"
                         )}
                         onClick={
@@ -4048,7 +4195,7 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
                       >
                         {mappedSortKey ? (
                           <span className="inline-flex items-center gap-1">
-                            <span>{lang === "ml" ? meta.ml : meta.en.toUpperCase()}</span>
+                            <span>{helpRequests && colKey === "applicant" ? (lang === "ml" ? meta.ml : "REQUESTED BY") : helpRequests && colKey === "createdBy" ? (lang === "ml" ? meta.ml : "ASSIGNED TO") : lang === "ml" ? meta.ml : meta.en.toUpperCase()}</span>
                             {isSortedCol ? (
                               sortOrder === "asc" ? (
                                 <ArrowUp className="h-3 w-3 text-primary shrink-0" />
@@ -4059,6 +4206,10 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
                               <ArrowUpDown className="h-3 w-3 opacity-35 shrink-0" />
                             )}
                           </span>
+                        ) : helpRequests && colKey === "applicant" ? (
+                          lang === "ml" ? meta.ml : "REQUESTED BY"
+                        ) : helpRequests && colKey === "createdBy" ? (
+                          lang === "ml" ? meta.ml : "ASSIGNED TO"
                         ) : lang === "ml" ? (
                           meta.ml
                         ) : (
@@ -4131,12 +4282,7 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
                   return (
                     <tr
                       key={record.id}
-                      onClick={() =>
-                        navigate({
-                          to: "/admin/applications/$applicationId",
-                          params: { applicationId: record.id },
-                        })
-                      }
+                      onClick={() => openRecordDetails(record.id)}
                       className={`cursor-pointer hover:bg-muted/40 transition-colors ${
                         "grouped" in item && item.grouped
                           ? "bg-slate-50/70 dark:bg-slate-900/40 border-l-2 border-l-[#FF6900]/60"
@@ -4153,6 +4299,13 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
                       {columnOrder.map((colKey) => {
                         if (!visibleColumns.has(colKey)) return null;
                         if (beneficiariesOnly && colKey === "status") return null;
+                        if (
+                          helpRequests &&
+                          (colKey === "status" || colKey === "applyLink" || colKey === "trackingId")
+                        ) {
+                          return null;
+                        }
+                        if (!helpRequests && colKey === "notes") return null;
                         switch (colKey) {
                           case "appDate":
                             return (
@@ -4178,12 +4331,22 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
                                     {getApplicantInitials(record.applicant)}
                                   </div>
                                   <div className="min-w-0">
-                                    <Link
-                                      to="/admin/beneficiaries"
-                                      className="font-bold text-foreground hover:text-primary hover:underline block truncate"
-                                    >
-                                      {displayName}
-                                    </Link>
+                                    {helpRequests ? (
+                                      <Link
+                                        to="/admin/help-requests/$requestId"
+                                        params={{ requestId: record.id }}
+                                        className="font-bold text-foreground hover:text-primary hover:underline block truncate"
+                                      >
+                                        {displayName}
+                                      </Link>
+                                    ) : (
+                                      <Link
+                                        to="/admin/Applicants"
+                                        className="font-bold text-foreground hover:text-primary hover:underline block truncate"
+                                      >
+                                        {displayName}
+                                      </Link>
+                                    )}
                                     <p className="text-[10.5px] font-sans tabular-nums text-muted-foreground">{record.mobile}</p>
                                   </div>
                                 </div>
@@ -4200,7 +4363,7 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
                               <td key="scheme" className="p-3 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                                 <Link
                                   to="/admin/schemes"
-                                  className="font-bold text-primary hover:underline block"
+                                  className="font-bold text-foreground hover:underline block"
                                 >
                                   {sch ? (lang === "ml" ? sch.ml : sch.en) : record.schemeId}
                                 </Link>
@@ -4262,8 +4425,174 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
                           case "createdBy":
                             return (
                               <td key="createdBy" className="p-3 whitespace-nowrap">
-                                <p className="font-bold text-foreground">{record.reviewer || "Not assigned"}</p>
-                                <p className="text-[10px] text-muted-foreground font-medium">{record.reviewerDesignation}</p>
+                                {helpRequests ? (
+                                  record.reviewer && record.reviewer !== "Not assigned" ? (
+                                    <div className="flex items-center gap-2.5">
+                                      <img
+                                        src={getDesktopCreatorAvatar(record.reviewer)}
+                                        alt={record.reviewer}
+                                        className="h-8 w-8 shrink-0 rounded-full border border-border/50 object-cover"
+                                      />
+                                      <div className="min-w-0">
+                                        <p className="truncate text-[11.5px] font-semibold text-foreground">
+                                          {record.reviewer}
+                                        </p>
+                                        <p className="truncate text-[10px] font-medium text-muted-foreground">
+                                          {record.reviewerDesignation ||
+                                            reviewerDesignations[record.reviewer] ||
+                                            getDesktopCreatorDesignation(record.reviewer)}
+                                        </p>
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <div className="flex items-center gap-2">
+                                      <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
+                                        Unassigned
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={(event) => {
+                                          event.stopPropagation();
+                                          setAssignTargetAppId(record.id);
+                                          setAssignUserSearch("");
+                                          setIsAssignDrawerOpen(true);
+                                        }}
+                                        className="inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-[10.5px] font-bold text-primary-foreground transition-colors hover:bg-primary/90"
+                                      >
+                                        <UserPlus className="h-3 w-3" /> Assign
+                                      </button>
+                                      {assignFor === record.id && (
+                                        <div className="fixed right-0 top-0 z-50 flex h-full w-[420px] max-w-full flex-col border-l border-border bg-card shadow-2xl">
+                                          <div className="flex items-start justify-between gap-2 border-b border-border px-4 py-3">
+                                            <div className="flex items-start gap-2">
+                                              <UserPlus className="mt-0.5 h-4 w-4 text-primary" />
+                                              <div>
+                                                <p className="text-[14px] font-bold text-foreground">Assign Users</p>
+                                                <p className="text-[11px] text-muted-foreground">Select desktop users to assign this request.</p>
+                                              </div>
+                                            </div>
+                                            <button type="button" onClick={() => setAssignFor(null)} aria-label="Close" className="rounded-full border border-border p-1 text-muted-foreground hover:bg-muted">
+                                              <X className="h-3.5 w-3.5" />
+                                            </button>
+                                          </div>
+
+                                          <div className="flex items-center gap-2 px-4 py-2.5">
+                                            <input
+                                              value={assignQuery}
+                                              onChange={(event) => setAssignQuery(event.target.value)}
+                                              placeholder="Search users by name or designation..."
+                                              className="h-9 flex-1 rounded-md border border-border bg-background px-2.5 text-[11.5px] outline-none"
+                                            />
+                                            <button type="button" className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border px-2.5 text-[11.5px] font-semibold">
+                                              <SlidersHorizontal className="h-3.5 w-3.5 text-primary" /> Filter
+                                            </button>
+                                          </div>
+
+                                          <div className="flex items-center justify-between border-y border-border px-4 py-2 text-[11px]">
+                                            <span className="font-semibold text-muted-foreground">
+                                              {assignSelected.length} of {ASSIGNABLE_USERS.length} users selected
+                                            </span>
+                                            <button
+                                              type="button"
+                                              onClick={() => setAssignSelected(ASSIGNABLE_USERS.map((user) => user.name))}
+                                              className="font-bold text-primary hover:underline"
+                                            >
+                                              Select All
+                                            </button>
+                                          </div>
+
+                                          <div className="flex-1 space-y-2 overflow-y-auto p-3">
+                                            {ASSIGNABLE_USERS.filter((user) =>
+                                              `${user.name} ${user.role}`.toLowerCase().includes(assignQuery.toLowerCase())
+                                            ).map((user) => {
+                                              const checked = assignSelected.includes(user.name);
+                                              return (
+                                                <button
+                                                  key={user.name}
+                                                  type="button"
+                                                  onClick={() =>
+                                                    setAssignSelected((current) =>
+                                                      current.includes(user.name)
+                                                        ? current.filter((name) => name !== user.name)
+                                                        : [...current, user.name]
+                                                    )
+                                                  }
+                                                  className={cn(
+                                                    "flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors",
+                                                    checked ? "border-primary/60 bg-primary/5" : "border-border hover:bg-muted/60"
+                                                  )}
+                                                >
+                                                  <span
+                                                    className={cn(
+                                                      "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2",
+                                                      checked ? "border-primary bg-primary text-primary-foreground" : "border-border"
+                                                    )}
+                                                  >
+                                                    {checked && <Check className="h-3 w-3" />}
+                                                  </span>
+                                                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-bold text-primary">
+                                                    {user.name.charAt(0)}
+                                                  </span>
+                                                  <span className="min-w-0">
+                                                    <span className="block truncate text-[12px] font-semibold text-foreground">{user.name}</span>
+                                                    <span className="block truncate text-[10.5px] text-muted-foreground">
+                                                      {user.role} · {user.location}
+                                                    </span>
+                                                  </span>
+                                                </button>
+                                              );
+                                            })}
+                                          </div>
+
+                                          <div className="flex items-center justify-end gap-2 border-t border-border px-4 py-3">
+                                            <button
+                                              type="button"
+                                              onClick={() => { setAssignFor(null); setAssignSelected([]); }}
+                                              className="h-9 rounded-md border border-border px-4 text-[12px] font-semibold"
+                                            >
+                                              Skip
+                                            </button>
+                                            <button
+                                              type="button"
+                                              disabled={assignSelected.length === 0}
+                                              onClick={() => {
+                                                setAssignedOverrides((current) => ({ ...current, [record.id]: assignSelected[0] }));
+                                                setAssignFor(null);
+                                                setAssignSelected([]);
+                                              }}
+                                              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-4 text-[12px] font-bold text-primary-foreground disabled:opacity-40"
+                                            >
+                                              <Check className="h-3.5 w-3.5" /> Assign &amp; Save
+                                            </button>
+                                          </div>
+                                        </div>
+                                      )}
+                                    </div>
+                                  )
+                                ) : (
+                                  (() => {
+                                    const assignedToName =
+                                      record.reviewer && record.reviewer !== "Not assigned"
+                                        ? record.reviewer
+                                        : desktopApplicantCreatorNames[0];
+                                    return (
+                                      <div className="flex items-center gap-2.5">
+                                        <img
+                                          src={getDesktopCreatorAvatar(assignedToName)}
+                                          alt={assignedToName}
+                                          className="h-8 w-8 shrink-0 rounded-full border border-border/50 object-cover"
+                                        />
+                                        <div className="min-w-0">
+                                          <p className="truncate font-bold text-foreground">{assignedToName}</p>
+                                          <p className="truncate text-[10px] font-medium text-muted-foreground">
+                                            {reviewerDesignations[assignedToName] ||
+                                              getDesktopCreatorDesignation(assignedToName)}
+                                          </p>
+                                        </div>
+                                      </div>
+                                    );
+                                  })()
+                                )}
                               </td>
                             );
                           case "status": {
@@ -4310,14 +4639,29 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
                                 </a>
                               </td>
                             );
+                          case "notes":
+                            return (
+                              <td key="notes" className="p-3">
+                                <p
+                                  className="max-w-[260px] truncate text-[11px] font-medium text-muted-foreground"
+                                  title={record.notes || undefined}
+                                >
+                                  {record.notes || "—"}
+                                </p>
+                              </td>
+                            );
                           case "actions":
                             return (
-                              <td key="actions" className="p-3 text-right" onClick={(e) => e.stopPropagation()}>
+                            <td
+                              key="actions"
+                              className="sticky right-0 z-10 min-w-[64px] bg-card p-3 text-right shadow-[-10px_0_12px_-12px_rgba(15,23,42,0.35)]"
+                              onClick={(e) => e.stopPropagation()}
+                            >
                                 <DropdownMenu>
                                   <DropdownMenuTrigger asChild>
                                     <button
                                       type="button"
-                                      className="h-7 w-7 inline-flex items-center justify-center rounded-full border border-border bg-background text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                                      className="h-8 w-8 inline-flex items-center justify-center rounded-full border border-border bg-background md:bg-white dark:md:bg-slate-800 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
                                       title={lang === "ml" ? "നടപടികൾ" : "Actions"}
                                     >
                                       <MoreVertical className="h-4 w-4" />
@@ -4325,12 +4669,7 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
                                   </DropdownMenuTrigger>
                                   <DropdownMenuContent align="end" className="w-56 p-1 space-y-0.5 shadow-xl border-border">
                                     <DropdownMenuItem
-                                      onClick={() =>
-                                        navigate({
-                                          to: "/admin/applications/$applicationId",
-                                          params: { applicationId: record.id },
-                                        })
-                                      }
+                                      onClick={() => openRecordDetails(record.id)}
                                       className="cursor-pointer text-xs font-semibold"
                                     >
                                       <Eye className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
@@ -4838,7 +5177,7 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
                       "Scheme",
                       "Area",
                       "Org District",
-                      "Created By",
+        "Assigned To",
                       "Status",
                     ];
                     const lines = exportRows.map((row) => {
@@ -5126,15 +5465,17 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
               <div className="pt-2 flex items-center justify-between">
                 <span className="text-xs font-semibold text-muted-foreground">
                   {tr(
-                    `${visibleColumns.size} of ${APPLICATION_COLUMNS.length} visible`,
-                    `${visibleColumns.size} / ${APPLICATION_COLUMNS.length} കാണിക്കുന്നു`
+                    `${visibleColumns.size} of ${manageableApplicationColumns.length} visible`,
+                    `${visibleColumns.size} / ${manageableApplicationColumns.length} കാണിക്കുന്നു`
                   )}
                 </span>
                 <button
                   type="button"
                   onClick={() => {
-                    setVisibleColumns(new Set(APPLICATION_COLUMNS.map((c) => c.key)));
-                    setColumnOrder(APPLICATION_COLUMNS.map((c) => c.key));
+                    setVisibleColumns(new Set(manageableApplicationColumns.map((c) => c.key)));
+                    setColumnOrder(
+                      normalizeApplicationColumnOrder(manageableApplicationColumns.map((c) => c.key))
+                    );
                   }}
                   className="text-xs font-bold text-primary hover:underline cursor-pointer"
                 >
@@ -5147,6 +5488,13 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
               {columnOrder.map((colKey, index) => {
                 const meta = APPLICATION_COLUMNS.find((c) => c.key === colKey);
                 if (!meta) return null;
+                if (
+                  helpRequests &&
+                  (colKey === "status" || colKey === "applyLink" || colKey === "trackingId")
+                ) {
+                  return null;
+                }
+                if (!helpRequests && colKey === "notes") return null;
                 const isChecked = visibleColumns.has(colKey);
                 return (
                   <div
@@ -5163,13 +5511,14 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
                     <Checkbox
                       id={`sheet-col-app-${colKey}`}
                       checked={isChecked}
+                      disabled={colKey === "actions"}
                       onCheckedChange={() => toggleColumn(colKey)}
                     />
                     <label
                       htmlFor={`sheet-col-app-${colKey}`}
                       className="flex-1 text-xs font-bold text-foreground cursor-pointer select-none truncate"
                     >
-                      {lang === "ml" ? meta.ml : meta.en}
+                    {helpRequests && colKey === "applicant" ? (lang === "ml" ? meta.ml : "Requested by") : helpRequests && colKey === "createdBy" ? (lang === "ml" ? meta.ml : "Assigned To") : lang === "ml" ? meta.ml : meta.en}
                     </label>
                   </div>
                 );
@@ -5182,7 +5531,7 @@ export function ApplicationsPage({ beneficiariesOnly = false }: { beneficiariesO
                 variant="outline"
                 onClick={() => {
                   setVisibleColumns(new Set(DEFAULT_VISIBLE_COLUMNS));
-                  setColumnOrder([...DEFAULT_COLUMN_ORDER]);
+                  setColumnOrder(normalizeApplicationColumnOrder(DEFAULT_COLUMN_ORDER));
                 }}
                 className="h-9 px-3.5 text-xs font-semibold cursor-pointer bg-white dark:bg-slate-900"
               >

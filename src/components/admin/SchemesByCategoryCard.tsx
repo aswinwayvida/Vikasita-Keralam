@@ -114,20 +114,22 @@ export function SchemesByCategoryCard({
 }: SchemesByCategoryCardProps) {
   const { lang } = useLang();
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [hiddenIds, setHiddenIds] = useState<string[]>([]);
 
   // Dynamic calculations
-  const totalSchemes = categories.reduce((sum, item) => sum + item.count, 0);
+  const visibleCategories = categories.filter((item) => !hiddenIds.includes(item.id));
+  const totalSchemes = visibleCategories.reduce((sum, item) => sum + item.count, 0);
 
   // Math helper for arc paths
-  const size = 320;
+  const size = 360;
   const center = size / 2;
-  const outerRadius = 128;
-  const innerRadius = 82;
+  const outerRadius = 162;
+  const innerRadius = 104;
   const gapAngle = 0.035; // ~2 degrees gap between slices for light 3D separation
 
   let currentAngle = -Math.PI / 2; // Start from top
 
-  const processedData = categories.map((cat) => {
+  const processedData = visibleCategories.map((cat) => {
     const percentage = totalSchemes > 0 ? (cat.count / totalSchemes) * 100 : 0;
     const angleRange = (percentage / 100) * (Math.PI * 2);
 
@@ -183,10 +185,10 @@ export function SchemesByCategoryCard({
   const activeCategory = processedData.find((c) => c.id === activeId);
 
   return (
-    <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs space-y-4">
+    <div className="flex h-full flex-col rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs space-y-4">
       {/* Header */}
       <div className="flex items-center justify-between gap-2 border-b border-border/80 pb-2.5">
-        <h2 className="font-display text-base font-bold text-foreground flex items-center gap-2 leading-snug">
+        <h2 className="font-display text-sm font-bold text-foreground flex items-center gap-2 leading-snug">
           <div className="p-1 rounded-lg bg-blue-500/10 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400">
             <Layers className="h-4 w-4 shrink-0" />
           </div>
@@ -385,8 +387,8 @@ export function SchemesByCategoryCard({
         </div>
 
         {/* Horizontal Category Legend List Underneath Chart (3 in one line) */}
-        <div className="w-full pt-3 border-t border-border/50 grid grid-cols-1 sm:grid-cols-3 gap-x-2 gap-y-2.5 justify-items-center items-center">
-          {processedData.map((cat) => {
+        <div className="w-full pt-3 border-t border-border/50 grid grid-cols-1 sm:grid-cols-2 gap-x-2 gap-y-2.5 justify-items-center items-center">
+          {categories.map((cat) => {
             const isActive = activeId === cat.id;
 
             return (
@@ -409,7 +411,7 @@ export function SchemesByCategoryCard({
                   }}
                 />
                 {/* Category Name in 10px Regular font size */}
-                <span className="text-[10px] font-normal text-foreground leading-tight text-center sm:text-left">
+                <span className="text-[10px] font-bold text-foreground leading-tight text-center sm:text-left">
                   {lang === "ml" ? cat.nameMl : cat.nameEn}
                 </span>
               </div>

@@ -458,7 +458,7 @@ export function getUserAvatarUrl(user: { name?: string; avatarUrl?: string }): s
   return isFemale ? "/images/avatar-female.jpg" : "/images/avatar-male.jpg";
 }
 
-const MANAGED_USERS_KEY = "vk-managed-desktop-users-v3";
+const MANAGED_USERS_KEY = "vk-managed-desktop-users-v6";
 const DESKTOP_ROLES = ["Specific Role", "Sub Admin", "Support Admin"];
 
 export function loadManagedDesktopUsers(): ManagedUser[] {
@@ -466,25 +466,37 @@ export function loadManagedDesktopUsers(): ManagedUser[] {
   // every organisational district and assembly mandalam is represented.
   const expandUsersForHierarchy = (base: AppUser[]): AppUser[] => {
     if (!base.length || base.length >= 1400) return base;
-    return constituencies.flatMap((constituency, cIndex) => Array.from({ length: 10 }, (_, k) => { const index = cIndex * 10 + k;
+    const USER_FIRST = ["Abdul", "Anand", "Anitha", "Arun", "Biju", "Deepa", "Divya", "Gopika", "Harish", "Jayesh", "Kavya", "Lakshmi", "Manoj", "Meera", "Nikhil", "Nithya", "Pradeep", "Rahul", "Rajesh", "Rekha", "Remya", "Sajeev", "Sini", "Sreejith", "Sunitha", "Suresh", "Vinod", "Vishnu", "Vipin", "Asha"];
+    // Enough unique first-name + surname combinations for the full 1,400-user roster.
+    const USER_LAST = ["Nair", "Pillai", "Menon", "Kumar", "Joseph", "Varma", "Kurup", "Thomas", "Panicker", "Rajan", "Nambiar", "Unnithan", "Warrier", "Kaimal", "Sreedharan", "Krishnan", "Chandran", "Gopalakrishnan", "Madhavan", "Balakrishnan", "Ramachandran", "Sasidharan", "Haridas", "Viswanathan", "Subramanian", "Narayanan", "Ravi", "Das", "Bose", "Mathew", "Jacob", "George", "Chacko", "Varghese", "Kurian", "Abraham", "Ismail", "Hameed", "Basheer", "Latheef", "Musthafa", "Salim", "Rahim", "Rahman", "Ali", "Hassan", "Kumaran", "Vijayan", "Prasannan", "Sudhakaran"];
+    // Newer synthetic accounts get newer timestamps so the default "Recently Added"
+    // sort surfaces the latest generated users first.
+    const generatedAt = Date.now();
+    const expandedUsers = constituencies.flatMap((constituency, cIndex) => Array.from({ length: 10 }, (_, k) => { const index = cIndex * 10 + k;
       const template = base[index % base.length];
       const orgs = organisationalDistricts.filter((o) =>
         o.id.startsWith(`od-${constituency.districtId}`)
       );
       const org = orgs.length ? orgs[index % orgs.length] : undefined;
       const district = districts.find((d) => d.id === constituency.districtId);
+      const initial = String.fromCharCode(65 + (Math.max(0, index - 3) % 26));
+      const name = `${USER_FIRST[index % USER_FIRST.length]} ${initial}. ${USER_LAST[(index + Math.floor(index / USER_FIRST.length)) % USER_LAST.length]}`;
       return {
         ...template,
         id: `USR-GEN-${index + 1}`,
-        name: `${template.name} ${index + 1}`,
+        name,
+        nameMl: name,
         mobile: `9${String(455000000 + index * 37).slice(0, 9)}`,
         email: `user${index + 1}@bjpkerala.org`,
+        createdAt: new Date(generatedAt - index * 37 * 60 * 1000).toISOString(),
         districtId: constituency.districtId,
         districtNameEn: district?.en ?? template.districtNameEn,
         ...(org ? { orgDistrictEn: org.en } : {}),
         mandalamEn: constituency.en,
       } as AppUser;
     }));
+    // The first three generated entries are intentionally omitted from the desktop roster.
+    return expandedUsers.slice(3);
   };
 
   const sanitizeUsers = (list: (AppUser | ManagedUser)[]): ManagedUser[] => {
@@ -525,7 +537,7 @@ export function loadManagedDesktopUsers(): ManagedUser[] {
       return sanitized;
     }
     const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length >= 1400) {
+    if (Array.isArray(parsed) && parsed.length >= 1397) {
       return sanitizeUsers(parsed);
     }
     const sanitized = sanitizeUsers(expandUsersForHierarchy(mockUsers));
@@ -815,12 +827,12 @@ export function RoleAccessSettings({
   const [importBusy, setImportBusy] = useState(false);
   const [userPage, setUserPage] = useState(1);
   const [desktopSortEnabled, setDesktopSortEnabled] = useState(false);
-  const [userSortBy, setUserSortBy] = useState<UserSortKey>("name");
+  const [userSortBy, setUserSortBy] = useState<UserSortKey>("createdAt");
   const [userGroupBy, setUserGroupBy] = useState<UserGroupKey>("none");
   const [collapsedUserGroups, setCollapsedUserGroups] = useState<string[]>([]);
-  const [userSortOrder, setUserSortOrder] = useState<UserSortOrder>("asc");
-  const [draftUserSortBy, setDraftUserSortBy] = useState<UserSortKey>("name");
-  const [draftUserSortOrder, setDraftUserSortOrder] = useState<UserSortOrder>("asc");
+  const [userSortOrder, setUserSortOrder] = useState<UserSortOrder>("desc");
+  const [draftUserSortBy, setDraftUserSortBy] = useState<UserSortKey>("createdAt");
+  const [draftUserSortOrder, setDraftUserSortOrder] = useState<UserSortOrder>("desc");
   const [userSortOpen, setUserSortOpen] = useState(false);
   useEffect(() => {
     if (!enableUsersSorting) return;
@@ -2416,7 +2428,7 @@ export function RoleAccessSettings({
     return Array.from(set).sort();
   }, [draftUserLocationScoped, draftUserMandalamFilter, draftUserAreaFilter]);
 
-  const isNonDefaultUserSort = userSortBy !== "name" || userSortOrder !== "asc";
+  const isNonDefaultUserSort = userSortBy !== "createdAt" || userSortOrder !== "desc";
 
   const activeFilterCount = [
     userAppStatusFilter !== "all",
@@ -2545,8 +2557,8 @@ export function RoleAccessSettings({
     setDraftUserAccountStatusFilter("all");
     setDraftUserSelectedUserIds([]);
     setDraftUserGroupBy("none");
-    setDraftUserSortBy("name");
-    setDraftUserSortOrder("asc");
+    setDraftUserSortBy("createdAt");
+    setDraftUserSortOrder("desc");
     setDraftUserSchemeDeptFilter("all");
     setDraftUserSchemeCatFilter("all");
     setDraftUserSchemeIdFilters([]);
@@ -2572,8 +2584,8 @@ export function RoleAccessSettings({
     setUserAccountStatusFilter("all");
     setUserSelectedUserIds([]);
     setUserGroupBy("none");
-    setUserSortBy("name");
-    setUserSortOrder("asc");
+    setUserSortBy("createdAt");
+    setUserSortOrder("desc");
     setUserSchemeDeptFilter("all");
     setUserSchemeCatFilter("all");
     setUserSchemeIdFilters([]);
@@ -2889,6 +2901,10 @@ export function RoleAccessSettings({
           ? userSortOrder === "asc"
             ? tr("A to Z", "A മുതൽ Z")
             : tr("Z to A", "Z മുതൽ A")
+          : userSortBy === "createdAt" || userSortBy === "updatedAt"
+            ? userSortOrder === "desc"
+              ? tr("Newest First", "പുതിയത് ആദ്യം")
+              : tr("Oldest First", "പഴയത് ആദ്യം")
           : userSortOrder === "desc"
             ? tr("High to Low", "കൂടിയതിൽ നിന്ന് കുറഞ്ഞതിലേക്ക്")
             : tr("Low to High", "കുറഞ്ഞതിൽ നിന്ന് കൂടിയതിലേക്ക്");
@@ -2897,8 +2913,8 @@ export function RoleAccessSettings({
         tab: "sort",
         label: `${tr("Sort", "ക്രമീകരണം")}: ${sortLabel} (${orderLabel})`,
         onRemove: () => {
-          setUserSortBy("name");
-          setUserSortOrder("asc");
+          setUserSortBy("createdAt");
+          setUserSortOrder("desc");
           setUserManualSortOrderSet(false);
         },
       });
@@ -4701,9 +4717,10 @@ export function RoleAccessSettings({
                                   const key = val as UserSortKey;
                                   setDraftUserSortBy(key);
                                   setDraftUserManualSortOrderSet(false);
-                                  setDraftUserSortOrder("asc");
+                                  setDraftUserSortOrder(defaultUserSortOrder(key));
                                 }}
                                 options={[
+                                  { value: "createdAt", label: tr("Recently Added", "അടുത്തിടെ ചേർത്തത്") },
                                   { value: "name", label: tr("User Name", "ഉപയോക്താവിന്റെ പേര്") },
                                   { value: "applications", label: tr("Applications", "അപേക്ഷകൾ") },
                                   { value: "approved", label: tr("Beneficiaries", "ഗുണഭോക്താക്കൾ") },
@@ -4724,6 +4741,11 @@ export function RoleAccessSettings({
                                       { value: "asc" as UserSortOrder, label: tr("A to Z", "A മുതൽ Z വരെ"), Icon: ArrowUp },
                                       { value: "desc" as UserSortOrder, label: tr("Z to A", "Z മുതൽ A വരെ"), Icon: ArrowDown },
                                     ]
+                                  : draftUserSortBy === "createdAt" || draftUserSortBy === "updatedAt"
+                                    ? [
+                                        { value: "desc" as UserSortOrder, label: tr("Newest First", "പുതിയത് ആദ്യം"), Icon: ArrowDown },
+                                        { value: "asc" as UserSortOrder, label: tr("Oldest First", "പഴയത് ആദ്യം"), Icon: ArrowUp },
+                                      ]
                                   : [
                                       { value: "desc" as UserSortOrder, label: tr("High to Low", "കൂടിയതിൽ നിന്ന് കുറഞ്ഞതിലേക്ക്"), Icon: ArrowDown },
                                       { value: "asc" as UserSortOrder, label: tr("Low to High", "കുറഞ്ഞതിൽ നിന്ന് കൂടിയതിലേക്ക്"), Icon: ArrowUp },
@@ -5026,10 +5048,9 @@ export function RoleAccessSettings({
                 <button
                   type="button"
                   onClick={openCreateUser}
-                  className="h-8 rounded-md bg-[#FF6900] text-white hover:bg-[#FF6900]/90 px-2.5 text-xs font-bold shadow-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                  className="h-9 w-9 rounded-full bg-[#FF6900] text-white hover:bg-[#FF6900]/90 p-0 text-xs font-bold shadow-xs inline-flex items-center justify-center cursor-pointer shrink-0"
                 >
                   <Plus className="h-4 w-4" />
-                  <span>{tr("Create User", "ഉപയോക്താവിനെ ചേർക്കുക")}</span>
                 </button>
 
                 <DropdownMenu>
@@ -5038,7 +5059,7 @@ export function RoleAccessSettings({
                       type="button"
                       title={tr("More Actions", "കൂടുതൽ പ്രവർത്തനങ്ങൾ")}
                       aria-label={tr("More Actions", "കൂടുതൽ പ്രവർത്തനങ്ങൾ")}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background md:bg-white dark:md:bg-slate-800 text-muted-foreground transition-colors hover:border-primary/30 hover:bg-muted hover:text-foreground cursor-pointer shrink-0"
+                      className="mr-3 inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-white dark:bg-slate-800 text-muted-foreground transition-colors hover:border-primary/30 hover:bg-muted hover:text-foreground cursor-pointer shrink-0"
                     >
                       <MoreVertical className="h-4 w-4" />
                     </button>
@@ -5233,7 +5254,7 @@ export function RoleAccessSettings({
                                 <button
                                   type="button"
                                   aria-label={tr("More actions", "കൂടുതൽ നടപടികൾ")}
-                                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-primary cursor-pointer"
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-white dark:bg-slate-800 text-muted-foreground transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-primary cursor-pointer"
                                 >
                                   <MoreVertical className="h-4 w-4" />
                                 </button>
@@ -5325,7 +5346,7 @@ export function RoleAccessSettings({
                                 <button
                                   type="button"
                                   aria-label={tr("More actions", "കൂടുതൽ നടപടികൾ")}
-                                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-primary cursor-pointer"
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-white dark:bg-slate-800 text-muted-foreground transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-primary cursor-pointer"
                                 >
                                   <MoreVertical className="h-4 w-4" />
                                 </button>
@@ -5423,7 +5444,7 @@ export function RoleAccessSettings({
                                 <button
                                   type="button"
                                   aria-label={tr("More actions", "കൂടുതൽ നടപടികൾ")}
-                                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-primary cursor-pointer"
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-white dark:bg-slate-800 text-muted-foreground transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-primary cursor-pointer"
                                 >
                                   <MoreVertical className="h-4 w-4" />
                                 </button>
@@ -5525,7 +5546,7 @@ export function RoleAccessSettings({
                                 <button
                                   type="button"
                                   aria-label={tr("More actions", "കൂടുതൽ നടപടികൾ")}
-                                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-primary cursor-pointer"
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-white dark:bg-slate-800 text-muted-foreground transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-primary cursor-pointer"
                                 >
                                   <MoreVertical className="h-4 w-4" />
                                 </button>
@@ -5623,7 +5644,7 @@ export function RoleAccessSettings({
                                 <button
                                   type="button"
                                   aria-label={tr("More actions", "കൂടുതൽ നടപടികൾ")}
-                                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-primary cursor-pointer"
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-white dark:bg-slate-800 text-muted-foreground transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-primary cursor-pointer"
                                 >
                                   <MoreVertical className="h-4 w-4" />
                                 </button>
@@ -5721,7 +5742,7 @@ export function RoleAccessSettings({
                                 <button
                                   type="button"
                                   aria-label={tr("More actions", "കൂടുതൽ നടപടികൾ")}
-                                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-primary cursor-pointer"
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-white dark:bg-slate-800 text-muted-foreground transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-primary cursor-pointer"
                                 >
                                   <MoreVertical className="h-4 w-4" />
                                 </button>

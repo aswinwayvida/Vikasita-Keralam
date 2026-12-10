@@ -1,4 +1,5 @@
 import { applications } from "@/data/applications";
+import { desktopApplicantCreatorNames } from "@/data/desktop-applicant-creators";
 
 export type QueueStage =
   "New" | "Checking documents" | "Ready to submit" | "Follow-up needed" | "Completed";
@@ -20,13 +21,8 @@ export const applicationStages: QueueStage[] = [
   "Follow-up needed",
   "Completed",
 ];
-export const applicationReviewers = [
-  "Not assigned",
-  "Anitha K.",
-  "Rahul M.",
-  "Nithya S.",
-  "District desk",
-];
+// Every application is assigned to a real desktop user; no unassigned entries.
+export const applicationReviewers = desktopApplicantCreatorNames;
 
 export const adminApplications: AdminApplication[] = applications.map((application, index) => {
   const queueStage = applicationStages[index % applicationStages.length];

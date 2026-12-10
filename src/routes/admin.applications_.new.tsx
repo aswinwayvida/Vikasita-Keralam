@@ -46,12 +46,18 @@ export const Route = createFileRoute("/admin/applications_/new")({
     skipOtp?: string;
     edit?: string;
     step?: string;
+    name?: string;
+    districtId?: string;
+    fromHelpRequest?: string;
   } => ({
     applicantId: search.applicantId as string | undefined,
     mobile: search.mobile as string | undefined,
     skipOtp: search.skipOtp as string | undefined,
     edit: search.edit as string | undefined,
     step: search.step as string | undefined,
+    name: search.name as string | undefined,
+    districtId: search.districtId as string | undefined,
+    fromHelpRequest: search.fromHelpRequest as string | undefined,
   }),
   head: () => ({ meta: [{ title: "New Application · Admin" }] }),
   component: NewApplicationPage,
@@ -228,8 +234,8 @@ export function NewApplicationPage() {
       const targetMobile = search.mobile || "9847012345";
       setMobileNumber(targetMobile);
 
-      let applicant = existingApplicantsDb[targetMobile];
-      if (!applicant && search.applicantId) {
+      let applicant = search.fromHelpRequest === "true" ? undefined : existingApplicantsDb[targetMobile];
+      if (!applicant && search.applicantId && search.fromHelpRequest !== "true") {
         applicant = Object.values(existingApplicantsDb).find((a) => a.id === search.applicantId);
       }
 
@@ -274,12 +280,25 @@ export function NewApplicationPage() {
         setStreetLocality("Nemom Junction");
       }
 
+      if (search.name) setFullName(search.name);
+      if (search.districtId) setSelectedDistrict(search.districtId);
       setIsOtpVerified(true);
-      if (search.step === "3" || search.step === "schemes") {
+      if (search.step === "2" || search.step === "address") {
+        setCurrentStep(2);
+      } else if (search.step === "3" || search.step === "schemes") {
         setCurrentStep(3);
       }
     }
-  }, [search.applicantId, search.mobile, search.skipOtp, search.edit, search.step]);
+  }, [
+    search.applicantId,
+    search.mobile,
+    search.skipOtp,
+    search.edit,
+    search.step,
+    search.name,
+    search.districtId,
+    search.fromHelpRequest,
+  ]);
 
   // Auto age calculation
   const calculatedAge = useMemo(() => {

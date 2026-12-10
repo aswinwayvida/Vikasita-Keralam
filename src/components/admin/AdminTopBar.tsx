@@ -49,7 +49,7 @@ function getSearchPlaceholder(pathname: string, lang: "en" | "ml"): string {
     return lang === "ml" ? "അപേക്ഷകൾ തിരയുക..." : "Search applications...";
   }
 
-  if (p.includes("/admin/beneficiaries")) {
+  if (p.toLowerCase().includes("/admin/applicants")) {
     return lang === "ml"
       ? "അപേക്ഷകന്റെ പേര്, ഫോൺ നമ്പർ തിരയുക..."
       : "Search applicants name, phone...";

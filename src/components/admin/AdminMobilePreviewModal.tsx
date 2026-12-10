@@ -3520,7 +3520,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
       options,
       selectedId,
       onSelect,
-      searchable: searchable !== undefined ? searchable : (showFilterMenu || isHelpdeskFilterOpen || isApplicantFilterOpen || attentionFilterOpen || schemeFilterSheetOpen || options.length > 5),
+      searchable: searchable !== undefined ? searchable : (showFilterMenu || isHelpdeskFilterOpen || isApplicantFilterOpen || attentionFilterOpen || schemeFilterSheetOpen || schemeListFilterSortOpen || options.length > 5),
     });
   };
 
@@ -8263,6 +8263,8 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
 
   // Scheme specific filter drawer states
   const [schemeFilterSheetOpen, setSchemeFilterSheetOpen] = useState<boolean>(false);
+  const [schemeListFilterSortOpen, setSchemeListFilterSortOpen] = useState(false);
+  const [schemeListFilterTab, setSchemeListFilterTab] = useState<"scheme" | "sort">("scheme");
   const [schemeListSortOpen, setSchemeListSortOpen] = useState(false);
   const [schemeListSort, setSchemeListSort] = useState("default");
   const [draftSchemeListSort, setDraftSchemeListSort] = useState("name_asc");
@@ -8274,6 +8276,16 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
   const [schemeAppStatusFilter, setSchemeAppStatusFilter] = useState<string>("all");
   const [schemeDeptFilter, setSchemeDeptFilter] = useState<string>("all");
   const [schemeTypeFilter, setSchemeTypeFilter] = useState<string>("all");
+
+  const openSchemeListFilterSort = () => {
+    setDraftSchemeListSort(schemeListSort.startsWith("name_") ? schemeListSort : "name_asc");
+    setSchemeListFilterTab("scheme");
+    setSchemeListFilterSortOpen(true);
+  };
+  const schemeListAppliedCount =
+    Number(selectedMinistryFilter !== "all") +
+    Number(selectedCategoryFilter !== "all") +
+    Number(schemeListSort !== "default");
 
   const formatDateWithDay = (date: Date) => {
     const validDate = date && !isNaN(date.getTime()) ? date : new Date(2026, 9, 12);
@@ -19491,18 +19503,34 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                             >
                               <Search className={`h-3.5 w-3.5 stroke-[2.2] ${categorySchemeQuery ? "text-white" : "text-[#ff5500] dark:text-orange-400"}`} />
                             </button>
-                            <button type="button" title={lang === "ml" ? "ക്രമീകരിക്കുക" : "Sort schemes"} onClick={() => { setDraftSchemeListSort(schemeListSort.startsWith("name_") ? schemeListSort : "name_asc"); setSchemeListSortOpen(true); }} className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white text-[#ff5500] dark:border-slate-700 dark:bg-slate-800"><ArrowUpDown className="h-3.5 w-3.5" /></button>
                             <button
                               type="button"
-                              onClick={() => setSchemeFilterSheetOpen((prev) => !prev)}
-                              className={`flex h-7 w-7 items-center justify-center rounded-full transition-colors cursor-pointer border shadow-2xs ${
-                                schemeFilterSheetOpen || selectedMinistryFilter !== "all" || selectedCategoryFilter !== "all"
-                                  ? "bg-[#ff5500] text-white border-orange-600"
+                              onClick={openSchemeListFilterSort}
+                              className={`relative flex h-7 w-7 items-center justify-center rounded-full transition-colors cursor-pointer border shadow-2xs ${
+                                schemeListFilterSortOpen ||
+                                selectedMinistryFilter !== "all" ||
+                                selectedCategoryFilter !== "all" ||
+                                schemeListSort !== "default"
+                                  ? "bg-[#FFF7EC] text-[#ff5500] border-orange-300 dark:bg-slate-800 dark:text-orange-400 dark:border-orange-700"
                                   : "bg-white text-[#ff5500] border-slate-200 hover:bg-slate-50 dark:bg-slate-800 dark:text-orange-400 dark:border-slate-700"
                               }`}
-                              title={lang === "ml" ? "ഫിൽട്ടർ ചെയ്യുക" : "Filter Schemes"}
+                              title={lang === "ml" ? "പദ്ധതി ഫിൽട്ടറും ക്രമീകരണവും" : "Filter & Sort Scheme"}
                             >
-                              <Filter className={`h-3.5 w-3.5 stroke-[2.2] ${schemeFilterSheetOpen || selectedMinistryFilter !== "all" || selectedCategoryFilter !== "all" ? "text-white" : "text-[#ff5500] dark:text-orange-400"}`} />
+                              <SlidersHorizontal
+                                className={`h-3.5 w-3.5 stroke-[2.2] ${
+                                  schemeListFilterSortOpen ||
+                                  selectedMinistryFilter !== "all" ||
+                                  selectedCategoryFilter !== "all" ||
+                                  schemeListSort !== "default"
+                                    ? "text-[#ff5500] dark:text-orange-400"
+                                    : "text-[#ff5500] dark:text-orange-400"
+                                }`}
+                              />
+                              {schemeListAppliedCount > 0 && (
+                                <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-white bg-[#ff5500] px-0.5 text-[9px] font-extrabold leading-none text-white">
+                                  {schemeListAppliedCount}
+                                </span>
+                              )}
                             </button>
                           </div>
                         </div>
@@ -19510,6 +19538,88 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                     </div>
 
                     {schemeListSortOpen && typeof document !== "undefined" && document.querySelector("[data-mobile-preview-shell]") && createPortal(<div className="absolute inset-0 z-[120] flex items-end bg-slate-950/60" onClick={() => setSchemeListSortOpen(false)}><div role="dialog" aria-modal="true" aria-label="Sort schemes" onClick={event => event.stopPropagation()} className="flex max-h-[85%] w-full flex-col overflow-hidden rounded-t-[24px] border-t border-slate-200 bg-white p-4 shadow-2xl dark:border-slate-800 dark:bg-slate-900"><div className="mx-auto mb-3 h-1 w-10 shrink-0 rounded-full bg-slate-300 dark:bg-slate-700" /><div className="mb-2 flex items-center justify-between border-b border-slate-100 pb-2 dark:border-slate-800"><h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900 dark:text-white"><ArrowUpDown className="h-4 w-4 text-[#ff5500]" />{lang === "ml" ? "ക്രമീകരിക്കുക" : "Sort By"}</h2><button type="button" aria-label="Close" onClick={() => setSchemeListSortOpen(false)} className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300"><X className="h-4 w-4" /></button></div><div className="min-h-0 overflow-y-auto"><p className="px-3 pb-1 pt-2 text-[10px] font-bold text-slate-500 dark:text-slate-400">{lang === "ml" ? "ക്രമീകരിക്കുക" : "Sort By"}</p><div role="radiogroup" aria-label="Sort By">{[{ id: "name", en: "Scheme Name", ml: "പദ്ധതിയുടെ പേര്" }].map(option => { const selected = draftSchemeListSort.startsWith(option.id + "_"); const unavailable = option.id === "recent"; return <button key={option.id} type="button" role="radio" aria-checked={selected} disabled={unavailable} onClick={() => setDraftSchemeListSort(option.id + "_asc")} className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold ${selected ? "bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300" : "text-slate-700 dark:text-slate-200"} ${unavailable ? "opacity-50" : ""}`}><span>{lang === "ml" ? option.ml : option.en}{unavailable && <span className="ml-1 text-[10px] font-normal">{lang === "ml" ? "(തീയതി ലഭ്യമല്ല)" : "(dates unavailable)"}</span>}</span><span className={`flex h-4 w-4 items-center justify-center rounded-full border ${selected ? "border-orange-500 bg-orange-500 text-white" : "border-slate-300 dark:border-slate-600"}`}>{selected && <Check className="h-3 w-3" />}</span></button>; })}</div><p className="px-3 pb-1 pt-3 text-[10px] font-bold text-slate-500 dark:text-slate-400">{lang === "ml" ? "ക്രമം" : "Sort Order"}</p><div role="radiogroup" aria-label="Sort Order" className="mx-3 flex rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-800/70">{[{ id: "asc", label: "A to Z" }, { id: "desc", label: "Z to A" }].map(option => { const [metric, direction] = draftSchemeListSort.split("_"); return <button type="button" role="radio" aria-checked={direction === option.id} key={option.id} onClick={() => setDraftSchemeListSort(metric + "_" + option.id)} className={`flex-1 rounded-lg px-2 py-2 text-xs font-semibold ${direction === option.id ? "bg-white text-orange-700 shadow-sm dark:bg-slate-700 dark:text-orange-300" : "text-slate-500 dark:text-slate-400"}`}>{option.label}</button>; })}</div></div><button type="button" onClick={() => { setSchemeListSort(draftSchemeListSort); setSchemeListSortOpen(false); }} className="mt-3 shrink-0 rounded-lg bg-[#ff5500] py-2.5 text-xs font-extrabold text-white">{lang === "ml" ? "പ്രയോഗിക്കുക" : "Apply"}</button></div></div>, document.querySelector("[data-mobile-preview-shell]")!)}
+                    {schemeListAppliedCount > 0 && (
+                      <div className="flex w-full items-center gap-2 border-b border-slate-200/70 bg-[#FAF7F2] px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
+                        <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto">
+                          {selectedMinistryFilter !== "all" && (
+                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                              {({
+                                Agriculture: "Agriculture",
+                                Health: "Health",
+                                Petroleum: "Petroleum",
+                                Housing: "Housing",
+                                Finance: "Finance",
+                                Micro: "Micro",
+                              } as Record<string, string>)[selectedMinistryFilter] || selectedMinistryFilter}
+                              <button
+                                type="button"
+                                aria-label="Remove ministry filter"
+                                onClick={() => setSelectedMinistryFilter("all")}
+                                className="text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                              >
+                                <X className="h-3 w-3" />
+                              </button>
+                            </span>
+                          )}
+                          {selectedCategoryFilter !== "all" && (
+                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                              {selectedCategoryFilter}
+                              <button
+                                type="button"
+                                aria-label="Remove category filter"
+                                onClick={() => setSelectedCategoryFilter("all")}
+                                className="text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                              >
+                                <X className="h-3 w-3" />
+                              </button>
+                            </span>
+                          )}
+                          {schemeListSort !== "default" && (
+                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                              {lang === "ml" ? "പേര്" : "Scheme Name"}{" "}
+                              {schemeListSort.endsWith("_desc") ? (lang === "ml" ? "Z-A" : "Z-A") : lang === "ml" ? "A-Z" : "A-Z"}
+                              <button
+                                type="button"
+                                aria-label="Remove sort"
+                                onClick={() => {
+                                  setSchemeListSort("default");
+                                  setDraftSchemeListSort("name_asc");
+                                }}
+                                className="text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                              >
+                                <X className="h-3 w-3" />
+                              </button>
+                            </span>
+                          )}
+                        </div>
+                        <span className="h-5 w-px shrink-0 bg-slate-200 dark:bg-slate-700" />
+                        <button
+                          type="button"
+                          aria-label="Open sort"
+                          onClick={() => {
+                            setSchemeListFilterTab("sort");
+                            setDraftSchemeListSort(schemeListSort.startsWith("name_") ? schemeListSort : "name_asc");
+                            setSchemeListFilterSortOpen(true);
+                          }}
+                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-orange-300 bg-white text-[#ff5500] dark:border-orange-700 dark:bg-slate-800 dark:text-orange-400"
+                        >
+                          <ArrowUpDown className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedMinistryFilter("all");
+                            setSelectedCategoryFilter("all");
+                            setSchemeListSort("default");
+                            setDraftSchemeListSort("name_asc");
+                          }}
+                          className="shrink-0 text-[10px] font-extrabold text-[#ff5500] dark:text-orange-400"
+                        >
+                          {lang === "ml" ? "എല്ലാം മായ്ക്കുക" : "Clear All"}
+                        </button>
+                      </div>
+                    )}
+
                     {/* Scheme Cards List matching user mockup */}
                     <div className="space-y-1.5 pt-0.5 px-3">
                       {getMobileCentralSchemeCards(selectedSchemeCategoryDetail.id)
@@ -30457,7 +30567,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
 
       {/* Custom Bottom-Sheet Picker Drawer */}
       {activeModalPicker && (
-        <div className="absolute inset-0 z-[120] flex flex-col justify-end bg-slate-900/60 animate-in fade-in duration-200">
+        <div className="absolute inset-0 z-[200] flex flex-col justify-end bg-slate-900/60 animate-in fade-in duration-200">
           <div className="flex max-h-[85%] w-full flex-col rounded-t-3xl bg-white p-4 shadow-2xl dark:bg-slate-900 animate-in slide-in-from-bottom duration-250 border-t border-slate-200 dark:border-slate-800">
             {/* Handle */}
             <div className="mb-3 flex justify-center">
@@ -30520,7 +30630,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                           <div className="text-[10px] text-slate-400 font-normal">{opt.hint}</div>
                         )}
                       </div>
-                      {(showFilterMenu || isHelpdeskFilterOpen || isApplicantFilterOpen || attentionFilterOpen || schemeFilterSheetOpen) ? <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${isSelected ? "border-[#ff5500] bg-[#ff5500] text-white" : "border-slate-300 dark:border-slate-600"}`}>{isSelected && <Check className="h-3 w-3" />}</span> : isSelected && <Check className="h-4 w-4 shrink-0 text-[#ff5500]" />}
+                      {(showFilterMenu || isHelpdeskFilterOpen || isApplicantFilterOpen || attentionFilterOpen || schemeFilterSheetOpen || schemeListFilterSortOpen) ? <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${isSelected ? "border-[#ff5500] bg-[#ff5500] text-white" : "border-slate-300 dark:border-slate-600"}`}>{isSelected && <Check className="h-3 w-3" />}</span> : isSelected && <Check className="h-4 w-4 shrink-0 text-[#ff5500]" />}
                     </button>
                   );
                 })}
@@ -31061,6 +31171,251 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
           </div>
 
           {appContent}
+
+          {/* Scheme List combined Filter & Sort Sheet */}
+          {schemeListFilterSortOpen && (
+            <div
+              className="absolute inset-0 z-[120] flex flex-col justify-end bg-black/60 animate-in fade-in duration-200"
+              onClick={() => setSchemeListFilterSortOpen(false)}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label={lang === "ml" ? "പദ്ധതി ഫിൽട്ടറും ക്രമീകരണവും" : "Filter & Sort Scheme"}
+                onClick={(event) => event.stopPropagation()}
+                className="flex h-1/2 max-h-[50%] w-full flex-col overflow-hidden rounded-t-2xl border-t border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900"
+              >
+                <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+                  <h3 className="flex items-center gap-1.5 text-sm font-extrabold text-slate-900 dark:text-white">
+                    <SlidersHorizontal className="h-4 w-4 text-orange-600 dark:text-orange-400" />
+                    {lang === "ml" ? "പദ്ധതി ഫിൽട്ടറും ക്രമീകരണവും" : "Filter & Sort Scheme"}
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setSchemeListFilterSortOpen(false)}
+                    className="rounded-full bg-slate-100 p-1 text-slate-500 hover:text-slate-900 dark:bg-slate-800 dark:text-slate-300"
+                    aria-label="Close"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <div className="flex min-h-0 flex-1 overflow-hidden">
+                  <nav
+                    aria-label="Scheme filter and sort sections"
+                    className="w-[34%] shrink-0 border-r border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-800/40"
+                  >
+                    {(
+                      [
+                        { id: "scheme", label: lang === "ml" ? "പദ്ധതി" : "Scheme", Icon: FileText },
+                        { id: "sort", label: lang === "ml" ? "ക്രമീകരണം" : "Sort", Icon: ArrowUpDown },
+                      ] as const
+                    ).map(({ id, label, Icon }) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setSchemeListFilterTab(id)}
+                        className={`flex w-full items-center gap-1.5 border-b border-l-4 border-slate-100 px-3 py-3 text-left text-xs font-bold dark:border-slate-800 ${
+                          schemeListFilterTab === id
+                            ? "border-l-[#ff5500] bg-white text-[#ff5500] dark:bg-slate-900"
+                            : "border-l-transparent text-slate-600 dark:text-slate-400"
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5 shrink-0" />
+                        <span>{label}</span>
+                      </button>
+                    ))}
+                  </nav>
+
+                  <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                    {schemeListFilterTab === "scheme" ? (
+                      <div className="space-y-4">
+                        <div className="space-y-1.5">
+                          <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                            {lang === "ml" ? "മന്ത്രാലയം / വകുപ്പ്" : "Ministry / Department"}
+                          </label>
+                          <PickerButton
+                            value={
+                              selectedMinistryFilter === "all"
+                                ? lang === "ml"
+                                  ? "എല്ലാ മന്ത്രാലയങ്ങളും"
+                                  : "All Ministries / Departments"
+                                : ({
+                                    Agriculture: "Agriculture & Farmers Welfare",
+                                    Health: "Health & Family Welfare / NHA",
+                                    Petroleum: "Petroleum & Natural Gas",
+                                    Housing: "Housing & Urban Affairs",
+                                    Finance: "Finance / Financial Services",
+                                    Micro: "Micro, Small & Medium Enterprises",
+                                  } as Record<string, string>)[selectedMinistryFilter]
+                            }
+                            onClick={() =>
+                              openCustomPicker(
+                                lang === "ml" ? "മന്ത്രാലയം / വകുപ്പ്" : "Ministry / Department",
+                                [
+                                  { id: "all", label: lang === "ml" ? "എല്ലാ മന്ത്രാലയങ്ങളും" : "All Ministries / Departments" },
+                                  { id: "Agriculture", label: lang === "ml" ? "കാർഷിക വകുപ്പ്" : "Agriculture & Farmers Welfare" },
+                                  { id: "Health", label: lang === "ml" ? "ആരോഗ്യ വകുപ്പ്" : "Health & Family Welfare / NHA" },
+                                  { id: "Petroleum", label: lang === "ml" ? "പെട്രോളിയം വകുപ്പ്" : "Petroleum & Natural Gas" },
+                                  { id: "Housing", label: lang === "ml" ? "ഭവന നിർമ്മാണ വകുപ്പ്" : "Housing & Urban Affairs" },
+                                  { id: "Finance", label: lang === "ml" ? "ധനകാര്യ വകുപ്പ്" : "Finance / Financial Services" },
+                                  { id: "Micro", label: lang === "ml" ? "എം.എസ്.എം.ഇ വകുപ്പ്" : "Micro, Small & Medium Enterprises" },
+                                ],
+                                selectedMinistryFilter,
+                                setSelectedMinistryFilter,
+                                true
+                              )
+                            }
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                            {lang === "ml" ? "വിഭാഗം" : "Category"}
+                          </label>
+                          <PickerButton
+                            value={
+                              selectedCategoryFilter === "all"
+                                ? lang === "ml"
+                                  ? "എല്ലാ വിഭാഗങ്ങളും"
+                                  : "All Categories"
+                                : ({
+                                    Agriculture: "Agriculture & Farmers",
+                                    Healthcare: "Healthcare",
+                                    Energy: "Energy & LPG",
+                                    Housing: "Housing & Infrastructure",
+                                    Financial: "Financial Inclusion & Pensions",
+                                    Skill: "Skills & Artisans",
+                                  } as Record<string, string>)[selectedCategoryFilter]
+                            }
+                            onClick={() =>
+                              openCustomPicker(
+                                lang === "ml" ? "വിഭാഗം" : "Category",
+                                [
+                                  { id: "all", label: lang === "ml" ? "എല്ലാ വിഭാഗങ്ങളും" : "All Categories" },
+                                  { id: "Agriculture", label: lang === "ml" ? "കൃഷി & കർഷകക്ഷേമം" : "Agriculture & Farmers" },
+                                  { id: "Healthcare", label: lang === "ml" ? "ആരോഗ്യം" : "Healthcare" },
+                                  { id: "Energy", label: lang === "ml" ? "ഊർജ്ജം & ഇന്ധനം" : "Energy & LPG" },
+                                  { id: "Housing", label: lang === "ml" ? "ഭവനം & നഗരവികസനം" : "Housing & Infrastructure" },
+                                  { id: "Financial", label: lang === "ml" ? "സാമ്പത്തിക സേവനങ്ങൾ" : "Financial Inclusion & Pensions" },
+                                  { id: "Skill", label: lang === "ml" ? "തൊഴിൽ & നൈപുണ്യം" : "Skills & Artisans" },
+                                ],
+                                selectedCategoryFilter,
+                                setSelectedCategoryFilter,
+                                true
+                              )
+                            }
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        <div>
+                          <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                            {lang === "ml" ? "ക്രമീകരിക്കുക" : "Sort By"}
+                          </p>
+                          <div role="radiogroup" aria-label="Sort By">
+                            {[{ id: "name", en: "Scheme Name", ml: "പദ്ധതിയുടെ പേര്" }].map((option) => {
+                              const selected = draftSchemeListSort.startsWith(`${option.id}_`);
+                              return (
+                                <button
+                                  key={option.id}
+                                  type="button"
+                                  role="radio"
+                                  aria-checked={selected}
+                                  onClick={() => setDraftSchemeListSort(`${option.id}_asc`)}
+                                  className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-xs font-semibold ${
+                                    selected
+                                      ? "bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300"
+                                      : "text-slate-700 dark:text-slate-200"
+                                  }`}
+                                >
+                                  <span>{lang === "ml" ? option.ml : option.en}</span>
+                                  <span
+                                    className={`flex h-4 w-4 items-center justify-center rounded-full border ${
+                                      selected
+                                        ? "border-orange-500 bg-orange-500 text-white"
+                                        : "border-slate-300 dark:border-slate-600"
+                                    }`}
+                                  >
+                                    {selected && <Check className="h-3 w-3" />}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div>
+                          <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                            {lang === "ml" ? "ക്രമം" : "Sort Order"}
+                          </p>
+                          <div
+                            role="radiogroup"
+                            aria-label="Sort Order"
+                            className="flex rounded-lg border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-800/70"
+                          >
+                            {[
+                              { id: "asc", label: lang === "ml" ? "A മുതൽ Z" : "A to Z" },
+                              { id: "desc", label: lang === "ml" ? "Z മുതൽ A" : "Z to A" },
+                            ].map((option) => {
+                              const [, direction] = draftSchemeListSort.split("_");
+                              return (
+                                <button
+                                  type="button"
+                                  role="radio"
+                                  aria-checked={direction === option.id}
+                                  key={option.id}
+                                  onClick={() =>
+                                    setDraftSchemeListSort(
+                                      `${draftSchemeListSort.split("_")[0] || "name"}_${option.id}`
+                                    )
+                                  }
+                                  className={`flex-1 rounded-md px-2 py-2 text-xs font-semibold ${
+                                    direction === option.id
+                                      ? "bg-white text-orange-700 shadow-sm dark:bg-slate-700 dark:text-orange-300"
+                                      : "text-slate-500 dark:text-slate-400"
+                                  }`}
+                                >
+                                  {option.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 gap-2 border-t border-slate-100 px-4 py-3 dark:border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedMinistryFilter("all");
+                      setSelectedCategoryFilter("all");
+                      setDraftSchemeListSort("name_asc");
+                      setSchemeListSort("default");
+                    }}
+                    className="h-9 rounded-md border border-orange-300 px-4 text-xs font-bold text-[#ff5500] dark:border-orange-700 dark:text-orange-400"
+                  >
+                    {lang === "ml" ? "വീണ്ടും ക്രമീകരിക്കുക" : "Reset All"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSchemeListSort(draftSchemeListSort);
+                      setSchemeListFilterSortOpen(false);
+                    }}
+                    className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-md bg-[#ff5500] text-xs font-extrabold text-white"
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                    {lang === "ml" ? "ഫിൽട്ടർ പ്രയോഗിക്കുക" : "Apply Filter"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Scheme Filter Bottom Sheet Modal */}
           {schemeFilterSheetOpen && (

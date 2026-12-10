@@ -26,10 +26,13 @@ import {
   Sparkles,
   UserCheck,
   Users,
+  Activity,
+  Headphones,  AlertCircle,
 } from "lucide-react";
 
 export function AdminSidebar() {
   const path = useRouterState({ select: (state) => state.location.pathname });
+  const pathLower = path.toLowerCase();
   const search = useRouterState({ select: (state) => state.location.search as { tab?: string } });
   const { state, isMobile, setOpenMobile } = useSidebar();
   const collapsed = state === "collapsed";
@@ -46,15 +49,20 @@ export function AdminSidebar() {
       items: [
         { to: "/admin", icon: LayoutDashboard, label: "Dashboard", exact: true },
         { to: "/admin/applications", icon: FileText, label: "Applications" },
+        { to: "/admin/help-requests", icon: Headphones, label: "Help Requests" },
         { to: "/admin/beneficiaries-list", icon: UserCheck, label: "Beneficiaries" },
-        { to: "/admin/beneficiaries", icon: HeartHandshake, label: "Applicant Profiles" },
+        { to: "/admin/Applicants", icon: HeartHandshake, label: "Applicants" },
         { to: "/admin/volunteers", icon: Users, label: "Users" },
         { to: "/admin/schemes", icon: Sparkles, label: "Schemes" },
       ],
     },
     {
       label: "Operations",
-      items: [{ to: "/admin/whatsapp", icon: MessageCircle, label: "Chat" }],
+      items: [
+        { to: "/admin/whatsapp", icon: MessageCircle, label: "Chat" },
+        { to: "/admin/recent-activity", icon: Activity, label: "Recent Activity" },
+        { to: "/admin/needs-attention", icon: AlertCircle, label: "Needs Attention" },
+      ],
     },
     {
       label: "Settings",
@@ -136,8 +144,8 @@ export function AdminSidebar() {
                       : isLocationLink
                         ? path === item.to && search.tab === "location"
                         : exact
-                          ? path === item.to
-                          : path === item.to || path.startsWith(`${item.to}/`);
+                          ? pathLower === item.to.toLowerCase()
+                          : pathLower === item.to.toLowerCase() || pathLower.startsWith(`${item.to.toLowerCase()}/`);
                   const itemSearch = "search" in item ? item.search : undefined;
                   return (
                     <SidebarMenuItem key={`${item.to}-${item.label}`}>

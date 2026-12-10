@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
   ArrowLeft,
@@ -76,7 +76,7 @@ import { getDistrictName } from "@/data/geo";
 import { loadHelpdeskRequests, type HelpdeskRequest } from "@/lib/helpdesk-requests";
 import { useLang } from "@/i18n/LanguageProvider";
 import { Button } from "@/components/ui/button";
-import { applicationStatuses, StagePill } from "./admin.applications";
+import { applicationStatuses, getHelpRequestNote, StagePill } from "./admin.applications";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -237,8 +237,15 @@ type DesktopMockProgress = {
   statusChanges: { status: string; at: string }[];
 };
 
-function ApplicationDetailsPage() {
-  const { applicationId } = Route.useParams();
+export function ApplicationDetailsPage({
+  applicationId: applicationIdProp,
+  helpRequestMode = false,
+}: {
+  applicationId?: string;
+  helpRequestMode?: boolean;
+} = {}) {
+  const params = useParams({ strict: false }) as { applicationId?: string; requestId?: string };
+  const applicationId = applicationIdProp ?? params.applicationId ?? params.requestId ?? "";
   const { lang } = useLang();
   const application =
     adminApplications.find((item) => item.id === applicationId) ||
@@ -271,7 +278,9 @@ function ApplicationDetailsPage() {
         ? mapInitialStatus(application.queueStage)
         : "Received";
 
-  const [activeTab, setActiveTab] = useState<"details" | "files" | "applicant">("details");
+  const [activeTab, setActiveTab] = useState<"details" | "files" | "applicant">(
+    helpRequestMode ? "applicant" : "details"
+  );
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [showAadhaar, setShowAadhaar] = useState(false);
   const [appStatus, setAppStatus] = useState<string>(listDefaultStatus);
@@ -328,9 +337,14 @@ function ApplicationDetailsPage() {
   if (!application)
     return (
       <div className="rounded-2xl border border-border bg-card p-8 text-center">
-        <h1 className="text-xl font-bold">Application not found</h1>
+        <h1 className="text-xl font-bold">{helpRequestMode ? "Help request not found" : "Application not found"}</h1>
         <Button asChild variant="outline" className="mt-5">
-          <Link to="/admin/applications" search={{ stage: undefined, filter: undefined }}>Back to Applications</Link>
+          <Link
+            to={helpRequestMode ? "/admin/help-requests" : "/admin/applications"}
+            search={helpRequestMode ? undefined : { stage: undefined, filter: undefined }}
+          >
+            {helpRequestMode ? "Back to Help Requests" : "Back to Applications"}
+          </Link>
         </Button>
       </div>
     );
@@ -409,7 +423,7 @@ function ApplicationDetailsPage() {
   const officialWebsiteUrl = savedTracking?.officialWebsite || defaultOfficialWebsite;
   const isReviewApprovedRejected = ["In Review", "Approved", "Rejected"].includes(appStatus);
   const isSubmittedOrApplied = ["Submitted", "Applied"].includes(appStatus);
-  const isTrackingSectionVisible = isReviewApprovedRejected || isSubmittedOrApplied;
+  const isTrackingSectionVisible = !helpRequestMode && (isReviewApprovedRejected || isSubmittedOrApplied);
 
   const [isAddTrackingOpen, setIsAddTrackingOpen] = useState(false);
   const [draftTrackingId, setDraftTrackingId] = useState("");
@@ -756,16 +770,30 @@ function ApplicationDetailsPage() {
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link
-              to="/admin/applications"
-              search={{ stage: undefined, filter: undefined }}
+              to={helpRequestMode ? "/admin/help-requests" : "/admin/applications"}
+              search={helpRequestMode ? undefined : { stage: undefined, filter: undefined }}
               className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-2xs transition-all hover:bg-muted hover:text-primary dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-white"
-              title={lang === "ml" ? "അപേക്ഷകളുടെ പട്ടികയിലേക്ക് തിരികെ പോകുക" : "Back to Applications"}
+              title={
+                helpRequestMode
+                  ? lang === "ml"
+                    ? "സഹായ അഭ്യർത്ഥനകളുടെ പട്ടികയിലേക്ക് തിരികെ പോകുക"
+                    : "Back to Help Requests"
+                  : lang === "ml"
+                    ? "അപേക്ഷകളുടെ പട്ടികയിലേക്ക് തിരികെ പോകുക"
+                    : "Back to Applications"
+              }
             >
               <ArrowLeft className="h-4 w-4" />
             </Link>
             <div>
               <h1 className="font-display text-lg font-bold tracking-tight text-foreground dark:text-white">
-                {lang === "ml" ? "അപേക്ഷാ വിവരങ്ങൾ" : "Application Details"}
+                {helpRequestMode
+                  ? lang === "ml"
+                    ? "സഹായ അഭ്യർത്ഥന വിവരങ്ങൾ"
+                    : "Help Request Details"
+                  : lang === "ml"
+                    ? "അപേക്ഷാ വിവരങ്ങൾ"
+                    : "Application Details"}
               </h1>
             </div>
           </div>
@@ -776,11 +804,11 @@ function ApplicationDetailsPage() {
       <div className="flex flex-col gap-4 sm:hidden">
         <div>
           <Link
-            to="/admin/applications"
-            search={{ stage: undefined, filter: undefined }}
+            to={helpRequestMode ? "/admin/help-requests" : "/admin/applications"}
+            search={helpRequestMode ? undefined : { stage: undefined, filter: undefined }}
             className="inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground"
           >
-            <ArrowLeft className="h-4 w-4" /> Applications
+            <ArrowLeft className="h-4 w-4" /> {helpRequestMode ? "Help Requests" : "Applications"}
           </Link>
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <h1 className="font-display text-2xl font-bold">{application.applicant}</h1>
@@ -838,6 +866,7 @@ function ApplicationDetailsPage() {
 
           {/* Right side: White Scheme Card with Status Badge & 3-Dot Action Menu */}
           <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+            {!helpRequestMode && (
             <div className="flex items-center gap-3 bg-white dark:bg-slate-900 px-3.5 py-2 rounded-xl border border-border dark:border-slate-800 shadow-2xs">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-50 dark:bg-slate-800 border border-border/80 dark:border-slate-700 p-1 font-bold shadow-2xs">
                 <img
@@ -893,6 +922,7 @@ function ApplicationDetailsPage() {
                 )}
               </div>
             </div>
+            )}
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -906,6 +936,82 @@ function ApplicationDetailsPage() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56 z-50 dark:bg-slate-900 dark:border-slate-800">
+                {helpRequestMode ? (
+                  <>
+                    <DropdownMenuItem
+                      onClick={() => {
+                        setAssignUserSearch("");
+                        setIsAssignDrawerOpen(true);
+                      }}
+                      className="cursor-pointer gap-2.5 py-2"
+                    >
+                      <UserPlus className="h-4 w-4 text-muted-foreground dark:text-slate-400" />
+                      <span>{lang === "ml" ? "ഉപയോക്താവിനെ അസൈൻ ചെയ്യുക" : "Assign User"}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild className="cursor-pointer gap-2.5 py-2">
+                      <Link
+                        to="/admin/applications/new"
+                        search={{
+                          applicantId: application.id,
+                          mobile: application.mobile ? application.mobile.replace(/\D/g, "") : "9847012345",
+                          skipOtp: "true",
+                          edit: "true",
+                          step: "2",
+                          name: getApplicantDisplayName(application.applicant, "en"),
+                          districtId: application.districtId,
+                          fromHelpRequest: "true",
+                        }}
+                      >
+                        <FileEdit className="h-4 w-4 text-muted-foreground dark:text-slate-400" />
+                        <span>{lang === "ml" ? "അപേക്ഷയാക്കി മാറ്റുക" : "Convert to Application"}</span>
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => {
+                        const digits = (application.mobile || "").replace(/\D/g, "");
+                        if (digits) window.location.href = `tel:${digits}`;
+                      }}
+                      className="cursor-pointer gap-2.5 py-2"
+                    >
+                      <Phone className="h-4 w-4 text-muted-foreground dark:text-slate-400" />
+                      <span>{lang === "ml" ? "അപേക്ഷകനെ വിളിക്കുക" : "Call Applicant"}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => {
+                        const digits = (application.mobile || "").replace(/\D/g, "");
+                        if (digits) window.location.href = `sms:${digits}`;
+                      }}
+                      className="cursor-pointer gap-2.5 py-2"
+                    >
+                      <MessageSquare className="h-4 w-4 text-muted-foreground dark:text-slate-400" />
+                      <span>{lang === "ml" ? "അപേക്ഷകന് സന്ദേശം അയക്കുക" : "Message Applicant"}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => {
+                        const digits = (application.mobile || "").replace(/\D/g, "");
+                        const phone = digits.length === 10 ? `91${digits}` : digits;
+                        if (phone) {
+                          window.open(`https://wa.me/${phone}`, "_blank", "noopener,noreferrer");
+                        } else {
+                          toast.info(lang === "ml" ? "വാട്ട്‌സ്ആപ്പ് സന്ദേശം അയക്കുന്നു..." : "Opening WhatsApp message...");
+                        }
+                      }}
+                      className="cursor-pointer gap-2.5 py-2"
+                    >
+                      <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
+                        <path fill="#25D366" d="M12 2a10 10 0 0 0-8.66 15l-1.3 4.75 4.88-1.28A10 10 0 1 0 12 2Z" />
+                        <path fill="#FFFFFF" d="M16.57 14.37c-.24-.12-1.43-.71-1.65-.79-.22-.08-.38-.12-.54.12s-.62.79-.76.95c-.14.16-.28.18-.52.06a6.56 6.56 0 0 1-1.93-1.19 7.25 7.25 0 0 1-1.33-1.66c-.14-.24-.01-.37.11-.49.11-.11.24-.28.36-.42.12-.14.16-.24.24-.4.08-.16.04-.3-.02-.42-.06-.12-.54-1.3-.74-1.78-.2-.47-.4-.41-.54-.42h-.46a.89.89 0 0 0-.64.3 2.7 2.7 0 0 0-.84 2c0 1.18.86 2.32.98 2.48.12.16 1.69 2.58 4.1 3.62.57.25 1.02.4 1.37.51.58.18 1.1.16 1.52.1.46-.07 1.43-.58 1.63-1.15.2-.57.2-1.05.14-1.15-.06-.1-.22-.16-.46-.28Z" />
+                      </svg>
+                      <span>{lang === "ml" ? "വാട്ട്‌സ്ആപ്പ് സന്ദേശം" : "Message WhatsApp"}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator className="dark:bg-slate-800" />
+                    <DropdownMenuItem className="cursor-pointer gap-2.5 py-2 text-destructive focus:bg-destructive/10 focus:text-destructive">
+                      <Trash2 className="h-4 w-4" />
+                      <span>{lang === "ml" ? "ഡിലീറ്റ് ചെയ്യുക" : "Delete"}</span>
+                    </DropdownMenuItem>
+                  </>
+                ) : (
+                  <>
                 <DropdownMenuItem asChild className="cursor-pointer gap-2.5 py-2">
                   <Link
                     to="/admin/applications/new"
@@ -995,6 +1101,8 @@ function ApplicationDetailsPage() {
                   <Trash2 className="h-4 w-4" />
                   <span>{lang === "ml" ? "ഡിലീറ്റ് ചെയ്യുക" : "Delete"}</span>
                 </DropdownMenuItem>
+                  </>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -1088,11 +1196,40 @@ function ApplicationDetailsPage() {
             </div>
           </div>
         )}
+
+        {helpRequestMode && (
+          <div className="mt-3 space-y-1.5 border-t border-border/60 pt-2.5 dark:border-slate-800">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <Tag className="h-3.5 w-3.5 shrink-0 text-orange-600 dark:text-orange-400" />
+              <span className="font-extrabold text-foreground dark:text-white">
+                {lang === "ml" ? "അഭ്യർത്ഥിച്ച പദ്ധതി:" : "Requested Scheme:"}
+              </span>
+              <span className="font-semibold text-foreground dark:text-white">
+                {scheme?.[lang] ?? application.schemeId}
+              </span>
+              {scheme?.category && (
+                <span className="text-[10px] font-medium text-muted-foreground">
+                  ({scheme.category})
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-start gap-2 text-xs">
+              <MessageSquare className="mt-0.5 h-3.5 w-3.5 shrink-0 text-orange-600 dark:text-orange-400" />
+              <span className="font-extrabold text-foreground dark:text-white">
+                {lang === "ml" ? "കുറിപ്പുകൾ:" : "Notes:"}
+              </span>
+              <span className="font-medium text-muted-foreground">
+                {getHelpRequestNote(application.id)}
+              </span>
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="space-y-4">
         <div className="space-y-4">
           {/* Desktop Tabs Header */}
+          {!helpRequestMode && (
           <div className="hidden sm:flex border-b border-border/70 dark:border-slate-800 mb-2 gap-1">
             <button
               type="button"
@@ -1119,10 +1256,11 @@ function ApplicationDetailsPage() {
               {lang === "ml" ? "അപേക്ഷകന്റെ വിവരങ്ങൾ" : "Applicant Details"}
             </button>
           </div>
+          )}
 
           {/* Desktop Tab 1: Details & Files */}
           <div className="hidden sm:block">
-            {activeTab === "details" && (
+            {!helpRequestMode && activeTab === "details" && (
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
                 {/* 1. Details Card */}
                 <div className="rounded-2xl border border-border dark:border-slate-800 bg-card shadow-xs overflow-hidden">
@@ -1371,7 +1509,7 @@ function ApplicationDetailsPage() {
             )}
 
             {/* Desktop Tab 3: Applicant Details */}
-            {activeTab === "applicant" && (
+            {(helpRequestMode || activeTab === "applicant") && (
               <div className="grid gap-5 md:grid-cols-2 items-start">
                 {/* Personal Information Card */}
                 <div className="rounded-2xl border border-amber-200/70 dark:border-slate-800 bg-card p-4 sm:p-5 shadow-2xs space-y-2">

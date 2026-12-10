@@ -50,8 +50,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useLang } from "@/i18n/LanguageProvider";
 import { toast } from "sonner";
 import { schemes } from "@/data/schemes";
+import { getDesktopCreatorAvatar, getDesktopCreatorDesignation } from "@/data/desktop-applicant-creators";
 import schemeLogoFallback from "@/assets/kpi-3d/schemes.png";
-import { mockBeneficiaries, type BeneficiaryApplicant } from "./admin.beneficiaries";
+import {
+  getApplicantAvatarPalette,
+  mockBeneficiaries,
+  type BeneficiaryApplicant,
+} from "./admin.Applicants";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -140,21 +145,15 @@ const CREATOR_NAME_MAP: Record<string, string> = {
   "citizen self": "Arjun K.",
 };
 
-const CREATOR_DESIGNATIONS: Record<string, string> = {
-  "Vishnu P.": "District Coordinator",
-  "Anitha K.": "Mandalam Coordinator",
-  "Rahul M.": "Booth Member",
-  "Nithya S.": "Booth Member",
-  "Meera R.": "Ward Member",
-  "Arjun K.": "Booth President",
-};
-
-function resolveCreatorInfo(raw?: string): { name: string; designation: string } {
+function resolveCreatorInfo(raw?: string): { name: string; designation: string; avatar: string } {
   const cleaned = (raw ?? "").trim();
   const mapped = CREATOR_NAME_MAP[cleaned.toLowerCase()];
   const normalizedName = mapped || cleaned || "Rahul M.";
-  const designation = CREATOR_DESIGNATIONS[normalizedName] || "Booth Member";
-  return { name: normalizedName, designation };
+  return {
+    name: normalizedName,
+    designation: getDesktopCreatorDesignation(normalizedName),
+    avatar: getDesktopCreatorAvatar(normalizedName),
+  };
 }
 
 const mockApplicantProfiles: Record<string, ApplicantProfileData> = {
@@ -1080,9 +1079,9 @@ function ApplicantProfileDetailsPage() {
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link
-              to="/admin/beneficiaries"
+              to="/admin/Applicants"
               className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-2xs transition-all hover:bg-muted hover:text-primary cursor-pointer"
-              title={lang === "ml" ? "ഗുണഭോക്താക്കളുടെ പട്ടികയിലേക്ക് തിരികെ പോകുക" : "Back to Applicant Profiles"}
+              title={lang === "ml" ? "അപേക്ഷകരുടെ പട്ടികയിലേക്ക് തിരികെ പോകുക" : "Back to Applicants"}
             >
               <ArrowLeft className="h-4 w-4" />
             </Link>
@@ -1099,7 +1098,7 @@ function ApplicantProfileDetailsPage() {
       <div className="flex items-center justify-between gap-3 sm:hidden border-b border-border/70 pb-3">
         <div className="flex items-center gap-2.5">
           <Link
-            to="/admin/beneficiaries"
+            to="/admin/Applicants"
             className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-2xs"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -1116,7 +1115,9 @@ function ApplicantProfileDetailsPage() {
         <div className="rounded-xl border border-border bg-card p-3.5 sm:p-4 shadow-xs">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
-              <div className="flex h-13 w-13 shrink-0 items-center justify-center rounded-full bg-orange-100 text-orange-600 border border-orange-200/60 dark:bg-orange-950/60 dark:text-orange-400 dark:border-orange-900/50 font-display text-xl font-extrabold uppercase shadow-2xs">
+              <div
+                className={`flex h-13 w-13 shrink-0 items-center justify-center rounded-full border font-display text-xl font-extrabold uppercase shadow-2xs ${getApplicantAvatarPalette(`${profile.id}:${profile.fullName}`)}`}
+              >
                 {profile.fullName.slice(0, 2)}
               </div>
               <div className="space-y-0.5">
@@ -1139,8 +1140,12 @@ function ApplicantProfileDetailsPage() {
                   {(() => {
                     const creator = resolveCreatorInfo(profile.createdBy);
                     return (
-                      <span className="flex items-center gap-1">
-                        <UserCheck className="h-3.5 w-3.5 text-primary" />
+                      <span className="flex items-center gap-1.5">
+                        <img
+                          src={creator.avatar}
+                          alt={creator.name}
+                          className="h-6 w-6 shrink-0 rounded-full border border-border/50 object-cover"
+                        />
                         <span>
                           {lang === "ml" ? "സൃഷ്ടിച്ചത്:" : "Created by:"}{" "}
                           <strong className="text-foreground">{creator.name}</strong>{" "}
@@ -1424,7 +1429,9 @@ function ApplicantProfileDetailsPage() {
                             <tr key={b.id} className="hover:bg-muted/40 transition-colors">
                               <td className="p-3">
                                 <div className="flex items-center gap-2.5">
-                                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-orange-100/80 dark:bg-orange-950/60 border border-orange-200/80 dark:border-orange-900/50 text-[#ff5500] dark:text-orange-400 font-extrabold text-xs shadow-2xs">
+                                  <div
+                                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border font-extrabold text-xs shadow-2xs ${getApplicantAvatarPalette(`${b.id}:${b.applicantName}`)}`}
+                                  >
                                     {initials}
                                   </div>
                                   <div className="min-w-0">
@@ -1477,10 +1484,19 @@ function ApplicantProfileDetailsPage() {
                                 </span>
                               </td>
                               <td className="p-3 whitespace-nowrap">
-                                <p className="font-bold text-foreground">{creator.name}</p>
-                                <p className="text-[10px] text-muted-foreground font-medium">
-                                  {creator.designation}
-                                </p>
+                                <div className="flex items-center gap-2.5">
+                                  <img
+                                    src={creator.avatar}
+                                    alt={creator.name}
+                                    className="h-8 w-8 shrink-0 rounded-full border border-border/50 object-cover"
+                                  />
+                                  <div className="min-w-0">
+                                    <p className="truncate font-bold text-foreground">{creator.name}</p>
+                                    <p className="truncate text-[10px] font-medium text-muted-foreground">
+                                      {creator.designation}
+                                    </p>
+                                  </div>
+                                </div>
                               </td>
                               <td className="p-3 text-center" onClick={(e) => e.stopPropagation()}>
                                 <DropdownMenu>
@@ -1812,10 +1828,19 @@ function ApplicantProfileDetailsPage() {
                             const assisted = resolveCreatorInfo(app.createdBy);
                             return (
                               <td key={colKey} className="px-3.5 py-3 whitespace-nowrap">
-                                <p className="font-bold text-foreground leading-tight">{assisted.name}</p>
-                                <p className="text-[10px] text-muted-foreground font-medium leading-tight">
-                                  {assisted.designation}
-                                </p>
+                                <div className="flex items-center gap-2.5">
+                                  <img
+                                    src={assisted.avatar}
+                                    alt={assisted.name}
+                                    className="h-7 w-7 shrink-0 rounded-full border border-border/50 object-cover"
+                                  />
+                                  <div className="min-w-0">
+                                    <p className="truncate font-bold leading-tight text-foreground">{assisted.name}</p>
+                                    <p className="truncate text-[10px] font-medium leading-tight text-muted-foreground">
+                                      {assisted.designation}
+                                    </p>
+                                  </div>
+                                </div>
                               </td>
                             );
                           }

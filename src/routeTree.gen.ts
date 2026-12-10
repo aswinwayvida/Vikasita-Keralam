@@ -19,15 +19,19 @@ import { Route as JanashabdamRouteImport } from './routes/janashabdam'
 import { Route as MobileRouteImport } from './routes/mobile'
 import { Route as VolunteerRouteImport } from './routes/volunteer'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as AdminApplicantsRouteImport } from './routes/admin.Applicants'
 import { Route as AdminApplicationsRouteImport } from './routes/admin.applications'
 import { Route as AdminBeneficiariesRouteImport } from './routes/admin.beneficiaries'
 import { Route as AdminBeneficiariesListRouteImport } from './routes/admin.beneficiaries-list'
 import { Route as AdminConnectionsRouteImport } from './routes/admin.connections'
 import { Route as AdminCopilotRouteImport } from './routes/admin.copilot'
 import { Route as AdminGrowthRouteImport } from './routes/admin.growth'
+import { Route as AdminHelpRequestsRouteImport } from './routes/admin.help-requests'
 import { Route as AdminIssuesRouteImport } from './routes/admin.issues'
+import { Route as AdminNeedsAttentionRouteImport } from './routes/admin.needs-attention'
 import { Route as AdminNotificationsRouteImport } from './routes/admin.notifications'
 import { Route as AdminPublicPulseRouteImport } from './routes/admin.public-pulse'
+import { Route as AdminRecentActivityRouteImport } from './routes/admin.recent-activity'
 import { Route as AdminSchemesRouteImport } from './routes/admin.schemes'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as AdminVolunteersRouteImport } from './routes/admin.volunteers'
@@ -45,6 +49,7 @@ import { Route as AdminApplicantsApplicantIdRouteImport } from './routes/admin.a
 import { Route as AdminApplicationsApplicationIdRouteImport } from './routes/admin.applications_.$applicationId'
 import { Route as AdminApplicationsNewRouteImport } from './routes/admin.applications_.new'
 import { Route as AdminGrowthHelpdeskIdRouteImport } from './routes/admin.growth_.$helpdeskId'
+import { Route as AdminHelpRequestsRequestIdRouteImport } from './routes/admin.help-requests_.$requestId'
 import { Route as AdminSchemesSchemeIdRouteImport } from './routes/admin.schemes_.$schemeId'
 import { Route as AdminSchemesNewRouteImport } from './routes/admin.schemes_.new'
 import { Route as AdminSettingsAssignRoleRouteImport } from './routes/admin.settings_.assign-role'
@@ -106,6 +111,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminApplicantsRoute = AdminApplicantsRouteImport.update({
+  id: '/Applicants',
+  path: '/Applicants',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminApplicationsRoute = AdminApplicationsRouteImport.update({
   id: '/applications',
   path: '/applications',
@@ -136,9 +146,19 @@ const AdminGrowthRoute = AdminGrowthRouteImport.update({
   path: '/growth',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminHelpRequestsRoute = AdminHelpRequestsRouteImport.update({
+  id: '/help-requests',
+  path: '/help-requests',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminIssuesRoute = AdminIssuesRouteImport.update({
   id: '/issues',
   path: '/issues',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminNeedsAttentionRoute = AdminNeedsAttentionRouteImport.update({
+  id: '/needs-attention',
+  path: '/needs-attention',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminNotificationsRoute = AdminNotificationsRouteImport.update({
@@ -149,6 +169,11 @@ const AdminNotificationsRoute = AdminNotificationsRouteImport.update({
 const AdminPublicPulseRoute = AdminPublicPulseRouteImport.update({
   id: '/public-pulse',
   path: '/public-pulse',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminRecentActivityRoute = AdminRecentActivityRouteImport.update({
+  id: '/recent-activity',
+  path: '/recent-activity',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminSchemesRoute = AdminSchemesRouteImport.update({
@@ -239,6 +264,12 @@ const AdminGrowthHelpdeskIdRoute = AdminGrowthHelpdeskIdRouteImport.update({
   path: '/growth/$helpdeskId',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminHelpRequestsRequestIdRoute =
+  AdminHelpRequestsRequestIdRouteImport.update({
+    id: '/help-requests_/$requestId',
+    path: '/help-requests/$requestId',
+    getParentRoute: () => AdminRoute,
+  } as any)
 const AdminSchemesSchemeIdRoute = AdminSchemesSchemeIdRouteImport.update({
   id: '/schemes_/$schemeId',
   path: '/schemes/$schemeId',
@@ -303,15 +334,19 @@ export interface FileRoutesByFullPath {
   '/janashabdam': typeof JanashabdamRouteWithChildren
   '/mobile': typeof MobileRoute
   '/volunteer': typeof VolunteerRoute
+  '/admin/Applicants': typeof AdminApplicantsRoute
   '/admin/applications': typeof AdminApplicationsRoute
   '/admin/beneficiaries': typeof AdminBeneficiariesRoute
   '/admin/beneficiaries-list': typeof AdminBeneficiariesListRoute
   '/admin/connections': typeof AdminConnectionsRoute
   '/admin/copilot': typeof AdminCopilotRoute
   '/admin/growth': typeof AdminGrowthRoute
+  '/admin/help-requests': typeof AdminHelpRequestsRoute
   '/admin/issues': typeof AdminIssuesRoute
+  '/admin/needs-attention': typeof AdminNeedsAttentionRoute
   '/admin/notifications': typeof AdminNotificationsRoute
   '/admin/public-pulse': typeof AdminPublicPulseRoute
+  '/admin/recent-activity': typeof AdminRecentActivityRoute
   '/admin/schemes': typeof AdminSchemesRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/volunteers': typeof AdminVolunteersRoute
@@ -330,6 +365,7 @@ export interface FileRoutesByFullPath {
   '/admin/applications/$applicationId': typeof AdminApplicationsApplicationIdRoute
   '/admin/applications/new': typeof AdminApplicationsNewRoute
   '/admin/growth/$helpdeskId': typeof AdminGrowthHelpdeskIdRoute
+  '/admin/help-requests/$requestId': typeof AdminHelpRequestsRequestIdRoute
   '/admin/schemes/$schemeId': typeof AdminSchemesSchemeIdRoute
   '/admin/schemes/new': typeof AdminSchemesNewRoute
   '/admin/settings/assign-role': typeof AdminSettingsAssignRoleRoute
@@ -349,15 +385,19 @@ export interface FileRoutesByTo {
   '/helpdesk': typeof HelpdeskRoute
   '/mobile': typeof MobileRoute
   '/volunteer': typeof VolunteerRoute
+  '/admin/Applicants': typeof AdminApplicantsRoute
   '/admin/applications': typeof AdminApplicationsRoute
   '/admin/beneficiaries': typeof AdminBeneficiariesRoute
   '/admin/beneficiaries-list': typeof AdminBeneficiariesListRoute
   '/admin/connections': typeof AdminConnectionsRoute
   '/admin/copilot': typeof AdminCopilotRoute
   '/admin/growth': typeof AdminGrowthRoute
+  '/admin/help-requests': typeof AdminHelpRequestsRoute
   '/admin/issues': typeof AdminIssuesRoute
+  '/admin/needs-attention': typeof AdminNeedsAttentionRoute
   '/admin/notifications': typeof AdminNotificationsRoute
   '/admin/public-pulse': typeof AdminPublicPulseRoute
+  '/admin/recent-activity': typeof AdminRecentActivityRoute
   '/admin/schemes': typeof AdminSchemesRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/volunteers': typeof AdminVolunteersRoute
@@ -376,6 +416,7 @@ export interface FileRoutesByTo {
   '/admin/applications/$applicationId': typeof AdminApplicationsApplicationIdRoute
   '/admin/applications/new': typeof AdminApplicationsNewRoute
   '/admin/growth/$helpdeskId': typeof AdminGrowthHelpdeskIdRoute
+  '/admin/help-requests/$requestId': typeof AdminHelpRequestsRequestIdRoute
   '/admin/schemes/$schemeId': typeof AdminSchemesSchemeIdRoute
   '/admin/schemes/new': typeof AdminSchemesNewRoute
   '/admin/settings/assign-role': typeof AdminSettingsAssignRoleRoute
@@ -398,15 +439,19 @@ export interface FileRoutesById {
   '/janashabdam': typeof JanashabdamRouteWithChildren
   '/mobile': typeof MobileRoute
   '/volunteer': typeof VolunteerRoute
+  '/admin/Applicants': typeof AdminApplicantsRoute
   '/admin/applications': typeof AdminApplicationsRoute
   '/admin/beneficiaries': typeof AdminBeneficiariesRoute
   '/admin/beneficiaries-list': typeof AdminBeneficiariesListRoute
   '/admin/connections': typeof AdminConnectionsRoute
   '/admin/copilot': typeof AdminCopilotRoute
   '/admin/growth': typeof AdminGrowthRoute
+  '/admin/help-requests': typeof AdminHelpRequestsRoute
   '/admin/issues': typeof AdminIssuesRoute
+  '/admin/needs-attention': typeof AdminNeedsAttentionRoute
   '/admin/notifications': typeof AdminNotificationsRoute
   '/admin/public-pulse': typeof AdminPublicPulseRoute
+  '/admin/recent-activity': typeof AdminRecentActivityRoute
   '/admin/schemes': typeof AdminSchemesRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/volunteers': typeof AdminVolunteersRoute
@@ -425,6 +470,7 @@ export interface FileRoutesById {
   '/admin/applications_/$applicationId': typeof AdminApplicationsApplicationIdRoute
   '/admin/applications_/new': typeof AdminApplicationsNewRoute
   '/admin/growth_/$helpdeskId': typeof AdminGrowthHelpdeskIdRoute
+  '/admin/help-requests_/$requestId': typeof AdminHelpRequestsRequestIdRoute
   '/admin/schemes_/$schemeId': typeof AdminSchemesSchemeIdRoute
   '/admin/schemes_/new': typeof AdminSchemesNewRoute
   '/admin/settings_/assign-role': typeof AdminSettingsAssignRoleRoute
@@ -448,15 +494,19 @@ export interface FileRouteTypes {
     | '/janashabdam'
     | '/mobile'
     | '/volunteer'
+    | '/admin/Applicants'
     | '/admin/applications'
     | '/admin/beneficiaries'
     | '/admin/beneficiaries-list'
     | '/admin/connections'
     | '/admin/copilot'
     | '/admin/growth'
+    | '/admin/help-requests'
     | '/admin/issues'
+    | '/admin/needs-attention'
     | '/admin/notifications'
     | '/admin/public-pulse'
+    | '/admin/recent-activity'
     | '/admin/schemes'
     | '/admin/settings'
     | '/admin/volunteers'
@@ -475,6 +525,7 @@ export interface FileRouteTypes {
     | '/admin/applications/$applicationId'
     | '/admin/applications/new'
     | '/admin/growth/$helpdeskId'
+    | '/admin/help-requests/$requestId'
     | '/admin/schemes/$schemeId'
     | '/admin/schemes/new'
     | '/admin/settings/assign-role'
@@ -494,15 +545,19 @@ export interface FileRouteTypes {
     | '/helpdesk'
     | '/mobile'
     | '/volunteer'
+    | '/admin/Applicants'
     | '/admin/applications'
     | '/admin/beneficiaries'
     | '/admin/beneficiaries-list'
     | '/admin/connections'
     | '/admin/copilot'
     | '/admin/growth'
+    | '/admin/help-requests'
     | '/admin/issues'
+    | '/admin/needs-attention'
     | '/admin/notifications'
     | '/admin/public-pulse'
+    | '/admin/recent-activity'
     | '/admin/schemes'
     | '/admin/settings'
     | '/admin/volunteers'
@@ -521,6 +576,7 @@ export interface FileRouteTypes {
     | '/admin/applications/$applicationId'
     | '/admin/applications/new'
     | '/admin/growth/$helpdeskId'
+    | '/admin/help-requests/$requestId'
     | '/admin/schemes/$schemeId'
     | '/admin/schemes/new'
     | '/admin/settings/assign-role'
@@ -542,15 +598,19 @@ export interface FileRouteTypes {
     | '/janashabdam'
     | '/mobile'
     | '/volunteer'
+    | '/admin/Applicants'
     | '/admin/applications'
     | '/admin/beneficiaries'
     | '/admin/beneficiaries-list'
     | '/admin/connections'
     | '/admin/copilot'
     | '/admin/growth'
+    | '/admin/help-requests'
     | '/admin/issues'
+    | '/admin/needs-attention'
     | '/admin/notifications'
     | '/admin/public-pulse'
+    | '/admin/recent-activity'
     | '/admin/schemes'
     | '/admin/settings'
     | '/admin/volunteers'
@@ -569,6 +629,7 @@ export interface FileRouteTypes {
     | '/admin/applications_/$applicationId'
     | '/admin/applications_/new'
     | '/admin/growth_/$helpdeskId'
+    | '/admin/help-requests_/$requestId'
     | '/admin/schemes_/$schemeId'
     | '/admin/schemes_/new'
     | '/admin/settings_/assign-role'
@@ -669,6 +730,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/Applicants': {
+      id: '/admin/Applicants'
+      path: '/Applicants'
+      fullPath: '/admin/Applicants'
+      preLoaderRoute: typeof AdminApplicantsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/applications': {
       id: '/admin/applications'
       path: '/applications'
@@ -711,11 +779,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminGrowthRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/help-requests': {
+      id: '/admin/help-requests'
+      path: '/help-requests'
+      fullPath: '/admin/help-requests'
+      preLoaderRoute: typeof AdminHelpRequestsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/issues': {
       id: '/admin/issues'
       path: '/issues'
       fullPath: '/admin/issues'
       preLoaderRoute: typeof AdminIssuesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/needs-attention': {
+      id: '/admin/needs-attention'
+      path: '/needs-attention'
+      fullPath: '/admin/needs-attention'
+      preLoaderRoute: typeof AdminNeedsAttentionRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/notifications': {
@@ -730,6 +812,13 @@ declare module '@tanstack/react-router' {
       path: '/public-pulse'
       fullPath: '/admin/public-pulse'
       preLoaderRoute: typeof AdminPublicPulseRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/recent-activity': {
+      id: '/admin/recent-activity'
+      path: '/recent-activity'
+      fullPath: '/admin/recent-activity'
+      preLoaderRoute: typeof AdminRecentActivityRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/schemes': {
@@ -851,6 +940,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminGrowthHelpdeskIdRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/help-requests_/$requestId': {
+      id: '/admin/help-requests_/$requestId'
+      path: '/help-requests/$requestId'
+      fullPath: '/admin/help-requests/$requestId'
+      preLoaderRoute: typeof AdminHelpRequestsRequestIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/schemes_/$schemeId': {
       id: '/admin/schemes_/$schemeId'
       path: '/schemes/$schemeId'
@@ -925,15 +1021,19 @@ declare module '@tanstack/react-router' {
 }
 
 interface AdminRouteChildren {
+  AdminApplicantsRoute: typeof AdminApplicantsRoute
   AdminApplicationsRoute: typeof AdminApplicationsRoute
   AdminBeneficiariesRoute: typeof AdminBeneficiariesRoute
   AdminBeneficiariesListRoute: typeof AdminBeneficiariesListRoute
   AdminConnectionsRoute: typeof AdminConnectionsRoute
   AdminCopilotRoute: typeof AdminCopilotRoute
   AdminGrowthRoute: typeof AdminGrowthRoute
+  AdminHelpRequestsRoute: typeof AdminHelpRequestsRoute
   AdminIssuesRoute: typeof AdminIssuesRoute
+  AdminNeedsAttentionRoute: typeof AdminNeedsAttentionRoute
   AdminNotificationsRoute: typeof AdminNotificationsRoute
   AdminPublicPulseRoute: typeof AdminPublicPulseRoute
+  AdminRecentActivityRoute: typeof AdminRecentActivityRoute
   AdminSchemesRoute: typeof AdminSchemesRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
   AdminVolunteersRoute: typeof AdminVolunteersRoute
@@ -943,6 +1043,7 @@ interface AdminRouteChildren {
   AdminApplicationsApplicationIdRoute: typeof AdminApplicationsApplicationIdRoute
   AdminApplicationsNewRoute: typeof AdminApplicationsNewRoute
   AdminGrowthHelpdeskIdRoute: typeof AdminGrowthHelpdeskIdRoute
+  AdminHelpRequestsRequestIdRoute: typeof AdminHelpRequestsRequestIdRoute
   AdminSchemesSchemeIdRoute: typeof AdminSchemesSchemeIdRoute
   AdminSchemesNewRoute: typeof AdminSchemesNewRoute
   AdminSettingsAssignRoleRoute: typeof AdminSettingsAssignRoleRoute
@@ -956,15 +1057,19 @@ interface AdminRouteChildren {
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminApplicantsRoute: AdminApplicantsRoute,
   AdminApplicationsRoute: AdminApplicationsRoute,
   AdminBeneficiariesRoute: AdminBeneficiariesRoute,
   AdminBeneficiariesListRoute: AdminBeneficiariesListRoute,
   AdminConnectionsRoute: AdminConnectionsRoute,
   AdminCopilotRoute: AdminCopilotRoute,
   AdminGrowthRoute: AdminGrowthRoute,
+  AdminHelpRequestsRoute: AdminHelpRequestsRoute,
   AdminIssuesRoute: AdminIssuesRoute,
+  AdminNeedsAttentionRoute: AdminNeedsAttentionRoute,
   AdminNotificationsRoute: AdminNotificationsRoute,
   AdminPublicPulseRoute: AdminPublicPulseRoute,
+  AdminRecentActivityRoute: AdminRecentActivityRoute,
   AdminSchemesRoute: AdminSchemesRoute,
   AdminSettingsRoute: AdminSettingsRoute,
   AdminVolunteersRoute: AdminVolunteersRoute,
@@ -974,6 +1079,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminApplicationsApplicationIdRoute: AdminApplicationsApplicationIdRoute,
   AdminApplicationsNewRoute: AdminApplicationsNewRoute,
   AdminGrowthHelpdeskIdRoute: AdminGrowthHelpdeskIdRoute,
+  AdminHelpRequestsRequestIdRoute: AdminHelpRequestsRequestIdRoute,
   AdminSchemesSchemeIdRoute: AdminSchemesSchemeIdRoute,
   AdminSchemesNewRoute: AdminSchemesNewRoute,
   AdminSettingsAssignRoleRoute: AdminSettingsAssignRoleRoute,
