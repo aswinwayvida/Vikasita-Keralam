@@ -16,6 +16,7 @@ import {
   ArrowUpDown,
   Columns3,
   Filter,
+  SlidersHorizontal,
   X,
   ChevronDown,
   Check,
@@ -26,6 +27,7 @@ import {
   MessageCircle,
   Clock,
   FileCheck,
+  FileText,
   Send,
   CheckCircle2,
   XCircle,
@@ -71,6 +73,11 @@ import {
 } from "@/data/users";
 import { adminApplications } from "@/data/admin-applications";
 import { schemes } from "@/data/schemes";
+import {
+  getDesktopCreatorAvatar,
+  getDesktopCreatorDesignation,
+  getDesktopCreatorUserId,
+} from "@/data/desktop-applicant-creators";
 import { districts, getDistrictName, panchayats, constituencies, getWardsForLocalBody } from "@/data/geo";
 import { StagePill, applicationStatuses, getApplicantName, getApplicantInitials, getApplicantAvatarStyle } from "./admin.applications";
 import { useLang } from "@/i18n/LanguageProvider";
@@ -142,6 +149,37 @@ function getUserDesignationWithLocation(
   return baseDesig;
 }
 
+function buildDesktopCreatorUser(name: string): ManagedUser {
+  const designation = getDesktopCreatorDesignation(name);
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, ".").replace(/^\.+|\.+$/g, "");
+  return {
+    id: getDesktopCreatorUserId(name),
+    name,
+    nameMl: name,
+    category: "bjp_member",
+    categoryLabelEn: "BJP Member",
+    categoryLabelMl: "ബി.ജെ.പി അംഗം",
+    designationEn: designation,
+    designationMl: designation,
+    mobile: "9847012345",
+    email: `${slug}@bjpkerala.org`,
+    districtId: "tvm",
+    districtNameEn: "Thiruvananthapuram",
+    districtNameMl: "തിരുവനന്തപുരം",
+    constituencyEn: "Thiruvananthapuram",
+    constituencyMl: "തിരുവനന്തപുരം",
+    status: "Active",
+    joinedDate: "2023-01-01",
+    assignedRole: designation,
+    avatarUrl: getDesktopCreatorAvatar(name),
+    regionEn: "Southern Region",
+    regionMl: "തെക്കൻ മേഖല",
+    orgLevel: "Booth",
+    orgDistrictEn: "Thiruvananthapuram City",
+    orgDistrictMl: "തിരുവനന്തപുരം സിറ്റി",
+  };
+}
+
 function UserDetailsPage() {
   const { lang } = useLang();
   const tr = (en: string, ml: string) => (lang === "ml" ? ml : en);
@@ -154,6 +192,10 @@ function UserDetailsPage() {
     if (userId) {
       const found = users.find((u) => u.id === userId);
       if (found) return found;
+      if (userId.startsWith("desk-user:")) {
+        const creatorName = decodeURIComponent(userId.slice("desk-user:".length));
+        if (creatorName) return buildDesktopCreatorUser(creatorName);
+      }
     }
     return users[0]; // fallback to first user
   }, [users, userId]);
@@ -760,6 +802,8 @@ function AssistedApplications({ userId, lang }: { userId: string; lang: "en" | "
   const [draftSort, setDraftSort] = useState<typeof sort>({ key: "date", order: "desc" });
   const [filters, setFilters] = useState<{
     date: string;
+    department?: string[];
+    mandalam?: string[];
     scheme: string[];
     category: string[];
     district: string[];
@@ -769,6 +813,8 @@ function AssistedApplications({ userId, lang }: { userId: string; lang: "en" | "
     creator: string[];
   }>({
     date: "all",
+    department: [],
+    mandalam: [],
     scheme: [],
     category: [],
     district: [],
@@ -780,6 +826,8 @@ function AssistedApplications({ userId, lang }: { userId: string; lang: "en" | "
   const [draftFilters, setDraftFilters] = useState(filters);
   const [columnsOpen, setColumnsOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [combinedFilterOpen, setCombinedFilterOpen] = useState(false);
+  const [combinedFilterTab, setCombinedFilterTab] = useState<"status" | "location" | "scheme" | "sort">("status");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [columnOrder, setColumnOrder] = useState<AssistedColumn[]>(() => assistedColumns.map(column => column.id));
@@ -982,12 +1030,19 @@ function AssistedApplications({ userId, lang }: { userId: string; lang: "en" | "
     return { applications, approved, rejected, inReview, pending };
   }, [allRows]);
 
+  const activeStageValues = useMemo(
+    () => stage.flatMap(value => value === "Beneficiaries" ? ["Approved", "Submitted"] : [value]),
+    [stage],
+  );
+
   const filtered = useMemo(() => {
     const search = query.trim().toLocaleLowerCase();
     const collator = new Intl.Collator(lang, { sensitivity: "base" });
     const value = (row: typeof allRows[number]): string | number => sort.key === "date" ? row.application.createdAt : sort.key === "updated" ? row.updated : sort.key === "name" ? getApplicantName(row.application.applicant, lang) : sort.key === "scheme" ? row.scheme?.[lang] || "" : sort.key === "category" ? row.scheme?.category || "" : sort.key === "district" ? getDistrictName(row.application.districtId, lang) : sort.key === "mandalam" ? row.mandalam?.[lang] || "" : sort.key === "localBody" ? row.localBodyDisplay[lang] : sort.key === "ward" ? row.ward?.number ?? -1 : sort.key === "creator" ? row.application.reviewer : applicationStatuses.indexOf(row.status as typeof applicationStatuses[number]);
     return allRows.filter(row =>
-      (!stage.length || stage.includes(row.status)) &&
+      (!activeStageValues.length || activeStageValues.includes(row.status)) &&
+      (!(filters.department || []).length || (filters.department || []).includes(row.scheme?.ministry?.[lang] || "")) &&
+      (!(filters.mandalam || []).length || (filters.mandalam || []).includes(row.mandalam?.[lang] || "")) &&
       (!filters.scheme.length || filters.scheme.includes(row.application.schemeId)) &&
       (!filters.category.length || filters.category.includes(row.scheme?.category || "")) &&
       (!filters.district.length || filters.district.includes(row.application.districtId)) &&
@@ -998,11 +1053,107 @@ function AssistedApplications({ userId, lang }: { userId: string; lang: "en" | "
       (filters.date === "all" || (filters.date === "today" ? new Date(row.application.createdAt).toDateString() === new Date().toDateString() : Date.parse(row.application.createdAt) >= Date.now() - Number(filters.date) * 86400000)) &&
       (!search || [row.application.applicant, getApplicantName(row.application.applicant, lang), row.scheme?.en, row.scheme?.ml, row.application.reference, getDistrictName(row.application.districtId, lang), row.localBodyDisplay.en, row.localBodyDisplay.ml, row.wardDisplay.en, row.wardDisplay.ml].some(item => item?.toLocaleLowerCase().includes(search)))
     ).sort((a, b) => { const av = value(a), bv = value(b); if (av === "" || av === -1 || bv === "" || bv === -1) return av === bv ? 0 : av === "" || av === -1 ? 1 : -1; return (sort.order === "asc" ? 1 : -1) * (typeof av === "number" && typeof bv === "number" ? av - bv : collator.compare(String(av), String(bv))); });
-  }, [allRows, query, stage, sort, filters, lang]);
+  }, [allRows, query, stage, activeStageValues, sort, filters, lang]);
 
   const pages = Math.max(1, Math.ceil(filtered.length / 10));
   const shown = filtered.slice((page - 1) * 10, page * 10);
   const statuses = [...new Set(allRows.map(row => row.status))].sort();
+
+  const assistedFilterFieldOptions = (
+    key: "scheme" | "category" | "department" | "mandalam" | "district" | "localBody" | "ward" | "area" | "creator",
+  ) => {
+    const values = Array.from(new Set(allRows.map(row =>
+      key === "scheme" ? row.application.schemeId
+        : key === "category" ? row.scheme?.category || ""
+        : key === "department" ? row.scheme?.ministry?.[lang] || ""
+        : key === "mandalam" ? row.mandalam?.[lang] || ""
+        : key === "district" ? row.application.districtId
+        : key === "localBody" ? row.localBodyDisplay[lang]
+        : key === "ward" ? row.wardDisplay[lang]
+        : key === "creator" ? row.application.reviewer
+        : row.area
+    ).filter(value => value && value !== "—")));
+    return values
+      .map(value => ({
+        value,
+        label: key === "scheme"
+          ? schemes.find(item => item.id === value)?.[lang] || value
+          : key === "district"
+            ? getDistrictName(value, lang)
+            : value,
+      }))
+      .sort((a, b) => a.label.localeCompare(b.label, lang));
+  };
+  const combinedFilterActive =
+    stage.length > 0 ||
+    filters.date !== "all" ||
+    [filters.department || [], filters.mandalam || [], filters.scheme, filters.category, filters.district, filters.localBody, filters.ward, filters.area, filters.creator].some(
+      (value) => value.length > 0,
+    ) ||
+    sort.key !== "date" ||
+    sort.order !== "desc";
+  const profileUser = useMemo(
+    () => loadManagedDesktopUsers().find(user => user.id === userId) || mockUsers.find(user => user.id === userId),
+    [userId],
+  );
+  const profileRoleText = `${(profileUser as any)?.assignedRole || ""} ${(profileUser as any)?.designationEn || ""}`.toLowerCase();
+  const isWardScopeUser = profileRoleText.includes("ward");
+  const isAreaScopeUser = !isWardScopeUser && profileRoleText.includes("area");
+  const locationTabAvailable = !isWardScopeUser;
+  const profileAreaLabel =
+    (profileUser as any)?.areaEn ||
+    (profileUser as any)?.areaMl ||
+    (profileUser as any)?.localBodyEn ||
+    "—";
+  const profileOrgDistrictLabel =
+    (profileUser as any)?.orgDistrictEn ||
+    (profileUser as any)?.districtNameEn ||
+    "—";
+  const selectedMandalamValues = draftFilters.mandalam || [];
+  const selectedAreaValues = draftFilters.area || [];
+  const selectedDepartmentValues = draftFilters.department || [];
+  const selectedCategoryValues = draftFilters.category || [];
+  const locationMandalamOptions = assistedFilterFieldOptions("mandalam");
+  const locationAreaOptions = assistedFilterFieldOptions("area").filter(option =>
+    !selectedMandalamValues.length ||
+    allRows.some(row =>
+      selectedMandalamValues.includes(row.mandalam?.[lang] || "") && row.area === option.value
+    )
+  );
+  const locationWardOptions = assistedFilterFieldOptions("ward").filter(option =>
+    !selectedAreaValues.length ||
+    allRows.some(row =>
+      selectedAreaValues.includes(row.area) && row.wardDisplay[lang] === option.value
+    )
+  );
+  const areaScopedWardOptions = assistedFilterFieldOptions("ward").filter(option =>
+    profileAreaLabel === "—" ||
+    allRows.some(row => row.area === profileAreaLabel && row.wardDisplay[lang] === option.value)
+  );
+  const schemeDepartmentOptions = assistedFilterFieldOptions("department");
+  const schemeCategoryOptions = assistedFilterFieldOptions("category").filter(option =>
+    !selectedDepartmentValues.length ||
+    allRows.some(row =>
+      selectedDepartmentValues.includes(row.scheme?.ministry?.[lang] || "") &&
+      (row.scheme?.category || "") === option.value
+    )
+  );
+  const schemeOptions = assistedFilterFieldOptions("scheme").filter(option => {
+    const row = allRows.find(item => item.application.schemeId === option.value);
+    if (!row) return false;
+    if (selectedDepartmentValues.length && !selectedDepartmentValues.includes(row.scheme?.ministry?.[lang] || "")) return false;
+    if (selectedCategoryValues.length && !selectedCategoryValues.includes(row.scheme?.category || "")) return false;
+    return true;
+  });
+  const assistedStatusOptions: { label: string; values: string[]; color: string }[] = [
+    { label: tr("All Statuses", "എല്ലാ സ്ഥിതികളും"), values: [], color: "#ff6900" },
+    { label: tr("Received", "ലഭിച്ചു"), values: ["Received"], color: "#0ea5e9" },
+    { label: tr("Documents Verified", "രേഖകൾ പരിശോധിച്ചു"), values: ["Document Verified"], color: "#8b5cf6" },
+    { label: tr("Applied", "അപേക്ഷിച്ചു"), values: ["Applied"], color: "#3b82f6" },
+    { label: tr("In Review", "പരിശോധനയിൽ"), values: ["In Review"], color: "#f59e0b" },
+    { label: tr("Rejected", "നിരസിച്ചു"), values: ["Rejected"], color: "#ef4444" },
+    { label: tr("Beneficiaries", "ഗുണഭോക്താക്കൾ"), values: ["Approved", "Submitted"], color: "#10b981" },
+  ];
 
   const getPageNumbers = () => {
     const maxButtons = 7;
@@ -1233,19 +1384,29 @@ function AssistedApplications({ userId, lang }: { userId: string; lang: "en" | "
         </button>
 
         {/* 3. Sort Action */}
-        <Popover open={sortOpen} onOpenChange={open => { if (open) setDraftSort(sort); setSortOpen(open); }}>
+        <Popover
+          open={false}
+          onOpenChange={(open) => {
+            if (!open) return;
+            setDraftStage(stage);
+            setDraftFilters(filters);
+            setDraftSort(sort);
+            setCombinedFilterTab("status");
+            setCombinedFilterOpen(true);
+          }}
+        >
           <PopoverTrigger asChild>
             <button
               type="button"
               className={cn(
-                "inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-xs font-bold transition-colors shadow-2xs cursor-pointer",
-                (sort.key !== "date" || sort.order !== "desc")
-                  ? "border-orange-500 bg-white text-orange-600 dark:bg-slate-900"
-                  : "border-slate-200/90 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                "inline-flex h-8 items-center gap-1.5 rounded-md border px-3.5 text-xs font-bold transition-colors shadow-2xs cursor-pointer",
+                combinedFilterActive
+                  ? "border-orange-300 bg-white text-slate-900 dark:border-orange-800 dark:bg-slate-900 dark:text-white"
+                  : "border-slate-200/90 bg-white text-slate-900 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
               )}
             >
-              <ArrowUpDown className="h-3.5 w-3.5" />
-              {tr("Sort", "ക്രമീകരിക്കുക")}
+              <SlidersHorizontal className="h-3.5 w-3.5 text-orange-500" />
+              {tr("Filter", "ഫിൽട്ടർ")}
             </button>
           </PopoverTrigger>
           <PopoverContent align="end" className="w-72 space-y-3.5 rounded-xl border border-border bg-white p-4 shadow-xl dark:bg-slate-900">
@@ -1281,21 +1442,6 @@ function AssistedApplications({ userId, lang }: { userId: string; lang: "en" | "
             </div>
           </PopoverContent>
         </Popover>
-
-        {/* 4. Filter Action */}
-        <button
-          type="button"
-          onClick={() => { setDraftStage(stage); setDraftFilters(filters); setFilterOpen(true); }}
-          className={cn(
-            "inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-xs font-bold transition-colors shadow-2xs cursor-pointer",
-            (stage.length > 0 || filters.date !== "all" || [filters.scheme, filters.category, filters.district, filters.area, filters.creator].some(value => value.length > 0))
-              ? "border-orange-500 bg-white text-orange-600 dark:bg-slate-900"
-              : "border-slate-200/90 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-          )}
-        >
-          <Filter className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
-          {tr("Filter", "ഫിൽട്ടർ")}
-        </button>
 
         {/* 5. 3-Dot More Actions (Import / Export) */}
         <DropdownMenu>
@@ -1630,6 +1776,299 @@ function AssistedApplications({ userId, lang }: { userId: string; lang: "en" | "
                   {tr("Done", "പൂർത്തിയായി")}
                 </button>
               </div>
+            </div>
+          </SheetContent>
+        </Sheet>
+        <Sheet open={combinedFilterOpen} onOpenChange={setCombinedFilterOpen}>
+          <SheetContent side="right" className="flex w-full flex-col bg-card p-0 sm:max-w-lg [&>button]:hidden">
+            <SheetHeader className="border-b border-border p-5 text-left">
+              <div className="flex items-center justify-between">
+                <SheetTitle className="flex items-center gap-2 text-base font-bold">
+                  <Filter className="h-5 w-5 text-primary" />
+                  {tr("Filter & Sort", "ഫിൽട്ടർ & ക്രമീകരണം")}
+                </SheetTitle>
+                <button
+                  type="button"
+                  onClick={() => setCombinedFilterOpen(false)}
+                  className="flex h-7 w-7 items-center justify-center rounded-full border border-border text-muted-foreground hover:bg-muted"
+                  aria-label={tr("Close", "അടയ്ക്കുക")}
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {tr("Filter and sort assisted applications.", "സഹായിച്ച അപേക്ഷകൾ ഫിൽട്ടർ ചെയ്ത് ക്രമീകരിക്കുക.")}
+              </p>
+            </SheetHeader>
+
+            <div className="flex min-h-0 flex-1 overflow-hidden">
+              <nav className="w-[34%] shrink-0 border-r border-border bg-slate-50 dark:bg-slate-800/40">
+                {([
+                  { id: "status", label: tr("Status", "സ്ഥിതി"), Icon: CheckCircle2 },
+                  ...(locationTabAvailable
+                    ? [{ id: "location", label: tr("Location", "സ്ഥലം"), Icon: MapPin }]
+                    : []),
+                  { id: "scheme", label: tr("Scheme", "പദ്ധതി"), Icon: FileText },
+                  { id: "sort", label: tr("Sort", "ക്രമീകരണം"), Icon: ArrowUpDown },
+                ] as { id: "status" | "location" | "scheme" | "sort"; label: string; Icon: any }[]).map(({ id, label, Icon }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setCombinedFilterTab(id)}
+                    className={cn(
+                      "flex w-full items-center gap-1.5 border-b border-l-4 border-slate-100 px-3 py-3 text-left text-xs font-bold dark:border-slate-800",
+                      combinedFilterTab === id
+                        ? "border-l-primary bg-white text-primary dark:bg-slate-900"
+                        : "border-l-transparent text-slate-600 dark:text-slate-400",
+                    )}
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <span>{label}</span>
+                  </button>
+                ))}
+              </nav>
+
+              <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                {combinedFilterTab === "status" && (
+                  <div>
+                    <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      {tr("Application Status", "അപേക്ഷയുടെ സ്ഥിതി")}
+                    </p>
+                    <div className="space-y-1">
+                      {assistedStatusOptions.map(option => {
+                        const isSelected =
+                          option.values.length === 0
+                            ? draftStage.length === 0
+                            : draftStage.length === option.values.length &&
+                              option.values.every(value => draftStage.includes(value));
+                        return (
+                          <button
+                            key={option.label}
+                            type="button"
+                            onClick={() => setDraftStage(option.values)}
+                            className={cn(
+                              "flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-xs transition-colors",
+                              isSelected
+                                ? "bg-orange-50 font-extrabold text-slate-900 dark:bg-orange-950/30 dark:text-white"
+                                : "font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800/60",
+                            )}
+                          >
+                            <span className="flex items-center gap-2.5">
+                              <span
+                                className="h-2.5 w-2.5 shrink-0 rounded-full"
+                                style={{ backgroundColor: option.color }}
+                              />
+                              <span>{option.label}</span>
+                            </span>
+                            <span
+                              className={cn(
+                                "flex h-4.5 w-4.5 items-center justify-center rounded-full border",
+                                isSelected
+                                  ? "border-primary bg-primary text-white"
+                                  : "border-slate-300 text-transparent dark:border-slate-600",
+                              )}
+                            >
+                              <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {combinedFilterTab === "location" && (
+                  <div className="space-y-4">
+                    {isAreaScopeUser ? (
+                      <>
+                        <div className="rounded-lg border border-border bg-slate-50 px-3 py-2.5 dark:bg-slate-800/60">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                            {tr("Area", "ഏരിയ")}
+                          </p>
+                          <p className="mt-0.5 text-xs font-extrabold text-foreground">{profileAreaLabel}</p>
+                        </div>
+                        <AssistedFilterPicker
+                          label={tr("Ward", "വാർഡ്")}
+                          placeholder={tr("Select Ward", "വാർഡ് തിരഞ്ഞെടുക്കുക")}
+                          options={areaScopedWardOptions}
+                          selected={draftFilters.ward}
+                          onChange={values => setDraftFilters(current => ({ ...current, ward: values }))}
+                          lang={lang}
+                        />
+                      </>
+                    ) : (
+                      <>
+                        <div className="rounded-lg border border-border bg-slate-50 px-3 py-2.5 dark:bg-slate-800/60">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                            {tr("Organisational District", "സംഘടനാ ജില്ല")}
+                          </p>
+                          <p className="mt-0.5 text-xs font-extrabold text-foreground">{profileOrgDistrictLabel}</p>
+                        </div>
+                        <AssistedFilterPicker
+                          label={tr("Assembly Mandalam", "അസംബ്ലി മണ്ഡലം")}
+                          placeholder={tr("Select Assembly Mandalam", "മണ്ഡലം തിരഞ്ഞെടുക്കുക")}
+                          options={locationMandalamOptions}
+                          selected={draftFilters.mandalam || []}
+                          onChange={values => setDraftFilters(current => ({ ...current, mandalam: values }))}
+                          lang={lang}
+                        />
+                        <AssistedFilterPicker
+                          label={tr("Area", "ഏരിയ")}
+                          placeholder={tr("Select Area", "ഏരിയ തിരഞ്ഞെടുക്കുക")}
+                          options={locationAreaOptions}
+                          selected={draftFilters.area}
+                          onChange={values => setDraftFilters(current => ({ ...current, area: values }))}
+                          lang={lang}
+                        />
+                        <AssistedFilterPicker
+                          label={tr("Ward", "വാർഡ്")}
+                          placeholder={tr("Select Ward", "വാർഡ് തിരഞ്ഞെടുക്കുക")}
+                          options={locationWardOptions}
+                          selected={draftFilters.ward}
+                          onChange={values => setDraftFilters(current => ({ ...current, ward: values }))}
+                          lang={lang}
+                        />
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {combinedFilterTab === "scheme" && (
+                  <div className="space-y-4">
+                    <AssistedFilterPicker
+                      label={tr("Scheme Department", "പദ്ധതി വകുപ്പ്")}
+                      placeholder={tr("Select Department", "വകുപ്പ് തിരഞ്ഞെടുക്കുക")}
+                      options={schemeDepartmentOptions}
+                      selected={draftFilters.department || []}
+                      onChange={values => setDraftFilters(current => ({ ...current, department: values, category: [], scheme: [] }))}
+                      lang={lang}
+                    />
+                    <AssistedFilterPicker
+                      label={tr("Scheme Category", "പദ്ധതി വിഭാഗം")}
+                      placeholder={tr("Select Category", "വിഭാഗം തിരഞ്ഞെടുക്കുക")}
+                      options={schemeCategoryOptions}
+                      selected={draftFilters.category}
+                      onChange={values => setDraftFilters(current => ({ ...current, category: values, scheme: [] }))}
+                      lang={lang}
+                    />
+                    <AssistedFilterPicker
+                      label={tr("Scheme", "പദ്ധതി")}
+                      placeholder={tr("Select Scheme", "പദ്ധതി തിരഞ്ഞെടുക്കുക")}
+                      options={schemeOptions}
+                      selected={draftFilters.scheme}
+                      onChange={values => setDraftFilters(current => ({ ...current, scheme: values }))}
+                      lang={lang}
+                    />
+                  </div>
+                )}
+
+                {combinedFilterTab === "sort" && (
+                  <div className="space-y-4">
+                    <div>
+                      <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        {tr("Sort By", "ക്രമീകരിക്കേണ്ട ഫീൽഡ്")}
+                      </p>
+                      <div className="relative">
+                        <select
+                          value={draftSort.key}
+                          onChange={event => {
+                            const key = event.target.value as AssistedSortKey;
+                            setDraftSort({ key, order: key === "date" || key === "updated" ? "desc" : "asc" });
+                          }}
+                          className="h-10 w-full appearance-none rounded-lg border border-border bg-background px-3 pr-9 text-xs font-semibold text-foreground outline-none focus:border-primary"
+                        >
+                          {assistedSortOptions.map(option => (
+                            <option key={option.value} value={option.value}>{option[lang]}</option>
+                          ))}
+                        </select>
+                        <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                      </div>
+                    </div>
+                    <div>
+                      <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        {tr("Sort Order", "ക്രമം")}
+                      </p>
+                      <div className="flex rounded-lg border border-border bg-slate-50 p-1 dark:bg-slate-800/70">
+                        {[
+                          {
+                            id: "asc" as const,
+                            label:
+                              draftSort.key === "date" || draftSort.key === "updated"
+                                ? tr("Oldest first", "പഴയവ ആദ്യം")
+                                : draftSort.key === "ward"
+                                  ? tr("Low to High", "കുറഞ്ഞതിൽ നിന്ന് കൂടിയത്")
+                                  : draftSort.key === "status"
+                                    ? tr("Workflow Order", "വർക്ക്ഫ്ലോ ക്രമം")
+                                    : "A–Z",
+                          },
+                          {
+                            id: "desc" as const,
+                            label:
+                              draftSort.key === "date" || draftSort.key === "updated"
+                                ? tr("Newest first", "പുതിയവ ആദ്യം")
+                                : draftSort.key === "ward"
+                                  ? tr("High to Low", "കൂടുതലിൽ നിന്ന് കുറവ്")
+                                  : draftSort.key === "status"
+                                    ? tr("Reverse Workflow Order", "വിപരീത വർക്ക്ഫ്ലോ ക്രമം")
+                                    : "Z–A",
+                          },
+                        ].map(option => (
+                          <button
+                            key={option.id}
+                            type="button"
+                            onClick={() => setDraftSort(current => ({ ...current, order: option.id }))}
+                            className={cn(
+                              "flex-1 rounded-md px-2 py-2 text-xs font-bold transition-colors",
+                              draftSort.order === option.id
+                                ? "bg-white text-primary shadow-sm dark:bg-slate-700"
+                                : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200",
+                            )}
+                          >
+                            {option.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-3 border-t border-border bg-card p-4">
+              <Button
+                variant="outline"
+                className="h-10 min-w-[120px] rounded-lg px-5 text-sm font-bold"
+                onClick={() => {
+                  setDraftStage([]);
+                  setDraftFilters({
+                    date: "all",
+                    department: [],
+                    mandalam: [],
+                    scheme: [],
+                    category: [],
+                    district: [],
+                    localBody: [],
+                    ward: [],
+                    area: [],
+                    creator: [],
+                  });
+                  setDraftSort({ key: "date", order: "desc" });
+                }}
+              >
+                {tr("Reset All", "എല്ലാം പുനഃസജ്ജമാക്കുക")}
+              </Button>
+              <Button
+                className="h-10 min-w-[120px] rounded-lg px-6 text-sm font-bold"
+                onClick={() => {
+                  setStage(draftStage);
+                  setFilters(draftFilters);
+                  setSort(draftSort);
+                  setPage(1);
+                  setCombinedFilterOpen(false);
+                }}
+              >
+                {tr("Apply", "പ്രയോഗിക്കുക")}
+              </Button>
             </div>
           </SheetContent>
         </Sheet>

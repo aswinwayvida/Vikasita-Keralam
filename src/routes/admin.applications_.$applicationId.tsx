@@ -72,6 +72,7 @@ import {
   maskPhone,
 } from "@/data/admin-applications";
 import { schemes } from "@/data/schemes";
+import { getDesktopCreatorUserId } from "@/data/desktop-applicant-creators";
 import { getDistrictName } from "@/data/geo";
 import { loadHelpdeskRequests, type HelpdeskRequest } from "@/lib/helpdesk-requests";
 import { useLang } from "@/i18n/LanguageProvider";
@@ -519,8 +520,18 @@ export function ApplicationDetailsPage({
 
   const [isAssignDrawerOpen, setIsAssignDrawerOpen] = useState(false);
   const [assignUserSearch, setAssignUserSearch] = useState("");
-  const [assignedUserName, setAssignedUserName] = useState<string>(application.reviewer || "");
+  const isUnassignedHelpRequest =
+    helpRequestMode && applicationIndex >= 0 && applicationIndex % 3 === 0;
+  const [assignedUserName, setAssignedUserName] = useState<string>(
+    isUnassignedHelpRequest || !application.reviewer || application.reviewer === "Not assigned"
+      ? ""
+      : application.reviewer
+  );
   const desktopUsers = loadManagedDesktopUsers();
+  const assignedUserProfileId = assignedUserName
+    ? desktopUsers.find((user) => user.name === assignedUserName)?.id ||
+      getDesktopCreatorUserId(assignedUserName)
+    : "";
   const filteredAssignUsers = desktopUsers.filter((user) => {
     const q = assignUserSearch.trim().toLowerCase();
     if (!q) return true;
@@ -855,6 +866,33 @@ export function ApplicationDetailsPage({
                   <MapPin className="h-3.5 w-3.5 text-primary" />
                   {getDistrictName(application.districtId, lang)}
                 </span>
+                {(assignedUserName || helpRequestMode) && (
+                  <>
+                    <span>•</span>
+                    {assignedUserName ? (
+                      <Link
+                        to="/admin/settings/user-details"
+                        search={{ userId: assignedUserProfileId }}
+                        className="flex items-center gap-1 text-foreground hover:text-primary hover:underline"
+                      >
+                        <UserRoundCheck className="h-3.5 w-3.5 text-primary" />
+                        <span>{assignedUserName}</span>
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAssignUserSearch("");
+                          setIsAssignDrawerOpen(true);
+                        }}
+                        className="flex items-center gap-1 font-bold text-primary hover:underline"
+                      >
+                        <UserPlus className="h-3.5 w-3.5" />
+                        <span>{lang === "ml" ? "ഉപയോക്താവിനെ അസൈൻ ചെയ്യുക" : "Assign User"}</span>
+                      </button>
+                    )}
+                  </>
+                )}
                 {creator && <><span>•</span>
                 <span className="flex items-center gap-1">
                   <User className="h-3.5 w-3.5 text-primary" />

@@ -44,6 +44,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  CircleMinus,
   Columns3,
   Copy,
   Download,
@@ -85,6 +86,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -1871,6 +1873,7 @@ export function RoleAccessSettings({
   });
 
   const [selectedTableUserIds, setSelectedTableUserIds] = useState<string[]>([]);
+  const [statusChangeTarget, setStatusChangeTarget] = useState<"Active" | "Inactive" | null>(null);
   const [selectedTableRoleIds, setSelectedTableRoleIds] = useState<string[]>([]);
   const [bulkAssignOpen, setBulkAssignOpen] = useState(false);
   const [bulkRoleSelected, setBulkRoleSelected] = useState("Sub Admin");
@@ -1978,37 +1981,56 @@ export function RoleAccessSettings({
     setSelectedTableUserIds([]);
   };
 
-  const handleBulkEnableUsers = () => {
-    const count = selectedTableUserIds.length;
-    if (count === 0) return;
-    const updated: ManagedUser[] = usersList.map((u) =>
-      selectedTableUserIds.includes(u.id) ? { ...u, status: "Active" } : u,
-    );
-    commitUsers(updated);
-    setSelectedTableUserIds([]);
-    toast.success(
-      tr(
-        `${count} user(s) enabled successfully.`,
-        `${count} ഉപയോക്താക്കളെ സജീവമാക്കി.`,
-      ),
-    );
+  const isProtectedAdministratorUser = (user: ManagedUser) => {
+    const role = (user.assignedRole || "").trim().toLowerCase();
+    return role === "admin" || role === "state admin" || role === "super admin";
   };
 
-  const handleBulkDisableUsers = () => {
-    const count = selectedTableUserIds.length;
-    if (count === 0) return;
-    const updated: ManagedUser[] = usersList.map((u) =>
-      selectedTableUserIds.includes(u.id) ? { ...u, status: "Inactive" } : u,
+  const getBulkStatusCandidates = (target: "Active" | "Inactive") => {
+    return usersList.filter((user) => {
+      if (!selectedTableUserIds.includes(user.id)) return false;
+      const currentStatus = user.status === "Active" || user.status === "Verified" ? "Active" : "Inactive";
+      if (currentStatus === target) return false;
+      if (target === "Inactive" && isProtectedAdministratorUser(user)) return false;
+      return true;
+    });
+  };
+
+  const handleConfirmBulkStatusChange = () => {
+    const target = statusChangeTarget;
+    if (!target) return;
+    const selectedUsers = usersList.filter((user) => selectedTableUserIds.includes(user.id));
+    const candidates = getBulkStatusCandidates(target);
+    const skippedCount = selectedUsers.length - candidates.length;
+    if (candidates.length === 0) {
+      toast.error(
+        tr(
+          `No eligible users to set to ${target}. ${skippedCount} selected user(s) were skipped.`,
+          `${target} ആക്കാൻ യോഗ്യരായ ഉപയോക്താക്കളില്ല. ${skippedCount} ഉപയോക്താക്കളെ ഒഴിവാക്കി.`,
+        ),
+      );
+      setStatusChangeTarget(null);
+      return;
+    }
+    const candidateIds = new Set(candidates.map((user) => user.id));
+    commitUsers(
+      usersList.map((user) =>
+        candidateIds.has(user.id) ? { ...user, status: target } : user,
+      ),
     );
-    commitUsers(updated);
+    setStatusChangeTarget(null);
     setSelectedTableUserIds([]);
     toast.success(
       tr(
-        `${count} user(s) disabled successfully.`,
-        `${count} ഉപയോക്താക്കളെ നിർജ്ജീവമാക്കി.`,
+        `${candidates.length} user(s) set to ${target}.${skippedCount ? ` ${skippedCount} skipped.` : ""}`,
+        `${candidates.length} ഉപയോക്താക്കളെ ${target} ആക്കി.${skippedCount ? ` ${skippedCount} ഒഴിവാക്കി.` : ""}`,
       ),
     );
   };
+  const bulkStatusEligibleCount = statusChangeTarget
+    ? getBulkStatusCandidates(statusChangeTarget).length
+    : 0;
+  const bulkStatusSkippedCount = Math.max(0, selectedTableUserIds.length - bulkStatusEligibleCount);
 
   const handleBulkMessageUsers = () => {
     const count = selectedTableUserIds.length;
@@ -3788,22 +3810,43 @@ export function RoleAccessSettings({
                     <UserPlus className="h-3.5 w-3.5 text-slate-900 dark:text-slate-100" />
                     <span>{tr("Assign Role", "റോൾ നൽകുക")}</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={handleBulkEnableUsers}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 dark:border-emerald-800 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 cursor-pointer transition-colors"
-                  >
-                    <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                    <span>{tr("Enable", "സജീവമാക്കുക")}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleBulkDisableUsers}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-800 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-300 hover:bg-amber-100 cursor-pointer transition-colors"
-                  >
-                    <X className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-                    <span>{tr("Disable", "നിർജ്ജീവമാക്കുക")}</span>
-                  </button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        disabled={selectedTableUserIds.length === 0}
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-card px-2.5 py-0.5 text-[11px] font-bold text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5 text-slate-900 dark:text-slate-100" />
+                        <span>
+                          {selectedTableUserIds.length > 1
+                            ? tr("Status", "നില")
+                            : tr("Change Status", "നില മാറ്റുക")}
+                        </span>
+                        <ChevronDown className="h-3 w-3 text-slate-400" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="w-40 text-xs font-semibold">
+                      <DropdownMenuItem
+                        onClick={() => setStatusChangeTarget("Active")}
+                        className="gap-2 cursor-pointer"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                        <span className="font-bold text-emerald-700 dark:text-emerald-400">
+                          {tr("Active", "സജീവം")}
+                        </span>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => setStatusChangeTarget("Inactive")}
+                        className="gap-2 cursor-pointer"
+                      >
+                        <CircleMinus className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
+                        <span className="font-bold text-rose-700 dark:text-rose-400">
+                          {tr("Inactive", "നിർജ്ജീവം")}
+                        </span>
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                   <button
                     type="button"
                     onClick={() =>
@@ -3824,7 +3867,11 @@ export function RoleAccessSettings({
                     className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-card px-2.5 py-0.5 text-[11px] font-bold text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
                   >
                     <Mail className="h-3.5 w-3.5 text-slate-900 dark:text-slate-100" />
-                    <span>{tr("Message User", "യൂസർക്ക് സന്ദേശം")}</span>
+                    <span>
+                      {selectedTableUserIds.length > 1
+                        ? tr("Message", "സന്ദേശം")
+                        : tr("Message User", "യൂസർക്ക് സന്ദേശം")}
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -5010,14 +5057,15 @@ export function RoleAccessSettings({
             )}
 
             {activeTab === "roles" ? (
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2 pr-3">
                 <Link
                   to="/admin/settings/new-role"
                   search={{ editRoleId: undefined }}
-                  className="h-8 rounded-md bg-[#FF6900] text-white hover:bg-[#FF6900]/90 px-2.5 text-xs font-bold shadow-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                  aria-label={tr("Create New Role", "പുതിയ റോൾ സൃഷ്ടിക്കുക")}
+                  title={tr("Create New Role", "പുതിയ റോൾ സൃഷ്ടിക്കുക")}
+                  className="h-9 w-9 rounded-full bg-[#FF6900] text-white hover:bg-[#FF6900]/90 shadow-xs inline-flex items-center justify-center cursor-pointer shrink-0"
                 >
                   <Plus className="h-4 w-4" />
-                  <span>{tr("Create New Role", "പുതിയ റോൾ സൃഷ്ടിക്കുക")}</span>
                 </Link>
 
                 <DropdownMenu>
@@ -5026,7 +5074,7 @@ export function RoleAccessSettings({
                       type="button"
                       title={tr("More Actions", "കൂടുതൽ പ്രവർത്തനങ്ങൾ")}
                       aria-label={tr("More Actions", "കൂടുതൽ പ്രവർത്തനങ്ങൾ")}
-                      className={cn("inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition-colors hover:border-primary/30 hover:bg-muted hover:text-foreground cursor-pointer shrink-0", (activeTab === "roles" || activeTab === "users") && "md:bg-white dark:md:bg-slate-800")}
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-white dark:bg-slate-800 text-muted-foreground transition-colors hover:border-primary/30 hover:bg-muted hover:text-foreground cursor-pointer shrink-0"
                     >
                       <MoreVertical className="h-4 w-4" />
                     </button>
@@ -5254,7 +5302,7 @@ export function RoleAccessSettings({
                                 <button
                                   type="button"
                                   aria-label={tr("More actions", "കൂടുതൽ നടപടികൾ")}
-                                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-white dark:bg-slate-800 text-muted-foreground transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-primary cursor-pointer"
+                                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-white dark:bg-slate-800 text-muted-foreground transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-primary cursor-pointer"
                                 >
                                   <MoreVertical className="h-4 w-4" />
                                 </button>
@@ -5878,7 +5926,7 @@ export function RoleAccessSettings({
                             <td key="status" className="p-3">
                               <span
                                 className={cn(
-                                  "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-extrabold",
+                                  "inline-flex items-center whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-extrabold leading-none",
                                   role.status === "Active"
                                     ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-600"
                                     : "border-rose-500/20 bg-rose-500/10 text-rose-600",
@@ -6207,10 +6255,19 @@ export function RoleAccessSettings({
                                 className={cn(
                                   "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-extrabold",
                                   user.status === "Active" || user.status === "Verified"
-                                    ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-600"
-                                    : "border-rose-500/20 bg-rose-500/10 text-rose-600",
+                                    ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-300"
+                                    : "border-rose-500/20 bg-rose-500/10 text-rose-600 dark:border-rose-500/35 dark:bg-rose-500/15 dark:text-rose-300",
                                 )}
                               >
+                                <span
+                                  aria-hidden="true"
+                                  className={cn(
+                                    "mr-1 h-2 w-2 shrink-0 rounded-full",
+                                    user.status === "Active" || user.status === "Verified"
+                                      ? "bg-emerald-600 dark:bg-emerald-400"
+                                      : "bg-rose-600 dark:bg-rose-400",
+                                  )}
+                                />
                                 {user.status === "Active" || user.status === "Verified"
                                   ? tr("Active", "സജീവം")
                                   : tr("Inactive", "നിർജ്ജീവം")}
@@ -7498,7 +7555,14 @@ export function RoleAccessSettings({
 
       {/* Create / Edit User Dialog */}
       <Dialog open={userEditorOpen} onOpenChange={setUserEditorOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent
+          hideCloseButton
+          className="sm:max-w-md bg-white text-slate-900 dark:bg-white dark:text-slate-900"
+        >
+          <DialogClose className="absolute right-4 top-4 flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300">
+            <X className="h-4 w-4" />
+            <span className="sr-only">Close</span>
+          </DialogClose>
           <DialogHeader>
             <DialogTitle>
               {editingUser
@@ -7753,6 +7817,58 @@ export function RoleAccessSettings({
               className="bg-primary text-primary-foreground font-bold hover:bg-primary/90"
             >
               {tr("Apply Role", "റോൾ നൽകുക")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Bulk Change User Status Confirmation */}
+      <Dialog
+        open={statusChangeTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setStatusChangeTarget(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              {statusChangeTarget === "Active" ? (
+                <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+              ) : (
+                <CircleMinus className="h-5 w-5 text-rose-600 dark:text-rose-500" />
+              )}
+              {statusChangeTarget === "Active"
+                ? tr("Set Users Active", "ഉപയോക്താക്കളെ സജീവമാക്കുക")
+                : tr("Set Users Inactive", "ഉപയോക്താക്കളെ നിർജ്ജീവമാക്കുക")}
+            </DialogTitle>
+            <DialogDescription className="text-slate-600">
+              {tr(
+                `${bulkStatusEligibleCount} of ${selectedTableUserIds.length} selected user(s) will be set to ${statusChangeTarget || ""}.`,
+                `തിരഞ്ഞെടുത്ത ${selectedTableUserIds.length} ഉപയോക്താക്കളിൽ ${bulkStatusEligibleCount} പേരെ ${statusChangeTarget || ""} ആക്കും.`,
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          {bulkStatusSkippedCount > 0 && (
+            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
+              {tr(
+                `${bulkStatusSkippedCount} user(s) will be skipped because they already have this status or are protected administrator accounts.`,
+                `${bulkStatusSkippedCount} ഉപയോക്താക്കളെ ഒഴിവാക്കും — അവർക്ക് ഇതേ നിലയുണ്ട് അല്ലെങ്കിൽ അവർ സംരക്ഷിത അഡ്മിൻ അക്കൗണ്ടുകളാണ്.`,
+              )}
+            </p>
+          )}
+          <DialogFooter className="gap-2">
+            <Button type="button" variant="outline" onClick={() => setStatusChangeTarget(null)}>
+              {tr("Cancel", "റദ്ദാക്കുക")}
+            </Button>
+            <Button
+              type="button"
+              onClick={handleConfirmBulkStatusChange}
+              disabled={bulkStatusEligibleCount === 0}
+              className="bg-primary text-primary-foreground font-bold hover:bg-primary/90"
+            >
+              {statusChangeTarget === "Active"
+                ? tr("Set Active", "സജീവമാക്കുക")
+                : tr("Set Inactive", "നിർജ്ജീവമാക്കുക")}
             </Button>
           </DialogFooter>
         </DialogContent>

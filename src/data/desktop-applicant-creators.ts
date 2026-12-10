@@ -40,6 +40,10 @@ export function getDesktopCreatorDesignation(name: string): string {
   return desktopApplicantCreatorDesignations[name] || "Booth Member";
 }
 
+export function getDesktopCreatorUserId(name: string): string {
+  return `desk-user:${encodeURIComponent(name)}`;
+}
+
 export function getDesktopCreatorAvatar(name: string): string {
   const firstName = name.trim().split(/\s+/)[0] || "";
   return FEMALE_CREATOR_NAMES.has(firstName)

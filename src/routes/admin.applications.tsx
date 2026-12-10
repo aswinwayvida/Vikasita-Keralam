@@ -19,6 +19,9 @@ import {
   Mail,
   MapPin,
   MessageCircle,
+  MessageSquare,
+  Phone,
+  FileEdit,
   Plus,
   UserRoundCheck,
   UserPlus,
@@ -822,14 +825,27 @@ function getPageNumbers(current: number, total: number): (number | string)[] {
   return [1, "...", current - 1, current, current + 1, "...", total];
 }
 
-export function ApplicationsPage({ beneficiariesOnly = false, helpRequests = false }: { beneficiariesOnly?: boolean; helpRequests?: boolean } = {}) {
+export function ApplicationsPage({
+  beneficiariesOnly = false,
+  helpRequests = false,
+  schemeId,
+  embedded = false,
+}: {
+  beneficiariesOnly?: boolean;
+  helpRequests?: boolean;
+  schemeId?: string;
+  embedded?: boolean;
+} = {}) {
   const { lang } = useLang();
   const navigate = useNavigate();
   const topSearchQuery = useAdminTopSearch();
 
   // Application Record state mapped to rich fields
+  const sourceApplications = schemeId
+    ? adminApplications.filter((application) => application.schemeId === schemeId)
+    : adminApplications;
   const [applicationsList, setApplicationsList] = useState<RichApplicationRecord[]>(() =>
-    adminApplications.map((app, index) => {
+    sourceApplications.map((app, index) => {
       const distObj = districts.find((d) => d.id === app.districtId);
       const districtEn = distObj ? distObj.en : "";
       const districtMl = distObj ? distObj.ml : "";
@@ -920,6 +936,42 @@ export function ApplicationsPage({ beneficiariesOnly = false, helpRequests = fal
   );
 
   const tr = (en: string, ml: string) => (lang === "ml" ? ml : en);
+
+  const statusCards = useMemo(() => {
+    const statusOf = (record: RichApplicationRecord) => record.appStatus || record.queueStage || "";
+    return [
+      {
+        id: "all" as AppStatusFilter,
+        label: tr("Applications", "അപേക്ഷകൾ"),
+        count: applicationsList.length,
+        tone: "text-slate-900 dark:text-slate-100",
+      },
+      {
+        id: "beneficiary" as AppStatusFilter,
+        label: tr("Approved", "അംഗീകരിച്ചു"),
+        count: applicationsList.filter((record) => ["Approved", "Completed"].includes(statusOf(record))).length,
+        tone: "text-emerald-600 dark:text-emerald-400",
+      },
+      {
+        id: "rejected" as AppStatusFilter,
+        label: tr("Rejected", "നിരസിച്ചു"),
+        count: applicationsList.filter((record) => statusOf(record) === "Rejected").length,
+        tone: "text-rose-600 dark:text-rose-400",
+      },
+      {
+        id: "review" as AppStatusFilter,
+        label: tr("In Review", "പരിശോധനയിൽ"),
+        count: applicationsList.filter((record) => statusOf(record) === "In Review").length,
+        tone: "text-blue-600 dark:text-blue-400",
+      },
+      {
+        id: "pending" as AppStatusFilter,
+        label: tr("Pending", "തീർപ്പുകൽപ്പിക്കാത്തത്"),
+        count: applicationsList.filter((record) => ["Document Verified", "Pending", "Checking documents"].includes(statusOf(record))).length,
+        tone: "text-amber-600 dark:text-amber-400",
+      },
+    ];
+  }, [applicationsList, lang]);
 
   const [editingRecord, setEditingRecord] = useState<RichApplicationRecord | null>(null);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
@@ -2596,20 +2648,65 @@ export function ApplicationsPage({ beneficiariesOnly = false, helpRequests = fal
   return (
     <div className="space-y-3.5 pb-6 [font-family:'Instrument_Sans',sans-serif]" style={applicationsThemeStyles}>
       {/* Merged Single Section Container */}
-      <div className="rounded-2xl border border-border bg-card p-3 shadow-xs space-y-2 md:space-y-2 md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none">
+      <div
+        className={cn(
+          "rounded-2xl border border-border p-3 shadow-xs space-y-2",
+          embedded
+            ? "bg-white dark:bg-card md:space-y-3"
+            : "bg-card md:space-y-2 md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none",
+        )}
+      >
         
         {/* Top Header Row with Title & Filter / Actions */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b sm:border-b-0 border-border/80 pb-1.5 sm:pb-0 md:px-0 md:py-0">
           <div className="flex flex-wrap items-center gap-2.5 md:min-w-0 md:flex-1 md:flex-nowrap md:overflow-x-auto md:desktop-hide-scrollbar">
             <h2 className="text-base font-bold text-foreground md:shrink-0 md:whitespace-nowrap">
               {beneficiariesOnly
-                ? tr("Beneficiaries List", "ഗുണഭോക്താക്കളുടെ പട്ടിക")
+                ? tr("Beneficiaries", "ഗുണഭോക്താക്കൾ")
                 : helpRequests
                   ? lang === "ml" ? `സഹായ അഭ്യർത്ഥനകൾ (${filtered.length})` : `Help Request(${filtered.length})`
                   : lang === "ml"
                     ? "അപേക്ഷകളുടെ ലിസ്റ്റ്"
                     : "Applications"}
             </h2>
+
+            {embedded && (
+              <div className="flex w-fit max-w-full shrink-0 items-stretch overflow-hidden rounded-md border border-border bg-white shadow-2xs dark:bg-card">
+                {statusCards.map((card, index) => (
+                  <div key={card.id} className="flex items-stretch">
+                    {index > 0 && <span className="w-px shrink-0 self-stretch bg-border/60" />}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStatusFilter(card.id);
+                        setCurrentPage(1);
+                      }}
+                      className={cn(
+                        "flex min-w-[62px] flex-col items-center justify-center px-2.5 py-1.5 transition-colors",
+                        statusFilter === card.id
+                          ? card.id === "beneficiary"
+                            ? "bg-emerald-50 dark:bg-emerald-950/30"
+                            : card.id === "rejected"
+                              ? "bg-rose-50 dark:bg-rose-950/30"
+                              : card.id === "review"
+                                ? "bg-blue-50 dark:bg-blue-950/30"
+                                : card.id === "pending"
+                                  ? "bg-amber-50 dark:bg-amber-950/30"
+                                  : "bg-slate-100/80 dark:bg-slate-800/70"
+                          : "hover:bg-muted/50",
+                      )}
+                    >
+                      <span className={cn("text-[13px] font-extrabold leading-none", card.tone)}>
+                        {card.count}
+                      </span>
+                      <span className="mt-1 whitespace-nowrap text-[9.5px] font-semibold text-muted-foreground">
+                        {card.label}
+                      </span>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
 
             {selectedIds.size > 0 && (
               <div className="flex flex-wrap items-center gap-2.5 bg-white dark:bg-card border border-border/80 rounded-full px-3 py-1 text-xs shadow-2xs animate-in fade-in transition-all md:flex-nowrap md:shrink-0 md:whitespace-nowrap">
@@ -4129,7 +4226,14 @@ export function ApplicationsPage({ beneficiariesOnly = false, helpRequests = fal
 
         {/* Data Table View */}
         {viewMode === "table" && (
-          <div className="rounded-xl border border-border bg-card overflow-hidden md:rounded-2xl md:shadow-[0_4px_14px_rgba(15,23,42,0.1)] dark:md:shadow-[0_4px_16px_rgba(0,0,0,0.25)]">
+          <div
+            className={cn(
+              "overflow-hidden",
+              embedded
+                ? "rounded-xl border-0 bg-transparent shadow-none"
+                : "rounded-xl border border-border bg-card md:rounded-2xl md:shadow-[0_4px_14px_rgba(15,23,42,0.1)] dark:md:shadow-[0_4px_16px_rgba(0,0,0,0.25)]",
+            )}
+          >
             <div className="overflow-x-auto desktop-hide-scrollbar">
               <table className="w-full text-left text-xs">
               <thead className="bg-slate-50/70 dark:bg-slate-900/70 md:bg-slate-100 dark:md:bg-[#1c2b43] font-bold text-muted-foreground md:text-slate-700 dark:md:text-slate-300 border-b border-border">
@@ -4668,6 +4772,121 @@ export function ApplicationsPage({ beneficiariesOnly = false, helpRequests = fal
                                     </button>
                                   </DropdownMenuTrigger>
                                   <DropdownMenuContent align="end" className="w-56 p-1 space-y-0.5 shadow-xl border-border">
+                                    {helpRequests ? (
+                                      <>
+                                        <DropdownMenuItem
+                                          onClick={() => openRecordDetails(record.id)}
+                                          className="cursor-pointer text-xs font-semibold"
+                                        >
+                                          <Eye className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
+                                          {lang === "ml" ? "അഭ്യർത്ഥന വിവരങ്ങൾ കാണുക" : "View Request Details"}
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                          onClick={() => {
+                                            setAssignTargetAppId(record.id);
+                                            setAssignUserSearch("");
+                                            setIsAssignDrawerOpen(true);
+                                          }}
+                                          className="cursor-pointer text-xs font-semibold"
+                                        >
+                                          <UserCheck className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
+                                          {lang === "ml" ? "ഉപയോക്താവിനെ അസൈൻ ചെയ്യുക" : "Assign User"}
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem asChild className="cursor-pointer text-xs font-semibold">
+                                          <Link
+                                            to="/admin/applications/new"
+                                            search={{
+                                              applicantId: record.id,
+                                              mobile: record.mobile ? record.mobile.replace(/\D/g, "") : "9847012345",
+                                              skipOtp: "true",
+                                              edit: "true",
+                                              step: "2",
+                                              name: getApplicantName(record.applicant, "en"),
+                                              districtId: record.districtId,
+                                              fromHelpRequest: "true",
+                                            }}
+                                          >
+                                            <FileEdit className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
+                                            {lang === "ml" ? "അപേക്ഷയാക്കി മാറ്റുക" : "Convert to Application"}
+                                          </Link>
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                          onClick={() => {
+                                            const digits = (record.mobile || "").replace(/\D/g, "");
+                                            if (digits) window.location.href = `tel:${digits}`;
+                                          }}
+                                          className="cursor-pointer text-xs font-semibold"
+                                        >
+                                          <Phone className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
+                                          {lang === "ml" ? "അപേക്ഷകനെ വിളിക്കുക" : "Call Applicant"}
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                          onClick={() => {
+                                            const digits = (record.mobile || "").replace(/\D/g, "");
+                                            if (digits) window.location.href = `sms:${digits}`;
+                                          }}
+                                          className="cursor-pointer text-xs font-semibold"
+                                        >
+                                          <MessageSquare className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
+                                          {lang === "ml" ? "അപേക്ഷകന് സന്ദേശം അയക്കുക" : "Message Applicant"}
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                          onClick={() => {
+                                            const digits = (record.mobile || "").replace(/\D/g, "");
+                                            const phone = digits.length === 10 ? `91${digits}` : digits;
+                                            if (phone) {
+                                              window.open(`https://wa.me/${phone}`, "_blank", "noopener,noreferrer");
+                                            }
+                                          }}
+                                          className="cursor-pointer text-xs font-semibold"
+                                        >
+                                          <svg viewBox="0 0 24 24" className="mr-2 h-3.5 w-3.5 shrink-0" aria-hidden="true">
+                                            <path fill="#25D366" d="M12 2a10 10 0 0 0-8.66 15l-1.3 4.75 4.88-1.28A10 10 0 1 0 12 2Z" />
+                                            <path fill="#FFFFFF" d="M16.57 14.37c-.24-.12-1.43-.71-1.65-.79-.22-.08-.38-.12-.54.12s-.62.79-.76.95c-.14.16-.28.18-.52.06a6.56 6.56 0 0 1-1.93-1.19 7.25 7.25 0 0 1-1.33-1.66c-.14-.24-.01-.37.11-.49.11-.11.24-.28.36-.42.12-.14.16-.24.24-.4.08-.16.04-.3-.02-.42-.06-.12-.54-1.3-.74-1.78-.2-.47-.4-.41-.54-.42h-.46a.89.89 0 0 0-.64.3 2.7 2.7 0 0 0-.84 2c0 1.18.86 2.32.98 2.48.12.16 1.69 2.58 4.1 3.62.57.25 1.02.4 1.37.51.58.18 1.1.16 1.52.1.46-.07 1.43-.58 1.63-1.15.2-.57.2-1.05.14-1.15-.06-.1-.22-.16-.46-.28Z" />
+                                          </svg>
+                                          {lang === "ml" ? "വാട്ട്‌സ്ആപ്പ് സന്ദേശം" : "Message WhatsApp"}
+                                        </DropdownMenuItem>
+                                        {record.reviewer && record.reviewer !== "Not assigned" && (
+                                          <>
+                                            <DropdownMenuItem
+                                              onClick={() =>
+                                                toast.info(
+                                                  lang === "ml"
+                                                    ? `${record.reviewer} എന്നയാളിലേക്ക് സന്ദേശം അയയ്ക്കുന്നു.`
+                                                    : `Sending message to ${record.reviewer}.`
+                                                )
+                                              }
+                                              className="cursor-pointer text-xs font-semibold"
+                                            >
+                                              <Mail className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
+                                              {lang === "ml" ? "ഉപയോക്താവിന് സന്ദേശം" : "Message User"}
+                                            </DropdownMenuItem>
+                                            <DropdownMenuItem
+                                              onClick={() =>
+                                                toast.info(
+                                                  lang === "ml"
+                                                    ? `${record.reviewer} എന്നയാളെ വിളിക്കുന്നു...`
+                                                    : `Calling ${record.reviewer}...`
+                                                )
+                                              }
+                                              className="cursor-pointer text-xs font-semibold"
+                                            >
+                                              <Phone className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
+                                              {lang === "ml" ? "ഉപയോക്താവിനെ വിളിക്കുക" : "Call User"}
+                                            </DropdownMenuItem>
+                                          </>
+                                        )}
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuItem
+                                          onClick={() => handleDeleteRecord(record.id)}
+                                          className="cursor-pointer text-xs font-semibold text-destructive focus:bg-destructive/10 focus:text-destructive"
+                                        >
+                                          <Trash2 className="h-3.5 w-3.5 mr-2 text-destructive" />
+                                          {lang === "ml" ? "നീക്കം ചെയ്യുക" : "Delete"}
+                                        </DropdownMenuItem>
+                                      </>
+                                    ) : (
+                                      <>
                                     <DropdownMenuItem
                                       onClick={() => openRecordDetails(record.id)}
                                       className="cursor-pointer text-xs font-semibold"
@@ -4738,7 +4957,9 @@ export function ApplicationsPage({ beneficiariesOnly = false, helpRequests = fal
                                       className="cursor-pointer text-xs font-semibold"
                                     >
                                       <UserCheck className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
-                                      {lang === "ml" ? "മറ്റൊരാൾക്ക് അസൈൻ ചെയ്യുക" : "Assign to User"}
+                                      {lang === "ml"
+                                        ? "അസൈൻ ചെയ്തയാളെ മാറ്റുക"
+                                        : "Change Assign User"}
                                     </DropdownMenuItem>
 
                                     <DropdownMenuItem
@@ -4778,6 +4999,8 @@ export function ApplicationsPage({ beneficiariesOnly = false, helpRequests = fal
                                       <Trash2 className="h-3.5 w-3.5 mr-2 text-destructive" />
                                       {lang === "ml" ? "നീക്കം ചെയ്യുക" : "Delete"}
                                     </DropdownMenuItem>
+                                      </>
+                                    )}
                                   </DropdownMenuContent>
                                 </DropdownMenu>
                               </td>

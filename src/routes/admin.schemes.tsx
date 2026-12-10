@@ -761,7 +761,7 @@ function SchemesDateFilter({
         }`;
 
   return (
-    <div className="hidden md:flex h-8 items-center rounded-lg border border-border bg-white dark:bg-slate-800 p-0.5 shadow-2xs shrink-0">
+    <div className="hidden md:flex h-9 items-center rounded-lg border border-border bg-white dark:bg-slate-800 p-0.5 shadow-2xs shrink-0">
       <button
         type="button"
         onClick={() => stepAppliedMonth(-1)}
@@ -1577,7 +1577,7 @@ function SchemesPage() {
   }, []);
 
   return (
-    <div className="w-full min-w-0 max-w-full space-y-3 pb-6 [font-family:'Instrument_Sans',sans-serif]">
+    <div className="w-full min-w-0 max-w-full space-y-2 pb-6 [font-family:'Instrument_Sans',sans-serif]">
       {/* Container separated like Applications List */}
       <div className="rounded-2xl border border-border bg-card p-3 shadow-xs space-y-2.5 md:space-y-3 md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none">
         {/* Top Header Row with Title & Filter / Export / Import / Add Scheme Buttons */}
@@ -1585,8 +1585,8 @@ function SchemesPage() {
           <div className="flex min-w-0 flex-wrap items-center gap-3 md:flex-1 md:flex-nowrap md:overflow-x-auto md:desktop-hide-scrollbar">
             <h2 className="font-display text-base font-bold text-foreground md:shrink-0 md:whitespace-nowrap">
               {lang === "ml"
-                ? `പദ്ധതി പട്ടിക (${filtered.length})`
-                : `Schemes List (${filtered.length})`}
+                ? `പദ്ധതികൾ (${filtered.length})`
+                : `Schemes (${filtered.length})`}
             </h2>
 
             {selectedSchemeIds.size > 0 && (
@@ -1641,7 +1641,7 @@ function SchemesPage() {
           </div>
 
           {/* Controls on the Right */}
-          <div className="flex min-w-0 max-w-full items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar desktop-hide-scrollbar pb-0.5 sm:ml-auto">
+          <div className="flex min-w-0 max-w-full items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar desktop-hide-scrollbar pb-0.5 pr-7 sm:ml-auto">
             {/* Date Filter */}
             <SchemesDateFilter lang={lang} tr={tr} />
 
@@ -1654,7 +1654,7 @@ function SchemesPage() {
               onClick={() => setIsManageColumnsOpen(true)}
               aria-label={lang === "ml" ? "നിരകൾ കൈകാര്യം ചെയ്യുക" : "Manage columns"}
               title={lang === "ml" ? "നിരകൾ കൈകാര്യം ചെയ്യുക" : "Manage columns"}
-              className="hidden md:inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-background md:bg-white dark:md:bg-slate-800 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors shrink-0 cursor-pointer"
+              className="hidden md:inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-white dark:bg-slate-800 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors shrink-0 cursor-pointer"
             >
               <Columns3 className="h-4 w-4" />
             </button>
@@ -1695,13 +1695,13 @@ function SchemesPage() {
                 type="button"
                 onClick={() => openFilterDrawer("scheme")}
                 className={cn(
-                  "inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-xs font-bold transition-colors shrink-0 cursor-pointer md:bg-white dark:md:bg-slate-800",
+                  "inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-bold transition-colors shrink-0 cursor-pointer md:bg-white dark:md:bg-slate-800",
                   activeFilterCount > 0
                     ? "border-primary bg-primary/10 text-primary font-bold"
                     : "border-border bg-background text-foreground hover:bg-muted",
                 )}
               >
-                <SlidersHorizontal className={cn("h-3.5 w-3.5", activeFilterCount > 0 ? "text-primary" : "text-muted-foreground")} />
+                <SlidersHorizontal className="h-3.5 w-3.5 text-primary" />
                 <span>{tr("Filter", "ഫിൽട്ടർ")}</span>
                 {activeFilterCount > 0 && (
                   <span className="ml-0.5 inline-flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground leading-none">
@@ -1715,10 +1715,11 @@ function SchemesPage() {
             <div className="flex items-center gap-2 shrink-0">
               <Link
                 to="/admin/schemes/new"
-                className="hidden sm:inline-flex h-8 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 px-3.5 text-xs font-bold shadow-xs items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+                aria-label={lang === "ml" ? "പുതിയ പദ്ധതി ചേർക്കുക" : "Create New Scheme"}
+                title={lang === "ml" ? "പുതിയ പദ്ധതി ചേർക്കുക" : "Create New Scheme"}
+                className="hidden sm:inline-flex h-9 w-9 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs items-center justify-center cursor-pointer shrink-0 transition-colors"
               >
-                <Plus className="h-4 w-4" />
-                {lang === "ml" ? "പുതിയ പദ്ധതി ചേർക്കുക" : "Create New Scheme"}
+                <Plus className="h-5 w-5" />
               </Link>
 
               {/* 3-dot menu near Add scheme for Import / Export */}
@@ -1727,7 +1728,7 @@ function SchemesPage() {
                   <button
                     type="button"
                     aria-label={tr("More Options", "കൂടുതൽ ഓപ്ഷനുകൾ")}
-                    className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background md:bg-white dark:md:bg-slate-800 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer shrink-0"
+                    className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-white dark:bg-slate-800 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer shrink-0"
                   >
                     <MoreVertical className="h-4 w-4" />
                   </button>
@@ -1814,10 +1815,10 @@ function SchemesPage() {
         )}
 
         {/* Elevated Card Container for Table / Cards */}
-        <div className="md:rounded-2xl md:border md:border-border/80 md:bg-card md:overflow-hidden md:shadow-[0_4px_14px_rgba(15,23,42,0.1)] md:dark:shadow-[0_4px_16px_rgba(0,0,0,0.25)]">
+        <div className="md:-mx-2 md:-mt-1 md:rounded-xl md:border md:border-border/80 md:bg-card md:overflow-hidden md:shadow-[0_4px_14px_rgba(15,23,42,0.1)] md:dark:shadow-[0_4px_16px_rgba(0,0,0,0.25)]">
           {/* Cards View */}
           {viewMode === "cards" && (
-            <div className="p-3 sm:p-4 md:p-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-2.5">
+            <div className="p-3 sm:p-4 md:p-2.5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-2">
               {paginatedFiltered.map((record) => {
                 const isSelected = selectedSchemeIds.has(record.id);
                 return (
@@ -2205,7 +2206,7 @@ function SchemesPage() {
                                         <button
                                           type="button"
                                           aria-label={lang === "ml" ? "കൂടുതൽ നടപടികൾ" : "More actions"}
-                                          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-muted-foreground hover:border-primary/30 hover:bg-primary/5 hover:text-primary transition-colors cursor-pointer"
+                                          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-white dark:bg-slate-800 text-muted-foreground hover:border-primary/30 hover:bg-primary/5 hover:text-primary transition-colors cursor-pointer"
                                         >
                                           <MoreVertical className="h-4 w-4" />
                                         </button>
