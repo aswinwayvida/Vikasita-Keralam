@@ -26641,7 +26641,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
               onClick={() => setIsTrackingSheetOpen(false)}
             >
               <div
-                className="w-full rounded-t-3xl border-t border-border bg-white p-4 pb-6 text-[#0F172A] shadow-2xl animate-in slide-in-from-bottom duration-300 dark:bg-white dark:text-[#0F172A]"
+                className="w-full rounded-t-3xl border-t border-slate-200 bg-white p-4 pb-6 text-[#0F172A] shadow-2xl animate-in slide-in-from-bottom duration-300 dark:border-slate-800 dark:bg-slate-900 dark:text-white"
                 onClick={(event) => event.stopPropagation()}
               >
                 <div className="flex items-center justify-between">
@@ -26677,14 +26677,14 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                   onChange={(event) => setTrackingIdDraft(event.target.value)}
                   placeholder={lang === "ml" ? "ട്രാക്കിംഗ് ഐഡി നൽകുക" : "Enter tracking ID"}
                   autoFocus
-                  className="mt-1.5 flex h-11 w-full rounded-xl border border-[#f1ddc7] bg-[#fffaf3] px-3.5 text-[13.5px] font-semibold text-[#0F172A] outline-none transition-colors placeholder:font-normal placeholder:text-slate-400 focus:border-[#ff5500] focus:ring-2 focus:ring-orange-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                  className="mt-1.5 flex h-11 w-full rounded-xl border border-[#f1ddc7] bg-[#fffaf3] px-3.5 text-[13.5px] font-semibold text-[#0F172A] outline-none transition-colors placeholder:font-normal placeholder:text-slate-400 focus:border-[#ff5500] focus:ring-2 focus:ring-orange-200 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-500"
                 />
 
                 <div className="mt-4 flex gap-2.5">
                   <button
                     type="button"
                     onClick={() => setIsTrackingSheetOpen(false)}
-                    className="flex h-11 flex-[2] items-center justify-center rounded-md border border-slate-200 bg-white text-[13px] font-extrabold text-[#0F172A] transition-colors hover:bg-slate-50 cursor-pointer"
+                    className="flex h-11 flex-[2] items-center justify-center rounded-md border border-slate-200 bg-white text-[13px] font-extrabold text-[#0F172A] transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 cursor-pointer"
                   >
                     {lang === "ml" ? "റദ്ദാക്കുക" : "Cancel"}
                   </button>
@@ -26692,7 +26692,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                     type="button"
                     onClick={handleSaveTrackingId}
                     disabled={!trackingIdDraft.trim()}
-                    className="flex h-11 flex-[3] items-center justify-center rounded-md bg-[#ff5500] text-[13px] font-extrabold text-white shadow-xs transition-colors hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none cursor-pointer"
+                    className="flex h-11 flex-[3] items-center justify-center rounded-md bg-[#ff5500] text-[13px] font-extrabold text-white shadow-xs transition-colors hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 dark:disabled:bg-slate-800 dark:disabled:text-slate-600 disabled:shadow-none cursor-pointer"
                   >
                     {lang === "ml" ? "സേവ് ചെയ്യുക" : "Save"}
                   </button>

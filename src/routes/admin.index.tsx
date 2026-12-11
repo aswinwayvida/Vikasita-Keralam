@@ -349,14 +349,14 @@ function DashboardDateFilter({ lang }: { lang: "en" | "ml" }) {
 
         <SheetContent
           side="right"
-          className="flex h-full w-full flex-col gap-0 border-l border-border bg-white dark:bg-slate-900 p-0 sm:max-w-[420px] z-50"
+          className="flex h-full w-full flex-col gap-0 border-l border-border bg-white dark:bg-slate-900 p-0 sm:max-w-[420px] z-[100]"
         >
-          <SheetHeader className="space-y-1 border-b border-slate-100 px-5 py-4 pr-12 text-left">
-            <SheetTitle className="flex items-center gap-2 text-base font-bold text-[#101828]">
+          <SheetHeader className="space-y-1 border-b border-slate-100 dark:border-slate-800 px-5 py-4 pr-14 text-left">
+            <SheetTitle className="flex items-center gap-2 text-base font-bold text-[#101828] dark:text-white">
               <Calendar className="h-4 w-4 text-primary" />
               <span>{tr("Date filter", "തീയതി ഫിൽട്ടർ")}</span>
             </SheetTitle>
-            <SheetDescription className="text-xs text-slate-500">
+            <SheetDescription className="text-xs text-slate-500 dark:text-slate-400">
               {tr(
                 "Choose a preset, single date, or date range.",
                 "ഒരു പ്രീസെറ്റ്, ഒരു തീയതി അല്ലെങ്കിൽ തീയതി പരിധി തിരഞ്ഞെടുക്കുക.",
@@ -378,7 +378,7 @@ function DashboardDateFilter({ lang }: { lang: "en" | "ml" }) {
                         "rounded-full border px-2.5 py-[3px] text-[10.5px] leading-4 font-semibold transition-colors cursor-pointer",
                         isActive
                           ? "border-primary bg-primary text-primary-foreground shadow-2xs"
-                          : "border-[#f2dfca] bg-[#fffaf3] text-slate-700 hover:border-primary/40 hover:bg-orange-50",
+                          : "border-[#f2dfca] dark:border-slate-700 bg-[#fffaf3] dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-primary/40 hover:bg-orange-50 dark:hover:bg-slate-700",
                       )}
                     >
                       {lang === "ml" ? preset.ml : preset.en}
@@ -398,7 +398,7 @@ function DashboardDateFilter({ lang }: { lang: "en" | "ml" }) {
                         "rounded-full border px-2.5 py-[3px] text-[10.5px] leading-4 font-semibold transition-colors cursor-pointer",
                         isActive
                           ? "border-primary bg-primary text-primary-foreground shadow-2xs"
-                          : "border-[#f2dfca] bg-[#fffaf3] text-slate-700 hover:border-primary/40 hover:bg-orange-50",
+                          : "border-[#f2dfca] dark:border-slate-700 bg-[#fffaf3] dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-primary/40 hover:bg-orange-50 dark:hover:bg-slate-700",
                       )}
                     >
                       {lang === "ml" ? preset.ml : preset.en}
@@ -408,11 +408,11 @@ function DashboardDateFilter({ lang }: { lang: "en" | "ml" }) {
               </div>
             </div>
 
-            <div className="mx-4 mt-3 border-t border-slate-100" />
+            <div className="mx-4 mt-3 border-t border-slate-100 dark:border-slate-800" />
 
             <div className="space-y-1.5 px-4 pt-3">
-              <div className="flex items-center justify-between gap-4 border-b border-slate-100 pb-2">
-                <span className="text-[11px] font-semibold text-slate-500">
+              <div className="flex items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-2">
+                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                   {tr("Select date", "തീയതി തിരഞ്ഞെടുക്കുക")}
                 </span>
                 <div className="flex items-center gap-4 text-[11px] font-semibold">
@@ -423,7 +423,7 @@ function DashboardDateFilter({ lang }: { lang: "en" | "ml" }) {
                       "border-b-2 pb-0.5 transition-colors cursor-pointer",
                       draftMode === "single"
                         ? "border-primary text-primary font-bold"
-                        : "border-transparent text-slate-500 hover:text-foreground",
+                        : "border-transparent text-slate-500 dark:text-slate-400 hover:text-foreground",
                     )}
                   >
                     {tr("Single Date", "ഒരു തീയതി")}
@@ -435,7 +435,7 @@ function DashboardDateFilter({ lang }: { lang: "en" | "ml" }) {
                       "border-b-2 pb-0.5 transition-colors cursor-pointer",
                       draftMode === "range"
                         ? "border-primary text-primary font-bold"
-                        : "border-transparent text-slate-500 hover:text-foreground",
+                        : "border-transparent text-slate-500 dark:text-slate-400 hover:text-foreground",
                     )}
                   >
                     {tr("Date Range", "തീയതി പരിധി")}
@@ -445,16 +445,16 @@ function DashboardDateFilter({ lang }: { lang: "en" | "ml" }) {
             </div>
 
             <div className="px-4 pt-3 pb-2">
-              <div className="rounded-xl border border-slate-200 dark:border-border bg-white dark:bg-slate-900 p-3.5 shadow-2xs">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 shadow-2xs">
                 <div className="mb-2 flex items-center justify-between">
-                  <span className="text-[15px] font-bold tracking-tight text-[#101828]">
+                  <span className="text-[15px] font-bold tracking-tight text-[#101828] dark:text-white">
                     {formatMonth(viewMonth)}
                   </span>
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
                       onClick={() => stepViewMonth(-1)}
-                      className="flex h-7 w-7 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-foreground transition-colors cursor-pointer"
+                      className="flex h-7 w-7 items-center justify-center rounded-full text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-foreground transition-colors cursor-pointer"
                       aria-label={tr("Previous month", "മുൻ മാസം")}
                     >
                       <ChevronLeft className="h-4 w-4" />
@@ -462,7 +462,7 @@ function DashboardDateFilter({ lang }: { lang: "en" | "ml" }) {
                     <button
                       type="button"
                       onClick={() => stepViewMonth(1)}
-                      className="flex h-7 w-7 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-foreground transition-colors cursor-pointer"
+                      className="flex h-7 w-7 items-center justify-center rounded-full text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-foreground transition-colors cursor-pointer"
                       aria-label={tr("Next month", "അടുത്ത മാസം")}
                     >
                       <ChevronRight className="h-4 w-4" />
@@ -474,7 +474,7 @@ function DashboardDateFilter({ lang }: { lang: "en" | "ml" }) {
                   {weekdayLabels.map((label, index) => (
                     <span
                       key={`${label}-${index}`}
-                      className="pb-1 text-[10px] font-bold uppercase text-slate-400"
+                      className="pb-1 text-[10px] font-bold uppercase text-slate-400 dark:text-slate-400"
                     >
                       {label}
                     </span>
@@ -506,8 +506,8 @@ function DashboardDateFilter({ lang }: { lang: "en" | "ml" }) {
                             isSelected
                               ? "bg-primary text-primary-foreground shadow-sm"
                               : isInRange
-                                ? "bg-orange-50 text-primary hover:bg-orange-100"
-                                : "text-[#344054] hover:bg-orange-50 hover:text-primary",
+                                ? "bg-orange-50 dark:bg-orange-950/40 text-primary dark:text-orange-300 hover:bg-orange-100 dark:hover:bg-orange-900/60"
+                                : "text-[#344054] dark:text-slate-200 hover:bg-orange-50 dark:hover:bg-slate-800 hover:text-primary dark:hover:text-primary",
                           )}
                         >
                           {day.getDate()}
@@ -520,15 +520,15 @@ function DashboardDateFilter({ lang }: { lang: "en" | "ml" }) {
             </div>
           </div>
 
-          <SheetFooter className="flex shrink-0 flex-row items-center justify-between gap-3 border-t border-slate-100 dark:border-border bg-white dark:bg-slate-900 px-4 py-3">
-            <div className="mr-auto text-xs font-normal text-slate-600">
+          <SheetFooter className="flex shrink-0 flex-row items-center justify-between gap-3 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3">
+            <div className="mr-auto text-xs font-normal text-slate-600 dark:text-slate-400">
               {draftSummary}
             </div>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => handleOpenChange(false)}
-                className="rounded-lg border border-slate-200 dark:border-border bg-white dark:bg-slate-800 px-4 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 transition-colors cursor-pointer"
+                className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 px-4 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
               >
                 {tr("Cancel", "റദ്ദാക്കുക")}
               </button>
