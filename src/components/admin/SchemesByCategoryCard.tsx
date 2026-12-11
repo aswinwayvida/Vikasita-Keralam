@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   Layers,
@@ -10,100 +10,120 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { useLang } from "@/i18n/LanguageProvider";
+import { cn } from "@/lib/utils";
 
 export interface CategoryData {
   id: string;
   nameEn: string;
   nameMl: string;
-  count: number;
+  applicationsCount: number;
+  schemesCount: number;
+  beneficiariesCount: number;
+  inReviewCount: number;
+  pendingCount: number;
+  rejectedCount: number;
   icon: React.ComponentType<{ className?: string }>;
-  color: string;
   colorGradStart: string;
   colorGradEnd: string;
-  colorShadow: string;
-  bgRow: string;
-  badgeBg: string;
-  iconBg: string;
-  iconColor: string;
+  iconBgClass: string;
+  iconTextClass: string;
 }
 
 const defaultCategories: CategoryData[] = [
   {
     id: "agri",
-    nameEn: "Farmer Welfare & Agriculture",
-    nameMl: "കർഷക ക്ഷേമം & കൃഷി",
-    count: 38,
+    nameEn: "Agriculture",
+    nameMl: "കൃഷി",
+    applicationsCount: 18960,
+    schemesCount: 5,
+    beneficiariesCount: 14220,
+    inReviewCount: 2370,
+    pendingCount: 1840,
+    rejectedCount: 530,
     icon: Sprout,
-    color: "#10b981", // Emerald Green
-    colorGradStart: "#34d399",
-    colorGradEnd: "#059669",
-    colorShadow: "rgba(16, 185, 129, 0.35)",
-    bgRow: "hover:bg-emerald-500/[0.06] border-emerald-500/10",
-    badgeBg: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/20",
-    iconBg: "bg-emerald-500/10 dark:bg-emerald-500/20",
-    iconColor: "text-emerald-600 dark:text-emerald-400",
+    colorGradStart: "#35D39D",
+    colorGradEnd: "#07966B",
+    iconBgClass: "bg-emerald-500/10 dark:bg-emerald-500/20",
+    iconTextClass: "text-[#07966B] dark:text-[#35D39D]",
   },
   {
     id: "health",
-    nameEn: "Health & Medical Care",
-    nameMl: "ആരോഗ്യ സംരക്ഷണം",
-    count: 28,
+    nameEn: "Health",
+    nameMl: "ആരോഗ്യം",
+    applicationsCount: 14280,
+    schemesCount: 4,
+    beneficiariesCount: 10710,
+    inReviewCount: 1780,
+    pendingCount: 1390,
+    rejectedCount: 400,
     icon: HeartPulse,
-    color: "#f97316", // Warm Orange
-    colorGradStart: "#fb923c",
-    colorGradEnd: "#ea580c",
-    colorShadow: "rgba(249, 115, 22, 0.35)",
-    bgRow: "hover:bg-orange-500/[0.06] border-orange-500/10",
-    badgeBg: "bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/20",
-    iconBg: "bg-orange-500/10 dark:bg-orange-500/20",
-    iconColor: "text-orange-600 dark:text-orange-400",
+    colorGradStart: "#FFA25B",
+    colorGradEnd: "#EF6509",
+    iconBgClass: "bg-orange-500/10 dark:bg-orange-500/20",
+    iconTextClass: "text-[#EF6509] dark:text-[#FFA25B]",
   },
   {
     id: "housing",
-    nameEn: "Housing & Infrastructure",
-    nameMl: "ഭവന നിർമ്മാണം",
-    count: 24,
+    nameEn: "Housing",
+    nameMl: "ഭവനം",
+    applicationsCount: 12450,
+    schemesCount: 3,
+    beneficiariesCount: 9340,
+    inReviewCount: 1550,
+    pendingCount: 1210,
+    rejectedCount: 350,
     icon: Home,
-    color: "#2563eb", // Deep Royal Blue
-    colorGradStart: "#60a5fa",
-    colorGradEnd: "#1d4ed8",
-    colorShadow: "rgba(37, 99, 235, 0.35)",
-    bgRow: "hover:bg-blue-500/[0.06] border-blue-500/10",
-    badgeBg: "bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/20",
-    iconBg: "bg-blue-500/10 dark:bg-blue-500/20",
-    iconColor: "text-blue-600 dark:text-blue-400",
+    colorGradStart: "#69ACF8",
+    colorGradEnd: "#2859D4",
+    iconBgClass: "bg-blue-500/10 dark:bg-blue-500/20",
+    iconTextClass: "text-[#2859D4] dark:text-[#69ACF8]",
   },
   {
     id: "education",
-    nameEn: "Education & Skill Development",
-    nameMl: "വിദ്യാഭ്യാസവും നൈപുണ്യ വികസനവും",
-    count: 20,
+    nameEn: "Education",
+    nameMl: "വിദ്യാഭ്യാസം",
+    applicationsCount: 9840,
+    schemesCount: 3,
+    beneficiariesCount: 7380,
+    inReviewCount: 1230,
+    pendingCount: 960,
+    rejectedCount: 270,
     icon: GraduationCap,
-    color: "#f59e0b", // Amber
-    colorGradStart: "#fbbf24",
-    colorGradEnd: "#d97706",
-    colorShadow: "rgba(245, 158, 11, 0.35)",
-    bgRow: "hover:bg-amber-500/[0.06] border-amber-500/10",
-    badgeBg: "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/20",
-    iconBg: "bg-amber-500/10 dark:bg-amber-500/20",
-    iconColor: "text-amber-600 dark:text-amber-400",
+    colorGradStart: "#FFD04D",
+    colorGradEnd: "#DC9009",
+    iconBgClass: "bg-amber-500/10 dark:bg-amber-500/20",
+    iconTextClass: "text-[#DC9009] dark:text-[#FFD04D]",
   },
   {
     id: "social",
-    nameEn: "Social Security & Pensions",
-    nameMl: "സാമൂഹിക സുരക്ഷയും പെൻഷനും",
-    count: 18,
+    nameEn: "Social Security",
+    nameMl: "സാമൂഹിക സുരക്ഷ",
+    applicationsCount: 8300,
+    schemesCount: 3,
+    beneficiariesCount: 6220,
+    inReviewCount: 1040,
+    pendingCount: 810,
+    rejectedCount: 230,
     icon: ShieldCheck,
-    color: "#9333ea", // Vibrant Purple
-    colorGradStart: "#c084fc",
-    colorGradEnd: "#7e22ce",
-    colorShadow: "rgba(147, 51, 234, 0.35)",
-    bgRow: "hover:bg-purple-500/[0.06] border-purple-500/10",
-    badgeBg: "bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/20",
-    iconBg: "bg-purple-500/10 dark:bg-purple-500/20",
-    iconColor: "text-purple-600 dark:text-purple-400",
+    colorGradStart: "#C393F9",
+    colorGradEnd: "#8635CC",
+    iconBgClass: "bg-purple-500/10 dark:bg-purple-500/20",
+    iconTextClass: "text-[#8635CC] dark:text-[#C393F9]",
   },
 ];
+
+function formatCompactNumber(num: number): string {
+  if (num === 0) return "0";
+  if (num >= 1000) {
+    const v = num / 1000;
+    return `${parseFloat(v.toFixed(1))}K`;
+  }
+  return num.toString();
+}
+
+function formatIndianNumber(num: number): string {
+  return num.toLocaleString("en-IN");
+}
 
 interface SchemesByCategoryCardProps {
   categories?: CategoryData[];
@@ -113,312 +133,279 @@ export function SchemesByCategoryCard({
   categories = defaultCategories,
 }: SchemesByCategoryCardProps) {
   const { lang } = useLang();
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const [hiddenIds, setHiddenIds] = useState<string[]>([]);
+  const [hover, setHover] = useState<{
+    cat: CategoryData;
+    pct: string;
+    x: number;
+    y: number;
+  } | null>(null);
 
-  // Dynamic calculations
-  const visibleCategories = categories.filter((item) => !hiddenIds.includes(item.id));
-  const totalSchemes = visibleCategories.reduce((sum, item) => sum + item.count, 0);
+  const totalApplications = useMemo(
+    () => categories.reduce((sum, item) => sum + item.applicationsCount, 0),
+    [categories]
+  );
 
-  // Math helper for arc paths
-  const size = 360;
-  const center = size / 2;
-  const outerRadius = 162;
-  const innerRadius = 104;
-  const gapAngle = 0.035; // ~2 degrees gap between slices for light 3D separation
+  const totalSchemesCount = useMemo(
+    () => categories.reduce((sum, item) => sum + item.schemesCount, 0),
+    [categories]
+  );
 
-  let currentAngle = -Math.PI / 2; // Start from top
+  const maxApplications = useMemo(
+    () => Math.max(...categories.map((item) => item.applicationsCount), 1),
+    [categories]
+  );
 
-  const processedData = visibleCategories.map((cat) => {
-    const percentage = totalSchemes > 0 ? (cat.count / totalSchemes) * 100 : 0;
-    const angleRange = (percentage / 100) * (Math.PI * 2);
-
-    const startAngle = currentAngle + gapAngle / 2;
-    const endAngle = currentAngle + angleRange - gapAngle / 2;
-    const midAngle = (startAngle + endAngle) / 2;
-
-    currentAngle += angleRange;
-
-    // SVG arc coordinates
-    const x1_out = center + outerRadius * Math.cos(startAngle);
-    const y1_out = center + outerRadius * Math.sin(startAngle);
-    const x2_out = center + outerRadius * Math.cos(endAngle);
-    const y2_out = center + outerRadius * Math.sin(endAngle);
-
-    const x1_in = center + innerRadius * Math.cos(startAngle);
-    const y1_in = center + innerRadius * Math.sin(startAngle);
-    const x2_in = center + innerRadius * Math.cos(endAngle);
-    const y2_in = center + innerRadius * Math.sin(endAngle);
-
-    const largeArcFlag = angleRange > Math.PI ? 1 : 0;
-
-    const pathData = [
-      `M ${x1_out} ${y1_out}`,
-      `A ${outerRadius} ${outerRadius} 0 ${largeArcFlag} 1 ${x2_out} ${y2_out}`,
-      `L ${x2_in} ${y2_in}`,
-      `A ${innerRadius} ${innerRadius} 0 ${largeArcFlag} 0 ${x1_in} ${y1_in}`,
-      "Z",
-    ].join(" ");
-
-    // Label position (midpoint of arc)
-    const labelRadius = (outerRadius + innerRadius) / 2;
-    const labelX = center + labelRadius * Math.cos(midAngle);
-    const labelY = center + labelRadius * Math.sin(midAngle);
-
-    // Hover translate offset vector for 3D slice pop effect
-    const hoverOffset = 7;
-    const translateX = Math.cos(midAngle) * hoverOffset;
-    const translateY = Math.sin(midAngle) * hoverOffset;
-
-    return {
-      ...cat,
-      percentage,
-      pathData,
-      midAngle,
-      labelX,
-      labelY,
-      translateX,
-      translateY,
-    };
-  });
-
-  const activeCategory = processedData.find((c) => c.id === activeId);
+  // Dynamic scale calculation: 0, 5K, 10K, 15K, 20K
+  const step = 5000;
+  const maxScale = Math.ceil(maxApplications / step) * step || 20000;
+  const majorTicks = [maxScale, maxScale * 0.75, maxScale * 0.5, maxScale * 0.25, 0];
+  const minorTicks = [
+    maxScale - maxScale * 0.125,
+    maxScale - maxScale * 0.375,
+    maxScale - maxScale * 0.625,
+    maxScale - maxScale * 0.875,
+  ];
 
   return (
-    <div className="flex h-full flex-col rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs space-y-4">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-2 border-b border-border/80 pb-2.5">
-        <h2 className="font-display text-sm font-bold text-foreground flex items-center gap-2 leading-snug">
-          <div className="p-1 rounded-lg bg-blue-500/10 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400">
+    <section className="flex h-full flex-col rounded-2xl border border-border bg-card p-5 shadow-2xs font-sans">
+      {/* Chart Header - Category-wise Applications */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-3.5">
+        <div className="flex items-center gap-2.5">
+          <div className="rounded-lg bg-blue-500/10 p-2 text-blue-600 dark:bg-blue-500/20 dark:text-blue-400">
             <Layers className="h-4 w-4 shrink-0" />
           </div>
-          <span>
-            {lang === "ml" ? "വിഭാഗം തിരിച്ചുള്ള പദ്ധതികൾ" : "Schemes by Category"}
-          </span>
-        </h2>
+          <div>
+            <h3 className="text-base font-semibold text-foreground leading-tight">
+              {lang === "ml" ? "വിഭാഗം തിരിച്ചുള്ള അപേക്ഷകൾ" : "Category-wise Applications"}
+            </h3>
+          </div>
+        </div>
+
+        {/* Total Applications Badge */}
+        <span className="rounded-md border border-border bg-background px-2.5 py-1 text-xs font-medium text-foreground shadow-2xs">
+          Total: <strong className="font-semibold tabular-nums">{formatIndianNumber(totalApplications)}</strong>
+        </span>
       </div>
 
-      {/* Main Content Layout: Chart Centered with Horizontal Legend Underneath */}
-      <div className="flex flex-col items-center justify-center space-y-4 py-1">
-        {/* Centered Donut Chart Container */}
-        <div className="flex flex-col items-center justify-center relative">
-          {/* Custom SVG Donut Chart with Light 3D Soft-Depth Treatment */}
-          <div className="relative w-60 h-60 sm:w-68 sm:h-68 flex items-center justify-center">
-            <svg
-              viewBox={`0 0 ${size} ${size}`}
-              className="w-full h-full overflow-visible drop-shadow-sm select-none"
-            >
-              <defs>
-                {/* 3D Segment Gradients */}
-                {processedData.map((cat) => (
-                  <linearGradient
-                    key={`grad-${cat.id}`}
-                    id={`donut-grad-${cat.id}`}
-                    x1="0%"
-                    y1="0%"
+      {/* Main Plot Area */}
+      <div className="mt-4 flex-1 min-h-[360px] flex flex-col justify-between relative">
+        {/* Plot Area with Y-Axis and Horizontal Dashed Gridlines */}
+        <div className="relative flex-1 flex items-stretch">
+          {/* Y-Axis Label Column (11px font-normal) */}
+          <div className="w-9 shrink-0 flex flex-col justify-between py-0 text-right pr-2 text-[11px] font-normal text-muted-foreground select-none">
+            {majorTicks.map((tick) => (
+              <span key={tick} className="leading-none tabular-nums">
+                {formatCompactNumber(tick)}
+              </span>
+            ))}
+          </div>
+
+          {/* Gridlines & Vertical Bars Container */}
+          <div className="relative flex-1 border-b border-slate-300 dark:border-slate-700">
+            {/* Horizontal Dashed & Solid Gridlines */}
+            <svg className="absolute inset-0 h-full w-full pointer-events-none z-0 overflow-visible">
+              {/* Major Gridlines */}
+              {majorTicks.map((tick) => {
+                const pctPos = ((maxScale - tick) / maxScale) * 100;
+                const isZero = tick === 0;
+                return (
+                  <line
+                    key={`major-${tick}`}
+                    x1="0"
+                    y1={`${pctPos}%`}
                     x2="100%"
-                    y2="100%"
-                  >
-                    <stop offset="0%" stopColor={cat.colorGradStart} />
-                    <stop offset="100%" stopColor={cat.colorGradEnd} />
-                  </linearGradient>
-                ))}
-
-                {/* Soft 3D Drop Shadow for Segments */}
-                <filter id="soft-3d-shadow" x="-20%" y="-20%" width="150%" height="150%">
-                  <feDropShadow
-                    dx="0"
-                    dy="5"
-                    stdDeviation="4"
-                    floodColor="#0f172a"
-                    floodOpacity="0.12"
-                  />
-                  <feDropShadow
-                    dx="0"
-                    dy="2"
-                    stdDeviation="2"
-                    floodColor="#0f172a"
-                    floodOpacity="0.08"
-                  />
-                </filter>
-
-                {/* Inset Inner Ring Soft Shadow for Center Hole */}
-                <radialGradient id="center-hole-shadow" cx="50%" cy="50%" r="50%">
-                  <stop offset="75%" stopColor="transparent" />
-                  <stop offset="100%" stopColor="#0f172a" stopOpacity="0.06" />
-                </radialGradient>
-              </defs>
-
-              {/* 3D Base Depth / Extrusion Shadow Layer */}
-              <g filter="url(#soft-3d-shadow)">
-                {processedData.map((cat) => {
-                  const isActive = activeId === cat.id;
-                  return (
-                    <path
-                      key={`shadow-${cat.id}`}
-                      d={cat.pathData}
-                      fill={cat.colorGradEnd}
-                      opacity={0.3}
-                      transform={
-                        isActive
-                          ? `translate(${cat.translateX}, ${cat.translateY + 3})`
-                          : "translate(0, 3)"
-                      }
-                      className="transition-transform duration-300 ease-out"
-                    />
-                  );
-                })}
-              </g>
-
-              {/* Donut Segments Layer */}
-              <g>
-                {processedData.map((cat) => {
-                  const isActive = activeId === cat.id;
-                  const isDimmed = activeId !== null && !isActive;
-
-                  return (
-                    <path
-                      key={`segment-${cat.id}`}
-                      d={cat.pathData}
-                      fill={`url(#donut-grad-${cat.id})`}
-                      stroke="rgba(255, 255, 255, 0.85)"
-                      strokeWidth="1.5"
-                      strokeLinejoin="round"
-                      opacity={isDimmed ? 0.45 : 1}
-                      transform={
-                        isActive
-                          ? `translate(${cat.translateX}, ${cat.translateY}) scale(1.025)`
-                          : "translate(0, 0) scale(1)"
-                      }
-                      style={{
-                        transformOrigin: `${center}px ${center}px`,
-                        cursor: "pointer",
-                      }}
-                      className="transition-all duration-300 ease-out hover:brightness-105"
-                      onMouseEnter={() => setActiveId(cat.id)}
-                      onMouseLeave={() => setActiveId(null)}
-                    />
-                  );
-                })}
-              </g>
-
-              {/* Top Highlight Rim Overlay for Soft 3D Bevel */}
-              <g pointerEvents="none">
-                {processedData.map((cat) => (
-                  <path
-                    key={`bevel-${cat.id}`}
-                    d={cat.pathData}
-                    fill="none"
-                    stroke="rgba(255, 255, 255, 0.35)"
+                    y2={`${pctPos}%`}
+                    className={cn(
+                      isZero
+                        ? "stroke-slate-400/50 dark:stroke-slate-500/50"
+                        : "stroke-[#64748B]/30 dark:stroke-[#64748B]/45"
+                    )}
                     strokeWidth="1"
-                    opacity={activeId === cat.id ? 0.6 : 0.25}
-                    transform={
-                      activeId === cat.id
-                        ? `translate(${cat.translateX}, ${cat.translateY}) scale(1.025)`
-                        : "translate(0, 0) scale(1)"
-                    }
-                    style={{ transformOrigin: `${center}px ${center}px` }}
-                    className="transition-all duration-300 ease-out"
+                    strokeDasharray={isZero ? "none" : "3 4"}
                   />
-                ))}
-              </g>
+                );
+              })}
 
-              {/* Percentage Labels on Donut Segments */}
-              <g pointerEvents="none">
-                {processedData.map((cat) => {
-                  const isActive = activeId === cat.id;
-                  return (
-                    <text
-                      key={`label-${cat.id}`}
-                      x={cat.labelX}
-                      y={cat.labelY}
-                      transform={
-                        isActive
-                          ? `translate(${cat.translateX}, ${cat.translateY})`
-                          : "translate(0, 0)"
-                      }
-                      textAnchor="middle"
-                      dominantBaseline="central"
-                      className="fill-white font-extrabold text-[11px] tracking-tight drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)] transition-transform duration-300 ease-out"
-                    >
-                      {cat.percentage.toFixed(1)}%
-                    </text>
-                  );
-                })}
-              </g>
+              {/* Minor Gridlines */}
+              {minorTicks.map((tick) => {
+                const pctPos = ((maxScale - tick) / maxScale) * 100;
+                return (
+                  <line
+                    key={`minor-${tick}`}
+                    x1="0"
+                    y1={`${pctPos}%`}
+                    x2="100%"
+                    y2={`${pctPos}%`}
+                    className="stroke-[#64748B]/15 dark:stroke-[#64748B]/25"
+                    strokeWidth="1"
+                    strokeDasharray="3 4"
+                  />
+                );
+              })}
             </svg>
 
-            {/* Center Circle Content (Navy Total & Muted Label) */}
-            <div
-              className="absolute inset-0 m-auto w-[148px] h-[148px] rounded-full bg-background border border-border/80 shadow-inner flex flex-col items-center justify-center p-3 text-center pointer-events-none transition-transform duration-300"
-              style={{
-                background:
-                  "radial-gradient(circle at center, var(--background) 70%, var(--muted) 100%)",
-              }}
-            >
-              <span className="font-display text-2xl xs:text-3xl font-extrabold text-foreground tracking-tight leading-none">
-                {activeCategory
-                  ? activeCategory.count.toLocaleString()
-                  : totalSchemes.toLocaleString()}
-              </span>
-              <span className="text-[11px] font-bold text-muted-foreground block mt-1 leading-tight">
-                {activeCategory
-                  ? lang === "ml"
-                    ? activeCategory.nameMl
-                    : activeCategory.nameEn
-                  : lang === "ml"
-                  ? "ആകെ പദ്ധതികൾ"
-                  : "Total Schemes"}
-              </span>
-              {activeCategory && (
-                <span
-                  className="mt-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border"
-                  style={{
-                    backgroundColor: `${activeCategory.color}15`,
-                    color: activeCategory.color,
-                    borderColor: `${activeCategory.color}30`,
-                  }}
-                >
-                  {activeCategory.percentage.toFixed(1)}%
-                </span>
-              )}
+            {/* Vertical Bar Columns (Equal 5 Grid Columns) */}
+            <div className="grid grid-cols-5 h-full w-full relative z-10 px-2 sm:px-3 pt-7 pb-0">
+              {categories.map((cat) => {
+                const barHeightPct = Math.min(100, Math.max(4, (cat.applicationsCount / maxScale) * 100));
+                const pctOfTotal = ((cat.applicationsCount / totalApplications) * 100).toFixed(1);
+
+                return (
+                  <div
+                    key={cat.id}
+                    className="col-span-1 flex flex-col items-center justify-end h-full relative group"
+                  >
+                    {/* Exact Application Count Label above Bar (13px, weight 600, 8px gap) */}
+                    <span className="mb-2 text-[13px] font-semibold text-foreground tabular-nums leading-none">
+                      {formatIndianNumber(cat.applicationsCount)}
+                    </span>
+
+                    {/* Vertical Bar (32-36px width, max 36px, rounded 6px top corners, square bottom) */}
+                    <div
+                      className="w-8 sm:w-[34px] max-w-[36px] rounded-t-[6px] rounded-b-none shadow-2xs transition-all duration-200 hover:brightness-105 cursor-pointer shrink-0"
+                      style={{
+                        height: `${barHeightPct}%`,
+                        background: `linear-gradient(to bottom, ${cat.colorGradStart}, ${cat.colorGradEnd})`,
+                      }}
+                      onClick={() =>
+                        window.location.assign(`/admin/applications?category=${encodeURIComponent(cat.id)}`)
+                      }
+                      onMouseEnter={(e) =>
+                        setHover({
+                          cat,
+                          pct: pctOfTotal,
+                          x: e.clientX,
+                          y: e.clientY,
+                        })
+                      }
+                      onMouseMove={(e) =>
+                        setHover((curr) =>
+                          curr ? { ...curr, x: e.clientX, y: e.clientY } : curr
+                        )
+                      }
+                      onMouseLeave={() => setHover(null)}
+                    />
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
 
-        {/* Horizontal Category Legend List Underneath Chart (3 in one line) */}
-        <div className="w-full pt-3 border-t border-border/50 grid grid-cols-1 sm:grid-cols-2 gap-x-2 gap-y-2.5 justify-items-center items-center">
-          {categories.map((cat) => {
-            const isActive = activeId === cat.id;
+        {/* X-Axis Category Icons, Labels & Percentage Row (Aligned 5 Columns) */}
+        <div className="flex items-start">
+          <div className="w-9 shrink-0" />
+          <div className="grid grid-cols-5 flex-1 px-2 sm:px-3 pt-3">
+            {categories.map((cat) => {
+              const Icon = cat.icon;
+              const catName = lang === "ml" ? cat.nameMl : cat.nameEn;
+              const pctOfTotal = ((cat.applicationsCount / totalApplications) * 100).toFixed(1);
 
-            return (
-              <div
-                key={cat.id}
-                onMouseEnter={() => setActiveId(cat.id)}
-                onMouseLeave={() => setActiveId(null)}
-                className={`flex items-center gap-2 px-2 py-1 rounded-md transition-all duration-150 cursor-pointer min-w-0 ${
-                  isActive
-                    ? "bg-accent/80 shadow-2xs scale-105"
-                    : "hover:bg-accent/40"
-                }`}
-              >
-                {/* Color Dot Indicator */}
-                <span
-                  className="h-2.5 w-2.5 rounded-full shrink-0 shadow-2xs transition-transform duration-150"
-                  style={{
-                    backgroundColor: cat.color,
-                    transform: isActive ? "scale(1.25)" : "scale(1)",
-                  }}
-                />
-                {/* Category Name in 10px Regular font size */}
-                <span className="text-[10px] font-bold text-foreground leading-tight text-center sm:text-left">
-                  {lang === "ml" ? cat.nameMl : cat.nameEn}
-                </span>
-              </div>
-            );
-          })}
+              return (
+                <div
+                  key={cat.id}
+                  className="col-span-1 flex flex-col items-center text-center cursor-pointer group px-1 min-w-0"
+                  onClick={() =>
+                    window.location.assign(`/admin/applications?category=${encodeURIComponent(cat.id)}`)
+                  }
+                >
+                  {/* 26px × 26px Circular Icon Container (16px icon) */}
+                  <div
+                    className={cn(
+                      "h-[26px] w-[26px] rounded-full flex items-center justify-center transition-transform duration-200 group-hover:scale-110 shrink-0",
+                      cat.iconBgClass,
+                      cat.iconTextClass
+                    )}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                  </div>
+
+                  {/* Category Name (11-12px, weight 500, line height 14px, reserved 28px equal height for 2 lines) */}
+                  <div className="mt-[6px] h-[28px] flex items-center justify-center text-center w-full">
+                    <span className="text-[11px] sm:text-[12px] font-medium text-foreground leading-[14px] line-clamp-2 max-w-full break-words">
+                      {catName}
+                    </span>
+                  </div>
+
+                  {/* Percentage Label (11px, weight 400) */}
+                  <span className="mt-1 text-[11px] font-normal text-muted-foreground tabular-nums">
+                    {pctOfTotal}%
+                  </span>
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
-    </div>
+
+      {/* Chart Footer - Matching District Overview Footer */}
+      <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-3 text-xs font-normal text-muted-foreground">
+        <span>{totalSchemesCount} schemes across {categories.length} categories</span>
+        <Link
+          to="/admin/applications"
+          className="inline-flex items-center gap-1 font-medium text-primary hover:underline transition-colors"
+        >
+          <span>View Applications</span>
+          <ChevronRight className="h-3.5 w-3.5" />
+        </Link>
+      </div>
+
+      {/* Structured Detailed Hover Tooltip Popup */}
+      {hover && (
+        <div
+          className="pointer-events-none fixed z-50 -translate-y-full rounded-lg border border-border bg-card p-3.5 shadow-xl backdrop-blur-md text-foreground min-w-[210px]"
+          style={{ left: hover.x + 12, top: hover.y - 12 }}
+        >
+          <div className="text-xs font-semibold text-foreground mb-1.5 border-b border-border/60 pb-1 flex items-center justify-between gap-3">
+            <span>{lang === "ml" ? hover.cat.nameMl : hover.cat.nameEn}</span>
+            <span className="text-[11px] font-normal text-muted-foreground">
+              {hover.cat.schemesCount} schemes
+            </span>
+          </div>
+
+          <div className="space-y-1 text-xs font-normal text-muted-foreground">
+            <div className="flex items-center justify-between gap-4">
+              <span>Total Applications:</span>
+              <span className="font-semibold text-foreground tabular-nums">
+                {formatIndianNumber(hover.cat.applicationsCount)}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between gap-4 text-emerald-600 dark:text-emerald-400">
+              <span>Beneficiaries:</span>
+              <span className="font-semibold tabular-nums">
+                {formatIndianNumber(hover.cat.beneficiariesCount)}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between gap-4">
+              <span>In Review:</span>
+              <span className="font-semibold text-foreground tabular-nums">
+                {formatIndianNumber(hover.cat.inReviewCount)}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between gap-4 text-amber-600 dark:text-amber-400">
+              <span>Pending:</span>
+              <span className="font-semibold tabular-nums">
+                {formatIndianNumber(hover.cat.pendingCount)}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between gap-4 text-rose-600 dark:text-rose-400">
+              <span>Rejected:</span>
+              <span className="font-semibold tabular-nums">
+                {formatIndianNumber(hover.cat.rejectedCount)}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between gap-4 border-t border-border/50 pt-1 mt-1 text-foreground font-medium">
+              <span>Share of Total:</span>
+              <span className="font-semibold text-primary tabular-nums">{hover.pct}%</span>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }

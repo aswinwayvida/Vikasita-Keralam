@@ -102,7 +102,7 @@
   --accent-foreground: var(--navy);
   --destructive: var(--danger);
   --destructive-foreground: oklch(1 0 0);
-  --border: oklch(0.92 0.025 60); /* #F3E4D4 */
+  --border: oklch(0.85 0.03 60); /* Crisp warm table border */
   --input: oklch(0.92 0.025 60);
   --ring: var(--saffron);
 
@@ -142,7 +142,7 @@
   --accent-foreground: oklch(0.98 0.01 75);
   --destructive: var(--danger);
   --destructive-foreground: oklch(1 0 0);
-  --border: oklch(1 0 0 / 10%);
+  --border: oklch(1 0 0 / 22%);
   --input: oklch(1 0 0 / 15%);
   --ring: var(--saffron);
   --sidebar: oklch(0.22 0.03 265);
@@ -552,4 +552,44 @@ body[data-desktop-admin],
   --text-2xl: 1.5rem;
   --text-3xl: 1.875rem;
   --radius: 0.75rem;
+}
+
+/* Enhanced table row separations for desktop table pages */
+table tbody > tr,
+table thead > tr,
+tbody.divide-y > tr,
+tbody.divide-y > :not([hidden]) ~ :not([hidden]),
+table.divide-y > tbody > :not([hidden]) ~ :not([hidden]),
+.divide-y.divide-border\/60 > :not([hidden]) ~ :not([hidden]) {
+  border-color: oklch(0.82 0.03 60 / 0.85);
+}
+
+.dark table tbody > tr,
+.dark table thead > tr,
+.dark tbody.divide-y > tr,
+.dark tbody.divide-y > :not([hidden]) ~ :not([hidden]),
+.dark table.divide-y > tbody > :not([hidden]) ~ :not([hidden]),
+.dark .divide-y.divide-border\/60 > :not([hidden]) ~ :not([hidden]) {
+  border-color: oklch(1 0 0 / 0.22);
+}
+
+/* Custom 5px scrollbar for chart container */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 5px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: oklch(0.5 0 0 / 0.2);
+  border-radius: 9999px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: oklch(0.5 0 0 / 0.4);
+}
+.dark .custom-scrollbar::-webkit-scrollbar-thumb {
+  background: oklch(1 0 0 / 0.2);
+}
+.dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: oklch(1 0 0 / 0.4);
 }
