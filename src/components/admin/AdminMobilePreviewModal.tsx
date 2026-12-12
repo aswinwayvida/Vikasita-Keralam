@@ -1532,60 +1532,101 @@ const createCustomMobileApplicationRecord = (
 };
 
 const mobileApplicationAllPreviewRecords: MobileApplicationRecord[] = [
-  // K. Krishnan (5 applications: 3 Approved, 2 Received/Pending)
+  // Interleaved seed applications for a diverse default "All Status" view across all 6 statuses
+  // 1. Beneficiary
   buildMobileApplicationRecord(mobileApplicationRecordSeeds[0], "beneficiary", 0),
+  // 2. Rejected
+  buildMobileApplicationRecord(mobileApplicationRecordSeeds[5], "rejected", 5),
+  // 3. In Review
+  buildMobileApplicationRecord(mobileApplicationRecordSeeds[9], "review", 9),
+  // 4. Documents Verified
+  buildMobileApplicationRecord(mobileApplicationRecordSeeds[8], "document_verification_completed", 8),
+  // 5. Submitted
+  buildMobileApplicationRecord(mobileApplicationRecordSeeds[2], "applied", 2),
+  // 6. Received
+  buildMobileApplicationRecord(mobileApplicationRecordSeeds[6], "application_received", 6),
+
+  // 7. Beneficiary
   createCustomMobileApplicationRecord(mobileApplicationRecordSeeds[0], mobileApplicationRecordSeeds[2], "beneficiary", 21),
-  createCustomMobileApplicationRecord(mobileApplicationRecordSeeds[0], mobileApplicationRecordSeeds[6], "beneficiary", 22),
+  // 8. Rejected
+  createCustomMobileApplicationRecord(mobileApplicationRecordSeeds[3], mobileApplicationRecordSeeds[15], "rejected", 28),
+  // 9. In Review
+  createCustomMobileApplicationRecord(mobileApplicationRecordSeeds[4], mobileApplicationRecordSeeds[12], "review", 26),
+  // 10. Documents Verified
+  buildMobileApplicationRecord(mobileApplicationRecordSeeds[1], "document_verification_completed", 1),
+  // 11. Submitted
+  createCustomMobileApplicationRecord(mobileApplicationRecordSeeds[1], mobileApplicationRecordSeeds[11], "applied", 29),
+  // 12. Received
   createCustomMobileApplicationRecord(mobileApplicationRecordSeeds[0], mobileApplicationRecordSeeds[1], "application_received", 23),
+
+  // 13. Beneficiary
+  createCustomMobileApplicationRecord(mobileApplicationRecordSeeds[0], mobileApplicationRecordSeeds[6], "beneficiary", 22),
+  // 14. Rejected
+  buildMobileApplicationRecord(mobileApplicationRecordSeeds[11], "rejected", 11),
+  // 15. In Review
+  buildMobileApplicationRecord(mobileApplicationRecordSeeds[3], "review", 3),
+  // 16. Documents Verified
+  createCustomMobileApplicationRecord(mobileApplicationRecordSeeds[3], mobileApplicationRecordSeeds[10], "document_verification_completed", 27),
+  // 17. Beneficiary
+  buildMobileApplicationRecord(mobileApplicationRecordSeeds[4], "beneficiary", 4),
+  // 18. Received
   createCustomMobileApplicationRecord(mobileApplicationRecordSeeds[0], mobileApplicationRecordSeeds[7], "application_received", 24),
 
-  // Devaki Amma (3 applications: 2 Approved, 1 In Review)
-  buildMobileApplicationRecord(mobileApplicationRecordSeeds[4], "beneficiary", 4),
+  // 19. Beneficiary
   createCustomMobileApplicationRecord(mobileApplicationRecordSeeds[4], mobileApplicationRecordSeeds[19], "beneficiary", 25),
-  createCustomMobileApplicationRecord(mobileApplicationRecordSeeds[4], mobileApplicationRecordSeeds[12], "review", 26),
-
-  // Sunitha Kumari (3 applications: 1 Documents Verified, 1 In Review, 1 Rejected)
-  createCustomMobileApplicationRecord(mobileApplicationRecordSeeds[3], mobileApplicationRecordSeeds[10], "document_verification_completed", 27),
-  buildMobileApplicationRecord(mobileApplicationRecordSeeds[3], "review", 3),
-  createCustomMobileApplicationRecord(mobileApplicationRecordSeeds[3], mobileApplicationRecordSeeds[15], "rejected", 28),
-
-  // Muhammed Shafee (2 applications: 1 Documents Verified, 1 Submitted)
-  buildMobileApplicationRecord(mobileApplicationRecordSeeds[1], "document_verification_completed", 1),
-  createCustomMobileApplicationRecord(mobileApplicationRecordSeeds[1], mobileApplicationRecordSeeds[11], "applied", 29),
-
-  // Other single-application applicants
-  buildMobileApplicationRecord(mobileApplicationRecordSeeds[2], "applied", 2),
-  buildMobileApplicationRecord(mobileApplicationRecordSeeds[5], "rejected", 5),
-  buildMobileApplicationRecord(mobileApplicationRecordSeeds[6], "application_received", 6),
-  buildMobileApplicationRecord(mobileApplicationRecordSeeds[8], "document_verification_completed", 8),
-  buildMobileApplicationRecord(mobileApplicationRecordSeeds[9], "review", 9),
-  buildMobileApplicationRecord(mobileApplicationRecordSeeds[11], "rejected", 11),
-  buildMobileApplicationRecord(mobileApplicationRecordSeeds[12], "beneficiary", 12),
-  buildMobileApplicationRecord(mobileApplicationRecordSeeds[15], "review", 15),
-  buildMobileApplicationRecord(mobileApplicationRecordSeeds[16], "beneficiary", 16),
+  // 20. Rejected
   buildMobileApplicationRecord(mobileApplicationRecordSeeds[17], "rejected", 17),
+  // 21. In Review
+  buildMobileApplicationRecord(mobileApplicationRecordSeeds[15], "review", 15),
+  // 22. Beneficiary
+  buildMobileApplicationRecord(mobileApplicationRecordSeeds[12], "beneficiary", 12),
+  // 23. Beneficiary
+  buildMobileApplicationRecord(mobileApplicationRecordSeeds[16], "beneficiary", 16),
+  // 24. Received
   buildMobileApplicationRecord(mobileApplicationRecordSeeds[18], "application_received", 18),
 ];
 
-// Additional October records are local demonstration data for the state-admin list.
+// Additional October records are local demonstration data for the state-admin list, interleaved across all statuses.
 const mobileApplicationListDemoRecords: MobileApplicationRecord[] = (() => {
-  const targets = [["document_verification_completed", 2000], ["application_received", 4160]] as const;
+  const targets = [
+    ["beneficiary", 1200],
+    ["rejected", 800],
+    ["review", 1000],
+    ["document_verification_completed", 2000],
+    ["applied", 1500],
+    ["application_received", 4160],
+  ] as const;
   const firstNames = [["Amal", "അമൽ"], ["Anjali", "അഞ്ജലി"], ["Arun", "അരുൺ"], ["Athira", "ആതിര"], ["Devika", "ദേവിക"], ["Gopika", "ഗോപിക"], ["Kiran", "കിരൺ"], ["Lakshmi", "ലക്ഷ്മി"], ["Meera", "മീര"], ["Nikhil", "നിഖിൽ"], ["Pranav", "പ്രണവ്"], ["Rahul", "രാഹുൽ"], ["Reshma", "രേഷ്മ"], ["Sneha", "സ്നേഹ"], ["Vishnu", "വിഷ്ണു"], ["Aparna", "അപർണ"], ["Deepak", "ദീപക്"], ["Kavya", "കാവ്യ"], ["Manoj", "മനോജ്"], ["Sanjay", "സഞ്ജയ്"]];
   const lastNames = [["Nair", "നായർ"], ["Menon", "മേനോൻ"], ["Kumar", "കുമാർ"], ["Das", "ദാസ്"], ["Pillai", "പിള്ള"], ["Mohan", "മോഹൻ"], ["Raj", "രാജ്"], ["Prasad", "പ്രസാദ്"], ["Krishnan", "കൃഷ്ണൻ"], ["Chandran", "ചന്ദ്രൻ"], ["Babu", "ബാബു"], ["Prakash", "പ്രകാശ്"], ["Varma", "വർമ്മ"], ["Nambiar", "നമ്പ്യാർ"], ["Kurup", "കുറുപ്പ്"], ["Suresh", "സുരേഷ്"], ["Ramesh", "രമേശ്"], ["Vijayan", "വിജയൻ"], ["Madhavan", "മാധവൻ"], ["Narayanan", "നാരായണൻ"]];
-  return targets.flatMap(([status, total]) => {
-    const templates = mobileApplicationAllPreviewRecords.filter(record => record.workflowStatus === status && /Oct 2026$/.test(record.appliedDate));
-    if (!templates.length) return [];
-    return Array.from({ length: Math.max(0, total - templates.length) }, (_, index) => {
-      const source = templates[index % templates.length];
+  const perStatus = targets.map(([status, total]) => {
+    const templates = (mobileApplicationRecordsByStatus[status as MobileApplicationListVisibleStatus] || []).filter(
+      record => /Oct 2026$/.test(record.appliedDate)
+    );
+    const fallbackTemplates = mobileApplicationRecordsByStatus[status as MobileApplicationListVisibleStatus] || [];
+    const activeTemplates = templates.length ? templates : fallbackTemplates;
+    if (!activeTemplates.length) return [];
+    return Array.from({ length: Math.max(0, total) }, (_, index) => {
+      const source = activeTemplates[index % activeTemplates.length];
       const first = firstNames[index % firstNames.length];
       const last = lastNames[Math.floor(index / firstNames.length) % lastNames.length];
       const initial = String.fromCharCode(65 + Math.floor(index / (firstNames.length * lastNames.length)));
       const applicantNameEn = `${first[0]} ${last[0]} ${initial}`;
       const applicantNameMl = `${first[1]} ${last[1]} ${initial}`;
       const auditLog = source.auditLog.map(entry => ({ ...entry, actorEn: entry.actorEn === source.applicantNameEn ? applicantNameEn : entry.actorEn, actorMl: entry.actorMl === source.applicantNameMl ? applicantNameMl : entry.actorMl }));
-      return { ...source, ref: `DEMO-${status}-${index + 1}`, applicantNameEn, applicantNameMl, aadhaar: "—", phone: "", trackingId: undefined, auditLog };
+      const trackingId = (status as string) === "applied" ? (source.trackingId || `TRACK-2026-${index + 1000}`) : undefined;
+      return { ...source, ref: `DEMO-${status}-${index + 1}`, applicantNameEn, applicantNameMl, aadhaar: "—", phone: "", trackingId, auditLog };
     });
   });
+  const interleaved: MobileApplicationRecord[] = [];
+  const maxLen = Math.max(...perStatus.map(arr => arr.length));
+  for (let i = 0; i < maxLen; i++) {
+    for (const arr of perStatus) {
+      if (i < arr.length) {
+        interleaved.push(arr[i]);
+      }
+    }
+  }
+  return interleaved;
 })();
 
 const mobileApplicationStatusMeta: Record<
@@ -7767,28 +7808,37 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
   const handleSaveTrackingId = () => {
     const nextTrackingId = trackingIdDraft.trim();
     if (!nextTrackingId) return;
-    setSelectedApplicationRecord((current) =>
-      current
-        ? {
-            ...current,
-            trackingId: nextTrackingId,
-            workflowStatus:
-              current.workflowStatus === "document_verification_completed"
-                ? "applied"
-                : current.workflowStatus,
-            auditLog: [
-            ...(current.auditLog ?? []),
-              createActivityEntry({
-                titleEn: current.trackingId ? "Tracking ID updated" : "Tracking ID added",
-                titleMl: current.trackingId ? "ട്രാക്കിംഗ് ഐഡി അപ്ഡേറ്റ് ചെയ്തു" : "ട്രാക്കിംഗ് ഐഡി ചേർത്തു",
-                actorEn: current.assistedByEn,
-                actorMl: current.assistedByMl,
-                notes: `Tracking ID: ${nextTrackingId}`,
-              }),
-            ],
-          }
-        : current,
-    );
+    setSelectedApplicationRecord((current) => {
+      if (!current) return current;
+      const updatedStatus =
+        (current.workflowStatus as string) === "document_verification_completed" || (current.workflowStatus as string) === "document_verified"
+          ? "applied"
+          : current.workflowStatus;
+      const updated = {
+        ...current,
+        trackingId: nextTrackingId,
+        workflowStatus: updatedStatus,
+        auditLog: [
+          ...(current.auditLog ?? []),
+          createActivityEntry({
+            titleEn: current.trackingId ? "Tracking ID updated" : "Tracking ID added",
+            titleMl: current.trackingId ? "ട്രാക്കിംഗ് ഐഡി അപ്ഡേറ്റ് ചെയ്തു" : "ട്രാക്കിംഗ് ഐഡി ചേർത്തു",
+            actorEn: current.assistedByEn,
+            actorMl: current.assistedByMl,
+            notes: `Tracking ID: ${nextTrackingId}`,
+          }),
+        ],
+      };
+      setApplicationRecordEdits((prev) => ({
+        ...prev,
+        [current.ref]: {
+          ...prev[current.ref],
+          trackingId: nextTrackingId,
+          workflowStatus: updatedStatus,
+        },
+      }));
+      return updated;
+    });
     setIsTrackingSheetOpen(false);
     setIsTrackingSuccessOpen(true);
     setTrackingCopied(false);
@@ -7804,11 +7854,6 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
     setIsDecisionSheetOpen(false);
     setDecisionChoice(null);
     setDecisionNotes("");
-    setSelectedApplicationRecord((current) =>
-      current && (current.workflowStatus ?? "pending") === "applied"
-        ? { ...current, workflowStatus: "review" }
-        : current,
-    );
   };
 
   const handleSaveDecision = () => {
@@ -7816,34 +7861,43 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
     const isApproved = decisionChoice === "approved";
     const isReview = decisionChoice === "review";
     const reason = decisionNotes.trim();
+    const updatedStatus = isApproved ? "beneficiary" : isReview ? "review" : "rejected";
 
-    setSelectedApplicationRecord((current) =>
-      current
-        ? {
-            ...current,
-            workflowStatus: isApproved ? "assisted" : isReview ? "review" : "rejected",
-            decisionReason: decisionChoice === "rejected" ? reason : "",
-            auditLog: [
-              ...(current.auditLog ?? []),
-              createActivityEntry({
-                titleEn: isApproved
-                  ? "Decision recorded: Approved"
-                  : isReview
-                    ? "Decision recorded: In Review"
-                    : "Decision recorded: Rejected",
-                titleMl: isApproved
-                  ? "തീരുമാനം രേഖപ്പെടുത്തി: അംഗീകരിച്ചു"
-                  : isReview
-                    ? "തീരുമാനം രേഖപ്പെടുത്തി: പരിശോധനയിൽ"
-                    : "തീരുമാനം രേഖപ്പെടുത്തി: നിരസിച്ചു",
-                actorEn: current.assistedByEn,
-                actorMl: current.assistedByMl,
-                notes: decisionChoice === "rejected" ? reason : undefined,
-              }),
-            ],
-          }
-        : current,
-    );
+    setSelectedApplicationRecord((current) => {
+      if (!current) return current;
+      const updated = {
+        ...current,
+        workflowStatus: updatedStatus,
+        decisionReason: decisionChoice === "rejected" ? reason : "",
+        auditLog: [
+          ...(current.auditLog ?? []),
+          createActivityEntry({
+            titleEn: isApproved
+              ? "Decision recorded: Approved"
+              : isReview
+                ? "Decision recorded: In Review"
+                : "Decision recorded: Rejected",
+            titleMl: isApproved
+              ? "തീരുമാനം രേഖപ്പെടുത്തി: അംഗീകരിച്ചു"
+              : isReview
+                ? "തീരുമാനം രേഖപ്പെടുത്തി: പരിശോധനയിൽ"
+                : "തീരുമാനം രേഖപ്പെടുത്തി: നിരസിച്ചു",
+            actorEn: current.assistedByEn,
+            actorMl: current.assistedByMl,
+            notes: decisionChoice === "rejected" ? reason : undefined,
+          }),
+        ],
+      };
+      setApplicationRecordEdits((prev) => ({
+        ...prev,
+        [current.ref]: {
+          ...prev[current.ref],
+          workflowStatus: updatedStatus,
+          decisionReason: decisionChoice === "rejected" ? reason : "",
+        },
+      }));
+      return updated;
+    });
     setIsDecisionSheetOpen(false);
     setDecisionChoice(null);
     setDecisionNotes("");
@@ -8484,7 +8538,11 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
       ...(applicationRecordEdits[baseRecord.ref] ?? {}),
     };
 
-    const workflowStatus: MobileApplicationListStatus = record.workflowStatus ?? "pending";
+    const rawWorkflowStatus: MobileApplicationListStatus = record.workflowStatus ?? "pending";
+    const workflowStatus: MobileApplicationListStatus =
+      ((rawWorkflowStatus as string) === "document_verification_completed" || (rawWorkflowStatus as string) === "document_verified") && record.trackingId
+        ? "applied"
+        : rawWorkflowStatus;
     const workflowMeta = mobileApplicationStatusMeta[workflowStatus] ?? mobileApplicationStatusMeta.application_received;
     const schemeName = lang === "ml" ? record.schemeNameMl : record.schemeNameEn;
     const categoryName = lang === "ml" ? record.categoryMl : record.categoryEn;
@@ -9907,7 +9965,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
 
             {/* Action buttons directly below Scheme */}
             <div>
-              {isDocumentVerifiedStage && !record.applicationPortalOpened ? (
+              {isDocumentVerifiedStage && !record.trackingId ? (
             <div>
               <div className="flex items-stretch gap-2">
               <a
@@ -11141,18 +11199,33 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
   }, [selectedPeriod, selectedDateInfo]);
 
   const openApplicationListWithStatus = (status: MobileApplicationStatusFilter) => {
-    const statuses = status === "application_received" ? ["received", "verified", "in_review", "approved", "rejected"] : status === "applied" ? ["in_review", "approved", "rejected"] : status === "pending" ? ["pending"] : status === "beneficiary" ? ["approved"] : status === "review" ? ["in_review"] : status === "document_verification_completed" ? ["verified"] : [status];
+    const statuses =
+      status === "application_received" || status === "received"
+        ? ["received"]
+        : status === "applied"
+        ? ["in_review", "approved", "rejected"]
+        : status === "pending"
+        ? ["pending"]
+        : status === "beneficiary"
+        ? ["approved"]
+        : status === "review"
+        ? ["in_review"]
+        : status === "document_verification_completed"
+        ? ["verified"]
+        : [status];
     setHomeKpiStatuses(statuses);
     setActiveTab("applications");
     setMobileSubPage("none");
-    setApplicationStatusFilter(status === "application_received" ? "all" : status);
-    setSelectedAppStatusFilters(status === "application_received" ? ["all"] : status === "applied" ? ["review", "beneficiary", "rejected"] : status === "pending" ? ["application_received", "document_verification_completed"] : status === "all" ? ["all"] : [status]);
+    const targetStatus = (status === "received" ? "application_received" : status) as MobileApplicationStatusFilter;
+    setApplicationStatusFilter(targetStatus);
+    setSelectedAppStatusFilters(targetStatus === "all" ? ["all"] : [targetStatus]);
     setApplicationSearchQuery("");
   };
 
   const savedRecordsForActiveFilter: MobileApplicationRecord[] =
     applicationStatusFilter === "all" ||
     applicationStatusFilter === "pending" ||
+    applicationStatusFilter === "received" ||
     applicationStatusFilter === "application_received"
       ? savedApplicationRecords
       : [];
@@ -11161,19 +11234,22 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
     const isAll = selectedAppStatusFilters.length === 0 || selectedAppStatusFilters.includes("all");
     if (isAll) {
       if (applicationStatusFilter === "all") return mobileApplicationAllPreviewRecords;
-      if (applicationStatusFilter === "pending") return mobileApplicationRecordsByStatus.application_received;
+      if (applicationStatusFilter === "pending") return mobileApplicationRecordsByStatus.document_verification_completed;
       if (applicationStatusFilter === "assisted") return mobileApplicationRecordsByStatus.beneficiary;
+      if (applicationStatusFilter === "received" || applicationStatusFilter === "application_received") return mobileApplicationRecordsByStatus.application_received;
       return mobileApplicationRecordsByStatus[applicationStatusFilter as MobileApplicationListVisibleStatus] || mobileApplicationAllPreviewRecords;
     }
     const collected: MobileApplicationRecord[] = [];
     const seenRefs = new Set<string>();
     for (const st of selectedAppStatusFilters) {
       const records =
-        st === "pending" || st === "application_received"
-          ? mobileApplicationRecordsByStatus.application_received
-          : st === "assisted" || st === "beneficiary"
-            ? mobileApplicationRecordsByStatus.beneficiary
-            : mobileApplicationRecordsByStatus[st as MobileApplicationListVisibleStatus] || [];
+        st === "pending"
+          ? mobileApplicationRecordsByStatus.document_verification_completed
+          : st === "application_received" || st === "received"
+            ? mobileApplicationRecordsByStatus.application_received
+            : st === "assisted" || st === "beneficiary"
+              ? mobileApplicationRecordsByStatus.beneficiary
+              : mobileApplicationRecordsByStatus[st as MobileApplicationListVisibleStatus] || [];
       for (const rec of records) {
         if (!seenRefs.has(rec.ref)) {
           seenRefs.add(rec.ref);
@@ -11674,12 +11750,40 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
         applicantGlobalIndex++;
         const locationEn = `${constituency.en}, ${district.en}`;
         const locationMl = `${constituency.ml}, ${district.ml}`;
-        const statuses: MobileApplicationListVisibleStatus[] = ["application_received", "review", "beneficiary", "rejected"];
+        const statuses: MobileApplicationListVisibleStatus[] = [
+          "application_received",
+          "document_verification_completed",
+          "applied",
+          "review",
+          "beneficiary",
+          "rejected",
+        ];
         const appCount = index <= 5 ? 4 + ((applicantGlobalIndex + index) % 3) : 1 + ((applicantGlobalIndex + index) % 3);
         const records = Array.from({ length: appCount }, (_, recordIndex) => {
           const workflowStatus = statuses[(index + recordIndex) % statuses.length];
-          const status: MobileApplicationRecord["status"] = workflowStatus === "beneficiary" ? "approved" : workflowStatus === "review" ? "in_review" : workflowStatus === "rejected" ? "rejected" : "pending";
-          return { ...sampleSeed, ref: `SAMPLE-${id}-${recordIndex}`, applicantNameEn: nameEn, applicantNameMl: nameMl, locationEn, locationMl, phone: "", workflowStatus, status };
+          const status: MobileApplicationRecord["status"] =
+            workflowStatus === "beneficiary"
+              ? "approved"
+              : workflowStatus === "review"
+                ? "in_review"
+                : workflowStatus === "rejected"
+                  ? "rejected"
+                  : workflowStatus === "document_verification_completed" || workflowStatus === "applied"
+                    ? "approved"
+                    : "pending";
+          const trackingId = workflowStatus === "applied" ? `TRACK-${id}-${recordIndex}` : undefined;
+          return {
+            ...sampleSeed,
+            ref: `SAMPLE-${id}-${recordIndex}`,
+            applicantNameEn: nameEn,
+            applicantNameMl: nameMl,
+            locationEn,
+            locationMl,
+            phone: "",
+            workflowStatus,
+            status,
+            trackingId,
+          };
         });
         usersByName.set(id, { id, nameEn, nameMl, locationEn, locationMl, phone: "", schemeNames: [...new Set(records.map(record => record.schemeNameEn))], schemeStatuses: [...new Set(records.map(record => record.status))], applicationCount: records.length, applications: records, sampleOrgId: orgId, sampleConstituencyId: constituencyId });
       }
@@ -20110,11 +20214,11 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
 
                     // 3. Status filters
                     const statusMap: Record<string, { en: string; ml: string }> = {
-                      application_received: { en: "Application Received", ml: "ലഭിച്ച അപേക്ഷകൾ" },
-                      document_verification_completed: { en: "Ready to Apply", ml: "അപേക്ഷിക്കാൻ തയ്യാർ" },
-                      pending: { en: "Pending", ml: "പെൻഡിംഗ്" },
-                      applied: { en: "Applied", ml: "അപേക്ഷിച്ചു" },
-                      review: { en: "Review", ml: "പരിശോധനയിൽ" },
+                      application_received: { en: "Received", ml: "ലഭിച്ചവ" },
+                      document_verification_completed: { en: "Documents Verified", ml: "രേഖകൾ പരിശോധിച്ചു" },
+                      pending: { en: "Documents Verified", ml: "രേഖകൾ പരിശോധിച്ചു" },
+                      applied: { en: "Submitted", ml: "സമർപ്പിച്ചു" },
+                      review: { en: "In Review", ml: "പരിശോധനയിൽ" },
                       beneficiary: { en: "Beneficiary", ml: "ഗുണഭോക്താവ്" },
                       rejected: { en: "Rejected", ml: "നിരസിച്ചവ" },
                     };
@@ -20619,11 +20723,11 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                       {selectedAppStatusFilters.length > 0 && !selectedAppStatusFilters.includes("all") ? (
                         selectedAppStatusFilters.map((sId) => {
                           const statusMap: Record<string, { en: string; ml: string }> = {
-                            application_received: { en: "Application Received", ml: "ലഭിച്ച അപേക്ഷകൾ" },
-                            document_verification_completed: { en: "Ready to Apply", ml: "അപേക്ഷിക്കാൻ തയ്യാർ" },
-                            pending: { en: "Pending", ml: "പെൻഡിംഗ്" },
-                            applied: { en: "Applied", ml: "അപേക്ഷിച്ചു" },
-                            review: { en: "Review", ml: "പരിശോധനയിൽ" },
+                            application_received: { en: "Received", ml: "ലഭിച്ചവ" },
+                            document_verification_completed: { en: "Documents Verified", ml: "രേഖകൾ പരിശോധിച്ചു" },
+                            pending: { en: "Documents Verified", ml: "രേഖകൾ പരിശോധിച്ചു" },
+                            applied: { en: "Submitted", ml: "സമർപ്പിച്ചു" },
+                            review: { en: "In Review", ml: "പരിശോധനയിൽ" },
                             beneficiary: { en: "Beneficiary", ml: "ഗുണഭോക്താവ്" },
                             rejected: { en: "Rejected", ml: "നിരസിച്ചവ" },
                           };
@@ -20653,10 +20757,18 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                       ) : applicationStatusFilter !== "all" ? (
                         <span role="button" tabIndex={0} onClick={(event) => { if (!(event.target as HTMLElement).closest("button")) openAppliedApplicationFilter("status"); }} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); openAppliedApplicationFilter("status"); } }} className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-semibold shrink-0 shadow-2xs text-[10.5px] capitalize cursor-pointer">
                           <span>
-                            {applicationStatusFilter === "document_verification_completed"
-                              ? (lang === "ml" ? "അപേക്ഷിക്കാൻ തയ്യാർ" : "Ready to Apply")
+                            {applicationStatusFilter === "document_verification_completed" || applicationStatusFilter === "pending"
+                              ? (lang === "ml" ? "രേഖകൾ പരിശോധിച്ചു" : "Documents Verified")
                               : applicationStatusFilter === "application_received"
-                              ? (lang === "ml" ? "രേഖകൾ ബാക്കി" : "Document Pending")
+                              ? (lang === "ml" ? "ലഭിച്ചു" : "Received")
+                              : applicationStatusFilter === "applied"
+                              ? (lang === "ml" ? "സമർപ്പിച്ചു" : "Submitted")
+                              : applicationStatusFilter === "review"
+                              ? (lang === "ml" ? "പരിശോധനയിൽ" : "In Review")
+                              : applicationStatusFilter === "beneficiary"
+                              ? (lang === "ml" ? "അംഗീകരിച്ചു" : "Beneficiary")
+                              : applicationStatusFilter === "rejected"
+                              ? (lang === "ml" ? "നിരസിച്ചു" : "Rejected")
                               : applicationStatusFilter}
                           </span>
                           <button
@@ -26827,7 +26939,7 @@ export function AdminMobilePreviewModal({ isOpen = true, onClose = () => {}, sta
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h3 className="text-[15px] font-extrabold text-[#0F172A]">
-                      {lang === "ml" ? "സ്കീം തീരുമാനം സ്ഥിരീകരിക്കുക" : "Confirm scheme decision"}
+                      {lang === "ml" ? "തീരുമാനം സ്ഥിരീകരിക്കുക" : "Confirm Decision"}
                     </h3>
                     <p className="mt-1 text-[11.5px] font-medium leading-snug text-slate-500">
                       {lang === "ml"

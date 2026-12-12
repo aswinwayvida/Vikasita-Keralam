@@ -7,10 +7,11 @@ export function intakeStatus(application) {
 
 export function applicationMatchesStatus(application, selected) {
   const status = (application.workflowStatus || application.status || "").toLowerCase();
-  if (selected === "application_received" || selected === "document_verification_completed") return intakeStatus(application) === selected;
-  if (selected === "pending") return intakeStatus(application) !== null;
+  if (selected === "application_received" || selected === "received") return ["application_received", "received"].includes(status) || intakeStatus(application) === "application_received";
+  if (selected === "document_verification_completed" || selected === "document_verified") return ["document_verification_completed", "document_verified", "verified"].includes(status) || intakeStatus(application) === "document_verification_completed";
+  if (selected === "pending") return intakeStatus(application) === "document_verification_completed" || ["document_verification_completed", "document_verified", "verified"].includes(status);
   if (selected === "beneficiary" || selected === "assisted") return ["beneficiary", "assisted", "approved", "disbursed"].includes(status);
-  if (selected === "review") return ["review", "in_review"].includes(status);
+  if (selected === "review" || selected === "in_review") return ["review", "in_review"].includes(status);
   return status === selected;
 }
 
